@@ -1643,3 +1643,81 @@ async function confirmarDevolucionRepostaje(id, matricula) {
 }
 
 
+
+// ════════════════════════════════════════════════════════════════════════════
+// AYUDA DEL TICKET — botones «?» de Referencia ticket e Importe
+// Enseña los dos tipos de ticket (normal y en modo factura) con el dato que
+// hay que copiar resaltado. Los tickets están redibujados con datos de ejemplo.
+// ════════════════════════════════════════════════════════════════════════════
+function mostrarAyudaTicket(campo) {
+  const k = campo === 'imp' ? 'imp' : 'ref';
+  document.getElementById('ayuda-ticket-overlay')?.remove();
+
+  const hl  = 'background:#fde68a;outline:2px solid #f59e0b;border-radius:3px;padding:0 2px;font-weight:700;';
+  const hlc = 'background:#fde68a;outline:2px solid #f59e0b;outline-offset:-2px;';
+
+  const ticketNormal = `
+    <div style="background:#fff;border:1px solid #d9dce2;border-radius:4px;padding:12px 12px 14px;font-family:'Courier New',monospace;font-size:11px;line-height:1.55;color:#222;box-shadow:0 2px 8px rgba(0,0,0,.08);">
+      <div style="text-align:center;font-weight:700;margin-bottom:6px;">VENTA</div>
+      Fecha/Hora: 21/11/2026 09:03:40<br>ESTACIÓN DE SERVICIO EJEMPLO<br>Pol. Industrial · Málaga<br><br>
+      Diesel:   71.54 L  136.57 Eur<br>AdBlue:   12.56 L   12.55 Eur<br><br>
+      <span style="${k === 'imp' ? hl : ''}">Importe  149,12 Eur</span><br><br>
+      Matrícula:  1234-ABC<br>Tarjeta: ************0000<br>Num.Transaccion: 2600000000<br>Cod.Autorizacion: 300000<br><br>
+      <div style="text-align:center;">(Copia Cliente)</div>
+      <div style="border-top:1px dashed #999;margin:6px 0;"></div>
+      Recibo..: 0.1.0.37 21/11/2026<br>
+      <span style="${k === 'ref' ? hl : ''}">Ref.....: 1658000036</span>
+    </div>`;
+
+  // Sin <table>: los estilos generales de las tablas del cuadrante la descolocaban
+  const fila = (cols, celdas) => `<div style="display:grid;grid-template-columns:${cols};">${celdas}</div>`;
+  const cab  = t => `<div style="background:#2f6fb7;color:#fff;font-weight:700;font-size:10px;padding:5px 6px;border-right:1px solid #5a8fd0;">${t}</div>`;
+  const man  = (t, extra) => `<div style="border:1px solid #c9d6ea;margin:-1px 0 0 -1px;padding:4px 6px;min-height:20px;font-family:'Segoe Script','Comic Sans MS',cursive;font-size:13px;color:#33415c;${extra || ''}">${t}</div>`;
+  const imp  = t => `<div style="border:1px solid #c9d6ea;margin:-1px 0 0 -1px;padding:5px 6px;font-family:Arial,sans-serif;font-size:10px;color:#1d3f7a;">${t}</div>`;
+  const ticketFactura = `
+    <div style="background:#fff;border:1px solid #c9d6ea;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;">
+      ${fila('1fr .6fr 1.6fr .6fr', cab('Fecha de venta') + cab('Hora') + cab('Número de operación') + cab('Km'))}
+      ${fila('1fr .6fr 1.6fr .6fr', man('28/11/26') + man('') +
+        man(`<span style="font-family:Arial,sans-serif;font-size:13px;color:#6b7280;${k === 'ref' ? hl : ''}">114917</span>/9/2026`) + man('7159'))}
+      ${fila('1.3fr .8fr .8fr .9fr', cab('Descripción') + cab('Cantidad') + cab('Precio') + cab('Importe €'))}
+      ${fila('1.3fr .8fr .8fr .9fr', imp('Diesel') + man('72,9') + man("1'869") + man("136'36"))}
+      ${fila('1.3fr .8fr .8fr .9fr', imp('AdBlue') + man('') + man('') + man(''))}
+      ${fila('2.1fr .8fr .9fr', imp('Número de autorización: 2800000') + cab('Total €:') + man("136'36", k === 'imp' ? hlc : ''))}
+    </div>`;
+
+  const T = {
+    ref: { titulo: '¿Dónde está la referencia del ticket?', sub: 'Según el ticket que te den en la gasolinera:',
+           nota: 'En el ticket normal es el número de la línea <b>«Ref.»</b>, al final. En el de factura, solo el número que viene <b>impreso en gris</b> en «Número de operación» (114917), sin lo que se escribe a mano.' },
+    imp: { titulo: '¿Dónde está el importe?', sub: 'Es el total pagado, con el gasoil y el AdBlue juntos:',
+           nota: 'En el ticket normal es la línea <b>«Importe»</b>. En el de factura, la casilla <b>«Total €»</b>.' }
+  }[k];
+
+  const ov = document.createElement('div');
+  ov.id = 'ayuda-ticket-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:6000;display:flex;align-items:center;justify-content:center;padding:12px;';
+  ov.innerHTML = `
+    <div role="dialog" aria-modal="true" aria-label="${esc(T.titulo)}" style="background:#fff;border-radius:16px;width:720px;max-width:96vw;max-height:94vh;overflow:auto;box-shadow:0 24px 64px rgba(0,0,0,0.4);font-family:Barlow,sans-serif;animation:nv-in 0.2s ease-out;">
+      <div style="background:#1a1a2e;padding:16px 20px;display:flex;align-items:center;gap:12px;">
+        <div style="width:36px;height:36px;background:#f59e0b;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">🧾</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:15px;font-weight:900;color:#fff;">${T.titulo}</div>
+          <div style="font-size:12px;color:#cfd6e4;margin-top:2px;">${T.sub}</div>
+        </div>
+        <button type="button" data-cerrar aria-label="Cerrar"
+          style="width:30px;height:30px;border-radius:8px;border:1.5px solid #3a3a5a;background:transparent;color:#9aa6b8;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;line-height:1;">✕</button>
+      </div>
+      <div style="padding:16px 20px 18px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start;">
+          <div><div style="font-size:11px;font-weight:800;color:#5b6576;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;">Ticket normal</div>${ticketNormal}</div>
+          <div><div style="font-size:11px;font-weight:800;color:#5b6576;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;">Ticket en modo factura</div>${ticketFactura}</div>
+        </div>
+        <div style="margin-top:14px;font-size:12.5px;color:#92600a;background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:9px 12px;line-height:1.5;">${T.nota}</div>
+        <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+          <button type="button" data-cerrar style="padding:10px 22px;background:#1a1a2e;color:#fff;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:12px;font-weight:800;cursor:pointer;">Entendido</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  // Solo se cierra con la X o «Entendido» (no al pulsar fuera)
+  ov.querySelectorAll('[data-cerrar]').forEach(b => b.onclick = () => ov.remove());
+}

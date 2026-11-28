@@ -1972,15 +1972,25 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div>
             <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:5px;">Referencia ticket <span style="color:#e84545">*</span></label>
+            <div style="position:relative;">
             <input type="text" id="devdir-ticket-ref" placeholder="Nº de ticket"
-              style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;color:#1a1a2e;outline:none;transition:border-color .15s;"
+              style="width:100%;box-sizing:border-box;padding:9px 40px 9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;color:#1a1a2e;outline:none;transition:border-color .15s;"
               onfocus="this.style.borderColor='#e8a23d'" onblur="this.style.borderColor='#dde1e8'">
+            <button type="button" class="btn-ayuda-ticket" onclick="mostrarAyudaTicket('ref')" aria-label="Dónde está la referencia en el ticket" title="Dónde está la referencia en el ticket"
+              style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:7px;border:1.5px solid #dde1e8;background:#f4f5f8;color:#556;font-family:Barlow,sans-serif;font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;line-height:1;"
+              onmouseover="this.style.borderColor='#f59e0b';this.style.color='#b45309';this.style.background='#fffbeb'" onmouseout="this.style.borderColor='#dde1e8';this.style.color='#556';this.style.background='#f4f5f8'">?</button>
+            </div>
           </div>
           <div>
             <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:5px;">Importe € <span style="color:#e84545">*</span></label>
+            <div style="position:relative;">
             <input type="number" id="devdir-ticket-importe" placeholder="0.00" min="0" step="0.01" inputmode="decimal"
-              style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;color:#1a1a2e;outline:none;transition:border-color .15s;"
+              style="width:100%;box-sizing:border-box;padding:9px 40px 9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;color:#1a1a2e;outline:none;transition:border-color .15s;"
               onfocus="this.style.borderColor='#e8a23d'" onblur="this.style.borderColor='#dde1e8'">
+            <button type="button" class="btn-ayuda-ticket" onclick="mostrarAyudaTicket('imp')" aria-label="Dónde está el importe en el ticket" title="Dónde está el importe en el ticket"
+              style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:7px;border:1.5px solid #dde1e8;background:#f4f5f8;color:#556;font-family:Barlow,sans-serif;font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;line-height:1;"
+              onmouseover="this.style.borderColor='#f59e0b';this.style.color='#b45309';this.style.background='#fffbeb'" onmouseout="this.style.borderColor='#dde1e8';this.style.color='#556';this.style.background='#f4f5f8'">?</button>
+            </div>
           </div>
         </div>
       </div>

@@ -559,11 +559,15 @@ async function sincronizarRepostajesFecha() {
     const json = await resp.json();
     if (!json.ok || !json.filas) return;
     if (fecha !== fechaActual) return; // se cambió de día mientras llegaba: no sirve
+    // Varios repostajes del mismo día y matrícula: manda el más reciente, pero un
+    // repostaje de verdad gana a una devolución «sin repostar» (que no cuenta).
+    // Las filas llegan de más reciente a más antigua.
     const nuevo = {};
     json.filas.forEach(f => {
       const mat = (f.matricula||'').trim().toUpperCase();
-      // Si hay varios repostajes del mismo día/matrícula, se queda el más reciente (último)
-      if (mat) nuevo[mat] = f;
+      if (!mat) return;
+      const actual = nuevo[mat];
+      if (!actual || (actual.sin_repostar && !f.sin_repostar)) nuevo[mat] = f;
     });
     _repostajesFechaMat = nuevo;
   } catch(e) { /* sin conexión — no crítico: se mantiene lo último conocido */ }

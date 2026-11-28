@@ -541,24 +541,32 @@ async function sincronizarRepostajesPendientes() {
 
 // Carga repostajes de la fecha actual y actualiza _repostajesFechaMat
 // para mostrar el nº de tarjeta en cuadrantes de días anteriores
+// OJO: la lista NO se vacía mientras se espera la respuesta. Antes se vaciaba
+// al empezar y, si en ese momento se pintaba el cuadrante (al entrar se cruzan
+// la carga inicial y la sincronización), las tarjetas ya devueltas salían en
+// amarillo como «pendientes» hasta pulsar Recargar. Ahora se monta aparte y se
+// cambia de golpe cuando ya ha llegado.
+let _repostajesFechaMatDia = '';
 async function sincronizarRepostajesFecha() {
   if (!API_URL || !fechaActual) return;
-  _repostajesFechaMat = {};
+  const fecha = fechaActual;
+  // Cambio de día: lo del día anterior no vale para este
+  if (_repostajesFechaMatDia !== fecha) { _repostajesFechaMat = {}; _repostajesFechaMatDia = fecha; }
   try {
-    const url = `${API_URL}?accion=cargarRepostajes&desde=${encodeURIComponent(fechaActual)}&hasta=${encodeURIComponent(fechaActual)}&_t=${Date.now()}`;
+    const url = `${API_URL}?accion=cargarRepostajes&desde=${encodeURIComponent(fecha)}&hasta=${encodeURIComponent(fecha)}&_t=${Date.now()}`;
     const resp = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(8000), cache: 'no-store' });
     if (!resp.ok) return;
     const json = await resp.json();
-    if (json.ok && json.filas) {
-      json.filas.forEach(f => {
-        const mat = (f.matricula||'').trim().toUpperCase();
-        if (mat) {
-          // Si hay varios repostajes del mismo día/matrícula, guardar el más reciente (último)
-          _repostajesFechaMat[mat] = f;
-        }
-      });
-    }
-  } catch(e) { /* sin conexión — no crítico */ }
+    if (!json.ok || !json.filas) return;
+    if (fecha !== fechaActual) return; // se cambió de día mientras llegaba: no sirve
+    const nuevo = {};
+    json.filas.forEach(f => {
+      const mat = (f.matricula||'').trim().toUpperCase();
+      // Si hay varios repostajes del mismo día/matrícula, se queda el más reciente (último)
+      if (mat) nuevo[mat] = f;
+    });
+    _repostajesFechaMat = nuevo;
+  } catch(e) { /* sin conexión — no crítico: se mantiene lo último conocido */ }
 }
 
 async function sincronizarOrdenesImpresas() {

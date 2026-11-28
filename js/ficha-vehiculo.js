@@ -162,15 +162,12 @@ async function _fichaCargarDatos(matricula) {
       d.taco = r.data || [];
     } catch (e) { /* sin conexión */ }
   })());
-  // Documentos (Supabase) y, si sigue activo, los antiguos de Drive
+  // Documentos (todos en Supabase; Google Drive ya no se usa)
   tareas.push((async () => {
     try {
       const todos = await docsListarSupabase(matricula);
       d.docs = todos.filter(x => x.categoria !== 'fotos' && x.categoria !== 'mantenimiento'); // facturas: en Mantenimiento
       d.fotos = todos.filter(x => x.categoria === 'fotos');
-      if (await docsDriveActivo()) {
-        try { d.docsDrive = await docsListarDrive(matricula, todos.map(x => x.drive_id).filter(Boolean)); } catch (e) {}
-      }
     } catch (e) { d.errorDocs = true; }
   })());
   if (typeof _mantKmActual === 'function') tareas.push(_mantKmActual(matricula).then(km => { d.km = km; }).catch(() => {}));

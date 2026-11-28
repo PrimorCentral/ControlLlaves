@@ -10,6 +10,19 @@
 // ---------------------------------------------------------------
 const CHANGELOG_FLOTA = [
   {
+    version: '3.13.0',
+    fecha: '2026-11-28',
+    cambios: [
+      { tipo: 'nuevo',  texto: 'Repostajes (Panel Admin): nuevo estado "🚫 Sin repostar" en el filtro y nuevo contador. "Completados" ya no cuenta las devoluciones sin repostar' },
+      { tipo: 'nuevo',  texto: 'Repostajes: en las filas pendientes, el botón 🚫 abre directamente la devolución sin repostar' },
+      { tipo: 'nuevo',  texto: 'Historial (Panel Admin): nuevos filtros de conductor, responsable que entrega y responsable que recibe. Se aplican al pulsar Buscar, y el CSV y el PDF salen con los filtros puestos' },
+      { tipo: 'mejora', texto: 'Historial pasa al grupo Operativa del Panel Admin, como primera pestaña' },
+      { tipo: 'mejora', texto: 'Ya no se pueden borrar registros desde Historial ni repostajes desde Repostajes (sin botón de papelera)' },
+      { tipo: 'mejora', texto: 'Las tablas del Panel Admin se ven en blanco' },
+      { tipo: 'correccion', texto: 'En la ficha del vehículo, la pestaña Documentos daba "No se pudieron cargar los documentos"' }
+    ]
+  },
+  {
     version: '3.12.1',
     fecha: '2026-11-28',
     cambios: [

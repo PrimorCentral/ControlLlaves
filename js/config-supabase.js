@@ -65,7 +65,7 @@ async function obtenerDestinatariosPorTipo(tipo) {
 function _abrirModalEnvioCorreo() {
   const ov = document.createElement('div');
   ov.id = 'modal-envio-correo';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:6500;display:flex;align-items:center;justify-content:center;';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:30000;display:flex;align-items:center;justify-content:center;'; // por encima de todo (ficha 9998, login 10000, cambio de clave 20000…)
   ov.innerHTML = `
     <div style="background:white;border-radius:16px;padding:34px 32px;width:360px;max-width:94vw;text-align:center;box-shadow:0 32px 80px rgba(0,0,0,0.45);font-family:Barlow,sans-serif;animation:nv-in 0.25s cubic-bezier(.34,1.56,.64,1)">
       <div data-ico style="font-size:44px;margin-bottom:14px;">✉️</div>

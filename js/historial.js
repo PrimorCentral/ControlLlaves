@@ -1,7 +1,8 @@
 // ════════════════════════════════════════════════════════════════════════════
 // HISTORIAL
 // ════════════════════════════════════════════════════════════════════════════
-let historialCache = [];
+let historialCache = [];   // lo que se ve en la tabla (ya filtrado): lo usan también el CSV y el PDF
+let historialTodos = [];   // todo lo que devolvió la búsqueda, sin los filtros de personas
 
 async function cargarHistorial() {
   const desde  = document.getElementById('hist-fecha-desde').value;
@@ -14,11 +15,54 @@ async function cargarHistorial() {
     const url = `${API_URL}?accion=historial&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&turno=${encodeURIComponent(turno)}&matricula=${encodeURIComponent(mat)}`;
     const resp = await fetch(url, { redirect:'follow' });
     const json = await resp.json();
-    historialCache = json.filas || [];
-    renderHistorial();
+    historialTodos = json.filas || [];
+    tbody.dataset.buscado = '1';
+    _histRellenarListas();
+    aplicarFiltrosHistorial();
   } catch(e) {
     tbody.innerHTML = `<tr><td colspan="12" class="hist-empty">Error: ${e.message}</td></tr>`;
   }
+}
+
+// ── Filtros de conductor, responsable que entrega y responsable que recibe ──
+// Se aplican al momento sobre lo ya buscado (sin volver a pedir los datos).
+// Buscan por parte del nombre y sin importar mayúsculas ni tildes.
+function _histNorm(t) {
+  return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+}
+
+function aplicarFiltrosHistorial() {
+  const fCond = _histNorm(document.getElementById('hist-f-conductor')?.value);
+  const fEnt  = _histNorm(document.getElementById('hist-f-entrega')?.value);
+  const fRec  = _histNorm(document.getElementById('hist-f-recibe')?.value);
+  historialCache = historialTodos.filter(f =>
+    (!fCond || _histNorm(f.operario).includes(fCond)) &&
+    (!fEnt  || _histNorm(f.resp_entrega).includes(fEnt)) &&
+    (!fRec  || _histNorm(f.resp_recibe).includes(fRec)));
+  // Antes de la primera búsqueda no se pinta nada (se queda el mensaje inicial)
+  if (!document.getElementById('hist-tbody').dataset.buscado) return;
+  renderHistorial();
+}
+
+// Sugerencias de los filtros: los conductores y responsables conocidos más los
+// que salen en la búsqueda.
+function _histRellenarListas() {
+  const opciones = (nombres) => [...new Set(nombres.map(n => String(n || '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'es'))
+    .map(n => `<option value="${esc(n)}"></option>`).join('');
+  const conductores = [
+    ...(typeof CONDUCTORES !== 'undefined' ? CONDUCTORES.map(c => c.nombre) : []),
+    ...historialTodos.map(f => f.operario)
+  ];
+  const responsables = [
+    ...(typeof responsablesCache !== 'undefined' ? responsablesCache.map(r => r.nombre) : []),
+    ...historialTodos.map(f => f.resp_entrega),
+    ...historialTodos.map(f => f.resp_recibe)
+  ];
+  const dlC = document.getElementById('hist-dl-conductores');
+  const dlR = document.getElementById('hist-dl-responsables');
+  if (dlC) dlC.innerHTML = opciones(conductores);
+  if (dlR) dlR.innerHTML = opciones(responsables);
 }
 
 function renderHistorial() {

@@ -626,6 +626,11 @@
           <option value="TARDE">Tarde</option>
         </select>
         <select id="hist-matricula"><option value="">Todas las matrículas</option></select>
+        <input type="text" id="hist-f-conductor" list="hist-dl-conductores" placeholder="👤 Conductor" autocomplete="off" style="width:170px" oninput="aplicarFiltrosHistorial()">
+        <input type="text" id="hist-f-entrega" list="hist-dl-responsables" placeholder="🔑 Resp. entrega" autocomplete="off" style="width:170px" oninput="aplicarFiltrosHistorial()">
+        <input type="text" id="hist-f-recibe" list="hist-dl-responsables" placeholder="🔑 Resp. recibe" autocomplete="off" style="width:170px" oninput="aplicarFiltrosHistorial()">
+        <datalist id="hist-dl-conductores"></datalist>
+        <datalist id="hist-dl-responsables"></datalist>
         <button class="btn-add-item" onclick="cargarHistorial()" style="background:#3498db">🔍 Buscar</button>
         <button class="btn-add-item" onclick="exportarCSV()">⬇ CSV</button>
         <button class="btn-add-item" onclick="exportarPDF('historial')" style="background:#e84545">📄 PDF</button>

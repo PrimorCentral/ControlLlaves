@@ -25,8 +25,8 @@ async function cargarHistorial() {
 }
 
 // ── Filtros de conductor, responsable que entrega y responsable que recibe ──
-// Desplegables como los demás filtros. Se aplican al momento sobre lo ya
-// buscado (sin volver a pedir los datos).
+// Desplegables como los demás filtros. Se aplican al pulsar «Buscar», sobre lo
+// que devuelve la búsqueda (igual que fecha, turno y matrícula).
 function _histNorm(t) {
   return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
 }

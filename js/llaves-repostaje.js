@@ -1005,10 +1005,24 @@ function setDevAdblue(pct) {
 
 function abrirDevolucionDirecta(repo) {
   _devDirRepostaje = repo;
-  document.getElementById('devdir-matricula').textContent = repo.matricula || '—';
+  // Placa (como en la ficha del vehículo) y vehículo: marca en grande, tipo y nota en pequeño
+  const matTxt  = repo.matricula || '';
+  const placa   = typeof _fichaMatReal === 'function' ? _fichaMatReal(matTxt) : matTxt;
+  const marca   = matTxt.replace(placa, '').trim();
+  let vehInfo = null;
+  if (typeof GRUPOS !== 'undefined') GRUPOS.forEach(g => (g.vehiculos || []).forEach(v => { if (v.matricula === matTxt) vehInfo = v; }));
+  const detalle = vehInfo ? [vehInfo.tipo, vehInfo.nota].filter(Boolean).join(' · ') : '';
+  document.getElementById('devdir-placa-txt').textContent = placa || '—';
+  document.getElementById('devdir-matricula').innerHTML =
+    esc(marca || matTxt || '—') + (detalle ? ` <span style="font-size:12px;font-weight:700;color:#5b6576;">· ${esc(detalle)}</span>` : '');
   document.getElementById('devdir-tarjeta').textContent   = repo.num_tarjeta || 'GASOIL';
   document.getElementById('devdir-chofer').textContent    = repo.usuario_chofer || '—';
-  document.getElementById('devdir-sub').textContent       = `Matrícula ${repo.matricula} · entregada a las ${repo.hora_entrega||'—'}`;
+  // «Entregada por X el DD-MM-AAAA a las HH:MMh»
+  const fEnt = String(repo.fecha || fechaActual || '').substring(0, 10).split('-').reverse().join('-');
+  const hEnt = String(repo.hora_entrega || '').substring(0, 5);
+  document.getElementById('devdir-sub').innerHTML =
+    (repo.resp_entrega ? `Entregada por <b style="color:#fff">${esc(repo.resp_entrega)}</b><br>` : 'Entregada ') +
+    `el <b style="color:#fff">${esc(fEnt || '—')}</b>` + (hEnt ? ` a las <b style="color:#fff">${esc(hEnt)}h</b>` : '');
   // Badges "antes" con colorcito
   const gAntes = parseFloat(repo.gasoil_antes);
   const aAntes = parseFloat(repo.adblue_antes);
@@ -1017,7 +1031,7 @@ function abrirDevolucionDirecta(repo) {
     const gColor = isNaN(gAntes) ? '#aab' : (gAntes < 25 ? '#ef4444' : gAntes < 50 ? '#f97316' : '#22c55e');
     const aColor = isNaN(aAntes) ? '#aab' : (aAntes < 25 ? '#ef4444' : aAntes < 50 ? '#60a5fa' : '#1d4ed8');
     antesDiv.innerHTML =
-      `<span style="font-size:9px;font-weight:800;color:#8899aa;letter-spacing:1px;text-transform:uppercase;margin-right:4px;">Antes:</span>` +
+      `<span style="font-size:11px;font-weight:800;color:#5b6576;letter-spacing:1px;text-transform:uppercase;margin-right:4px;">Antes:</span>` +
       `<span style="display:inline-flex;align-items:center;gap:4px;background:#f4f5f8;border:1px solid #dde1e8;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:800;color:${gColor};">⛽ ${isNaN(gAntes)?'—':gAntes+'%'}</span>` +
       (repo.adblue_antes === 'N/A' ? `<span style="display:inline-flex;align-items:center;gap:4px;background:#f1f5f9;border:1px solid #94a3b8;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:800;color:#64748b;">🚫 Sin AdBlue</span>` : `<span style="display:inline-flex;align-items:center;gap:4px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:800;color:${aColor};">🧪 AdBlue ${isNaN(aAntes)?'—':aAntes+'%'}</span>`);
   }

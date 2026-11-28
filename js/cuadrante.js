@@ -1099,6 +1099,12 @@ function renderTabla() {
 
 
   html += `</tbody></table>`;
+  // Si no ha cambiado nada desde el último pintado, no se rehace la tabla:
+  // la sincronización cada 15 s y muchas acciones llaman aquí aunque no haya
+  // novedades, y rehacer cientos de celdas daba tirones (sobre todo con una
+  // ventana abierta encima). De paso, no se pierde lo que se esté escribiendo.
+  if (wrap._htmlPintado === html && wrap.querySelector('table')) return;
+  wrap._htmlPintado = html;
   wrap.innerHTML = html;
 
   // Móvil (css/movil.css): cada fila se ve como una tarjeta. Aquí solo se

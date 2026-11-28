@@ -1,0 +1,36 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   RENDIMIENTO (nov-2026) — ventanas más rápidas en los PCs del trabajo
+   Se carga la última, para mandar sobre el resto de estilos.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* 1. Sin desenfoque detrás de ninguna ventana. En los PCs sin tarjeta gráfica,
+      cada desenfoque obligaba a recalcular todo el cuadrante de detrás en cada
+      fotograma de la animación de apertura, y las ventanas salían a tirones.
+      (Ya se quitó en la ficha del vehículo y se notó mucho; ahora en todas.) */
+*, *::before, *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 2. Pantallas escondidas que seguían animándose: el login (fondo que se mueve,
+      partículas, camión y ruta) y la pantalla de carga solo se vuelven
+      invisibles al entrar, así que sus animaciones seguían en marcha mientras
+      se usaba la app. Escondidas, se paran del todo. */
+#pantalla-login.oculto, #pantalla-login.oculto *, #pantalla-login.oculto *::before, #pantalla-login.oculto *::after,
+#splash.oculto, #splash.oculto *, #splash.oculto *::before, #splash.oculto *::after {
+  animation: none !important;
+}
+
+/* 3. Con una ventana abierta encima, los avisos que laten en el cuadrante de
+      detrás (tarjetas pendientes, ITV…) se pausan: no se ven y obligaban a
+      repintar sin parar mientras se usaba la ventana. */
+body:has(.modal-overlay.open, #modal-ficha-vehiculo.visible, #modal-visor-doc.visible,
+         #modal-cambio-clave.visible, #modal-devol-pendientes.visible,
+         > div[style*="position:fixed"][style*="inset:0"],
+         > div[style*="position: fixed"][style*="inset: 0"]) #table-wrap *,
+body:has(.modal-overlay.open, #modal-ficha-vehiculo.visible, #modal-visor-doc.visible,
+         #modal-cambio-clave.visible, #modal-devol-pendientes.visible,
+         > div[style*="position:fixed"][style*="inset:0"],
+         > div[style*="position: fixed"][style*="inset: 0"]) #table-wrap *::before {
+  animation-play-state: paused !important;
+}

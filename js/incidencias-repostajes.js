@@ -501,7 +501,7 @@ function renderTabRepostajes() {
       <td>${estadoBadge}</td>
       <td class="col-acciones" style="text-align:center;white-space:nowrap">
         <button class="btn-item-action" onclick="generarPDFRepostaje(${idx})" title="Generar PDF solicitud repostaje" style="font-size:13px;padding:3px 8px;color:#c0392b;border-color:#e8c5c5;margin-right:3px">📄</button>
-        ${pendiente ? `<button class="btn-item-action" onclick="devolverSinRepostarDesdeTab(${idx})" title="Devolver la tarjeta sin repostar" style="font-size:11px;font-weight:800;padding:3px 8px;color:#b45309;border-color:#f59e0b;background:#fffbeb;white-space:nowrap">🚫 Sin repostar</button>` : ''}
+        ${pendiente ? `<button class="btn-item-action" onclick="devolverSinRepostarDesdeTab(${idx})" title="Devolver la tarjeta sin repostar" aria-label="Devolver la tarjeta sin repostar" style="font-size:13px;padding:3px 8px">🚫</button>` : ''}
       </td>
     </tr>`;
   }).join('');

@@ -428,6 +428,10 @@
       font-size: 12px; font-weight: 600; min-width: 55px;
       cursor: default; user-select: none; opacity: 0.75;
     }
+    /* Casilla de solo lectura: al hacer clic no debe parecer editable
+       (sin el marco de «seleccionado» del navegador ni el cursor de escribir) */
+    .cell-input-locked { caret-color: transparent; }
+    .cell-input-locked:focus, .cell-input-locked:focus-visible { outline: none; box-shadow: none; border-color: transparent; }
     .cell-input-locked.hora { max-width: 68px; }
     .cell-input-locked.num  { max-width: 55px; }
     /* tr.bloqueada.restringido – sin estilo especial */

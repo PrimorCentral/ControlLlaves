@@ -402,7 +402,13 @@ async function cargarTabRepostajes() {
     if (!json.ok) throw new Error(json.error || 'Error en Sheets');
     // Filtrar por estado y por referencia de ticket en cliente 
     repostajesCache = (json.filas || [])
-      .filter(f => !estado || (f.estado||'').toUpperCase() === estado)
+      .filter(f => {
+        const est = (f.estado||'').toUpperCase();
+        if (!estado) return true;
+        if (estado === 'SIN_REPOSTAR') return est === 'COMPLETADO' && !!f.sin_repostar;
+        if (estado === 'COMPLETADO')   return est === 'COMPLETADO' && !f.sin_repostar;
+        return est === estado;
+      })
       .filter(f => !refTicket || (f.ticket_ref||'').toString().toUpperCase().includes(refTicket));
     renderTabRepostajes();
   } catch(e) {
@@ -419,7 +425,8 @@ function renderTabRepostajes() {
   if (statsEl) {
     const total      = repostajesCache.length;
     const pendientes = repostajesCache.filter(f => (f.estado||'').toUpperCase() === 'PENDIENTE').length;
-    const completados = total - pendientes;
+    const sinRepostar = repostajesCache.filter(f => (f.estado||'').toUpperCase() === 'COMPLETADO' && f.sin_repostar).length;
+    const completados = total - pendientes - sinRepostar;
     statsEl.innerHTML = `
       <div style="background:white;border:1px solid #dde1e8;border-radius:9px;padding:6px 12px;display:flex;align-items:center;gap:7px;white-space:nowrap">
         <span style="font-size:17px;font-weight:900;color:#1a1a2e">${total}</span>
@@ -432,6 +439,10 @@ function renderTabRepostajes() {
       <div style="background:#eafaf1;border:1px solid #a9dfbf;border-radius:9px;padding:6px 12px;display:flex;align-items:center;gap:7px;white-space:nowrap">
         <span style="font-size:17px;font-weight:900;color:#1a6635">${completados}</span>
         <span style="font-size:10px;font-weight:700;color:#1a6635;letter-spacing:0.4px">✅ Completados</span>
+      </div>
+      <div style="background:#fef3c7;border:1px dashed #f59e0b;border-radius:9px;padding:6px 12px;display:flex;align-items:center;gap:7px;white-space:nowrap">
+        <span style="font-size:17px;font-weight:900;color:#92400e">${sinRepostar}</span>
+        <span style="font-size:10px;font-weight:700;color:#92400e;letter-spacing:0.4px">🚫 Sin repostar</span>
       </div>`;
   }
 
@@ -490,10 +501,19 @@ function renderTabRepostajes() {
       <td>${estadoBadge}</td>
       <td class="col-acciones" style="text-align:center;white-space:nowrap">
         <button class="btn-item-action" onclick="generarPDFRepostaje(${idx})" title="Generar PDF solicitud repostaje" style="font-size:13px;padding:3px 8px;color:#c0392b;border-color:#e8c5c5;margin-right:3px">📄</button>
-        <button class="btn-item-action danger" onclick="eliminarRepostajeAdmin(${idx})" title="Eliminar repostaje" style="font-size:13px;padding:3px 8px">🗑</button>
+        ${pendiente ? `<button class="btn-item-action" onclick="devolverSinRepostarDesdeTab(${idx})" title="Devolver la tarjeta sin repostar" style="font-size:11px;font-weight:800;padding:3px 8px;color:#b45309;border-color:#f59e0b;background:#fffbeb;white-space:nowrap">🚫 Sin repostar</button>` : ''}
       </td>
     </tr>`;
   }).join('');
+}
+
+// Botón «🚫 Sin repostar» de una fila pendiente: abre directamente la pregunta
+// del motivo (js/llaves-repostaje.js) y, al terminar, recarga el listado.
+async function devolverSinRepostarDesdeTab(idx) {
+  const f = repostajesCache[idx];
+  if (!f || !usuarioActual || typeof devolverSinRepostar !== 'function') return;
+  await devolverSinRepostar({ ...f });
+  cargarTabRepostajes();
 }
 
 // ═══════════════════════════════════════════════════════════════════════

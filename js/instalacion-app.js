@@ -52,6 +52,7 @@
   });
 
   btnYaInstalado.addEventListener('click', function() {
+    window._recargaSinAviso = true;
     location.reload();
   });
 

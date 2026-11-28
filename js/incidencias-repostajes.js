@@ -1848,6 +1848,9 @@ function imprimirCuadrante() {
 window.addEventListener('beforeunload', e => {
   if (usuarioActual) {
     enviarDesconexion();
+    // Recarga hecha por la propia app (actualización a una versión nueva):
+    // sin la pregunta «¿Desea salir de la aplicación?»
+    if (window._recargaSinAviso) return;
     e.preventDefault();
     e.returnValue = '';
   }

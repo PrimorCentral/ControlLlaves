@@ -131,5 +131,6 @@ async function forzarActualizacion() {
     }
   } catch (e) { /* recargamos igualmente */ }
 
+  window._recargaSinAviso = true; // que no salga «¿Desea salir de la aplicación?»
   window.location.href = window.location.href.split('?')[0].split('#')[0] + '?v=' + Date.now();
 }

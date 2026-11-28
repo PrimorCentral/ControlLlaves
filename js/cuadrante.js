@@ -898,7 +898,15 @@ function renderTabla() {
           } else if (repoFecha && repoFecha.num_tarjeta) {
             // Hay repostaje registrado este día (completado o pendiente histórico)
             const devuelta = repoFecha.hora_devolucion && repoFecha.hora_devolucion.trim();
-            if (devuelta) {
+            if (devuelta && repoFecha.sin_repostar) {
+              // Devuelta sin repostar → ámbar apagado, sin pulso; click para PDF
+              html += `<td style="text-align:center;padding:4px 6px;"><span
+                onclick="generarPDFRepostajeDirecto(${JSON.stringify(repoFecha).replace(/"/g,'&quot;')})"
+                title="Devuelta sin repostar${repoFecha.motivo_sin_repostar ? ' — ' + esc(repoFecha.motivo_sin_repostar) : ''} · click para generar PDF"
+                style="display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:12px;font-weight:900;color:#92400e;background:#fef3c7;border:2px dashed #f59e0b;border-radius:8px;padding:3px 12px;line-height:1.3;white-space:nowrap;cursor:pointer;width:100%;box-sizing:border-box;">
+                🚫 ${esc(repoFecha.num_tarjeta)}
+              </span></td>`;
+            } else if (devuelta) {
               // Completado → número limpio clickable para PDF
               html += `<td style="text-align:center;padding:4px 6px;"><span
                 onclick="generarPDFRepostajeDirecto(${JSON.stringify(repoFecha).replace(/"/g,'&quot;')})"

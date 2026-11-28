@@ -541,7 +541,7 @@ function renderListaRepostajesPendientes(filas) {
   }
 
   lista.innerHTML = filas.map(f => `
-    <div class="repo-pend-row" id="rp-row-${esc(f.id)}" data-gasoil-antes="${esc(f.gasoil_antes)}" data-adblue-antes="${esc(f.adblue_antes)}">
+    <div class="repo-pend-row" id="rp-row-${esc(f.id)}" data-gasoil-antes="${esc(f.gasoil_antes)}" data-adblue-antes="${esc(f.adblue_antes)}" data-matricula="${esc(f.matricula)}" data-tarjeta="${esc(f.num_tarjeta)}">
       <div class="repo-pend-info">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
           <span style="font-size:12px;font-weight:800;color:#1a1a2e;background:#e8eaef;border-radius:5px;padding:2px 8px;white-space:nowrap">${esc(f.matricula)}</span>
@@ -571,6 +571,8 @@ function renderListaRepostajesPendientes(filas) {
           <label>Importe € <span style="color:#e84545">*</span></label>
           <input type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" id="rp-ticket-importe-${esc(f.id)}">
         </div>
+        <button type="button" onclick="devolverSinRepostarFila('${esc(f.id)}')" title="La tarjeta se devuelve sin haber repostado"
+          style="padding:8px 12px;background:white;color:#b45309;border:1.5px solid #f59e0b;border-radius:8px;font-family:Barlow,sans-serif;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">🚫 Sin repostar</button>
         <button class="btn-confirmar-repo" onclick="confirmarDevolucionRepostaje('${esc(f.id)}','${esc(f.matricula)}')">✓ Confirmar devolución</button>
       </div>
     </div>`).join('');
@@ -1284,6 +1286,224 @@ async function confirmarDevolucionDirecta() {
   } catch (e) {
     if (document.body.contains(modalProgreso)) document.body.removeChild(modalProgreso);
     mostrarToast('⚠️ Error de conexión al confirmar la devolución', 'error');
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// DEVOLVER TARJETA SIN REPOSTAR
+// La devolución queda como COMPLETADA pero marcada con sin_repostar y su motivo.
+// No lleva ticket ni importe y los niveles se quedan como estaban al entregar.
+// ════════════════════════════════════════════════════════════════════════════
+const MOTIVOS_SIN_REPOSTAR = ['NO HACÍA FALTA', 'SIN TIEMPO', 'GASOLINERA CERRADA', 'TARJETA NO FUNCIONA'];
+
+// Pregunta el motivo (obligatorio). Devuelve Promise<string|null> (null = cancelado)
+function preguntarMotivoSinRepostar(repo) {
+  return new Promise((resolve) => {
+    let overlay = document.getElementById('motivo-sin-repostar-overlay');
+    if (overlay) overlay.remove();
+
+    const chipCss = 'padding:8px 12px;background:white;color:#334;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:800;cursor:pointer;transition:all .15s;';
+    const chips = [...MOTIVOS_SIN_REPOSTAR, 'OTRO']
+      .map(m => `<button type="button" class="msr-chip" data-motivo="${esc(m)}" style="${chipCss}">${esc(m === 'OTRO' ? 'Otro…' : m)}</button>`)
+      .join('');
+
+    overlay = document.createElement('div');
+    overlay.id = 'motivo-sin-repostar-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:5600;display:flex;align-items:center;justify-content:center;';
+    overlay.innerHTML = `
+      <div style="background:white;border-radius:16px;padding:28px 30px;width:420px;max-width:94vw;box-shadow:0 32px 80px rgba(0,0,0,0.45);font-family:Barlow,sans-serif;animation:nv-in 0.25s cubic-bezier(.34,1.56,.64,1)">
+        <div style="text-align:center;">
+          <div style="font-size:40px;margin-bottom:10px;">🚫</div>
+          <div style="font-size:16px;font-weight:900;color:#1a1a2e;margin-bottom:8px;">¿Devolver la tarjeta sin repostar?</div>
+          <div style="font-size:12px;color:#8899aa;line-height:1.6;margin-bottom:16px;">
+            Tarjeta <strong style="color:#1a1a2e">${esc(repo.num_tarjeta || 'GASOIL')}</strong> de
+            <strong style="color:#1a1a2e">${esc(repo.matricula || '')}</strong>. No se pedirá ticket ni importe
+            y los depósitos se quedan como al entregarla.
+          </div>
+        </div>
+        <div style="background:#fffbeb;border-left:4px solid #f59e0b;border-radius:0;padding:12px 14px;margin-bottom:6px;">
+          <div style="font-size:10px;font-weight:800;color:#b45309;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px;">Motivo <span style="color:#e84545">*</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">${chips}</div>
+          <input type="text" id="msr-otro" placeholder="ESCRIBE EL MOTIVO" maxlength="120"
+            style="display:none;margin-top:10px;width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;color:#1a1a2e;outline:none;text-transform:uppercase;">
+        </div>
+        <div id="msr-error" style="display:none;font-size:12px;font-weight:700;color:#e84545;margin:4px 0 0;">Elige un motivo</div>
+        <div style="display:flex;justify-content:center;gap:10px;margin-top:20px;">
+          <button id="msr-cancelar"
+            style="padding:10px 22px;background:#f4f5f8;color:#556;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:12px;font-weight:800;cursor:pointer;">Cancelar</button>
+          <button id="msr-confirmar"
+            style="padding:10px 24px;background:#f59e0b;color:white;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:12px;font-weight:900;cursor:pointer;letter-spacing:0.5px;box-shadow:0 4px 14px rgba(245,158,11,0.35);transition:background .15s;"
+            onmouseover="this.style.background='#d97706'" onmouseout="this.style.background='#f59e0b'">Sí, devolver sin repostar</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+
+    let elegido = '';
+    const inpOtro = overlay.querySelector('#msr-otro');
+    const errEl   = overlay.querySelector('#msr-error');
+    const ocultarError = () => { errEl.style.display = 'none'; };
+
+    overlay.querySelectorAll('.msr-chip').forEach(b => {
+      b.onclick = () => {
+        elegido = b.dataset.motivo;
+        overlay.querySelectorAll('.msr-chip').forEach(o => {
+          const sel = o === b;
+          o.style.background  = sel ? '#fef3c7' : 'white';
+          o.style.borderColor = sel ? '#f59e0b' : '#dde1e8';
+          o.style.color       = sel ? '#92400e' : '#334';
+        });
+        inpOtro.style.display = elegido === 'OTRO' ? 'block' : 'none';
+        if (elegido === 'OTRO') setTimeout(() => inpOtro.focus(), 50);
+        ocultarError();
+      };
+    });
+    inpOtro.oninput = () => { inpOtro.value = inpOtro.value.toUpperCase(); ocultarError(); };
+    inpOtro.onfocus = () => { inpOtro.style.borderColor = '#e8a23d'; };
+    inpOtro.onblur  = () => { inpOtro.style.borderColor = '#dde1e8'; };
+
+    // Solo se cierra con sus botones (no al pulsar fuera)
+    overlay.querySelector('#msr-cancelar').onclick = () => { overlay.remove(); resolve(null); };
+    overlay.querySelector('#msr-confirmar').onclick = () => {
+      let motivo = elegido;
+      if (elegido === 'OTRO') motivo = inpOtro.value.trim().toUpperCase();
+      if (!motivo) {
+        errEl.textContent = elegido === 'OTRO' ? 'Escribe el motivo' : 'Elige un motivo';
+        errEl.style.display = 'block';
+        if (elegido === 'OTRO') inpOtro.focus();
+        return;
+      }
+      overlay.remove();
+      resolve(motivo);
+    };
+  });
+}
+
+// Botón «Devolver sin repostar» de la ventana «Devolver tarjeta GASOIL»
+async function devolverSinRepostarDirecta() {
+  if (!usuarioActual || !_devDirRepostaje) return;
+  const repo = { ..._devDirRepostaje };
+  await devolverSinRepostar(repo, () => cerrarDevolucionDirecta());
+}
+
+// Botón «Sin repostar» de la lista de tarjetas pendientes
+async function devolverSinRepostarFila(id) {
+  if (!usuarioActual) return;
+  const rowEl = document.getElementById(`rp-row-${id}`);
+  const repo = {
+    id,
+    matricula:    rowEl ? rowEl.dataset.matricula : '',
+    num_tarjeta:  rowEl ? rowEl.dataset.tarjeta : '',
+    gasoil_antes: rowEl ? rowEl.dataset.gasoilAntes : '',
+    adblue_antes: rowEl ? rowEl.dataset.adblueAntes : '',
+  };
+  const matKey = (repo.matricula || '').trim().toUpperCase();
+  const previo = _repostajesPendientesMat[matKey];
+  if (previo && previo.id === id) Object.assign(repo, { ...previo, ...repo });
+  await devolverSinRepostar(repo, () => cerrarModalRepostajesPendientes());
+}
+
+async function devolverSinRepostar(repo, alConfirmar) {
+  const motivo = await preguntarMotivoSinRepostar(repo);
+  if (!motivo) return;
+
+  const hora = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  const respRecibe = usuarioActual.nombre || usuarioActual.numUsuario;
+  // Los depósitos se quedan como estaban al entregar la tarjeta
+  const gasoilDespues = repo.gasoil_antes !== undefined && repo.gasoil_antes !== null ? String(repo.gasoil_antes) : '';
+  const adblueDespues = repo.adblue_antes !== undefined && repo.adblue_antes !== null ? String(repo.adblue_antes) : '';
+
+  if (typeof alConfirmar === 'function') alConfirmar();
+
+  const modalProgreso = document.createElement('div');
+  modalProgreso.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:5000;display:flex;align-items:center;justify-content:center;';
+  modalProgreso.innerHTML = `
+    <div style="background:white;border-radius:16px;padding:36px 32px;width:360px;max-width:94vw;text-align:center;box-shadow:0 32px 80px rgba(0,0,0,0.45);font-family:Barlow,sans-serif;animation:nv-in 0.25s cubic-bezier(.34,1.56,.64,1)">
+      <div style="font-size:44px;margin-bottom:14px;">⛽</div>
+      <div style="font-size:16px;font-weight:900;color:#1a1a2e;margin-bottom:8px;">Registrando devolución</div>
+      <div id="sinrepo-progreso-msg" style="font-size:12px;color:#8899aa;line-height:1.6;margin-bottom:22px;">Guardando en el sistema…<br>Por favor, espere un momento.</div>
+      <div style="display:flex;justify-content:center;gap:7px;align-items:center;">
+        <div style="width:9px;height:9px;border-radius:50%;background:#e8a23d;animation:dot-bounce 1.2s ease-in-out infinite;animation-delay:0s"></div>
+        <div style="width:9px;height:9px;border-radius:50%;background:#e8a23d;animation:dot-bounce 1.2s ease-in-out infinite;animation-delay:0.2s"></div>
+        <div style="width:9px;height:9px;border-radius:50%;background:#e8a23d;animation:dot-bounce 1.2s ease-in-out infinite;animation-delay:0.4s"></div>
+      </div>
+    </div>`;
+  document.body.appendChild(modalProgreso);
+  const msgEl = () => document.getElementById('sinrepo-progreso-msg');
+  const quitarProgreso = () => { if (document.body.contains(modalProgreso)) document.body.removeChild(modalProgreso); };
+
+  try {
+    let repoId = repo.id;
+    // Sin id (fallback desde la hoja Registros): buscar el pendiente real
+    if (!repoId) {
+      if (msgEl()) msgEl().innerHTML = 'Buscando registro activo…';
+      const respBuscar = await fetch(`${APPS_SCRIPT_URL}?accion=cargarRepostajesPendientes&_t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' });
+      const jsonBuscar = await respBuscar.json();
+      const mat = (repo.matricula || '').trim().toUpperCase();
+      const encontrado = jsonBuscar.ok && jsonBuscar.filas
+        ? jsonBuscar.filas.find(f => (f.matricula || '').trim().toUpperCase() === mat) : null;
+      if (!encontrado) {
+        quitarProgreso();
+        await sincronizarRepostajesPendientes();
+        await sincronizarRepostajesFecha();
+        renderTabla();
+        mostrarToast(`ℹ️ La tarjeta de ${repo.matricula} ya fue devuelta anteriormente`, 'info');
+        return;
+      }
+      repoId = encontrado.id;
+    }
+
+    const resp = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ accion: 'completarRepostaje', repostaje: {
+        id:                  repoId,
+        hora_devolucion:     hora,
+        gasoil_despues:      gasoilDespues,
+        adblue_despues:      adblueDespues,
+        ticket_ref:          '',
+        ticket_importe:      '',
+        resp_recibe:         respRecibe,
+        sin_repostar:        true,
+        motivo_sin_repostar: motivo,
+      }}),
+      redirect: 'follow'
+    });
+    const json = await resp.json();
+    if (!json.ok) {
+      quitarProgreso();
+      mostrarToast('⚠️ No se pudo registrar la devolución: ' + (json.error || 'error'), 'error');
+      return;
+    }
+
+    if (msgEl()) msgEl().innerHTML = 'Sincronizando repostajes…<br>Un momento.';
+    const matKey = (repo.matricula || '').trim().toUpperCase();
+    if (matKey) {
+      _repostajesFechaMat[matKey] = {
+        ...repo,
+        id:                  repoId,
+        hora_devolucion:     hora,
+        gasoil_despues:      gasoilDespues,
+        adblue_despues:      adblueDespues,
+        ticket_ref:          '',
+        ticket_importe:      '',
+        resp_recibe:         respRecibe,
+        estado:              'COMPLETADO',
+        sin_repostar:        true,
+        motivo_sin_repostar: motivo,
+      };
+      delete _repostajesPendientesMat[matKey];
+    }
+    renderTabla();
+
+    await sincronizarRepostajesPendientes();
+    await sincronizarRepostajesFecha();
+    if (msgEl()) msgEl().innerHTML = 'Actualizando cuadrante…';
+    renderTabla();
+    quitarProgreso();
+    registrarAccion('REPOSTAJE', 'Devolución de tarjeta sin repostar', `${repo.matricula} · tarjeta ${repo.num_tarjeta || '—'} · ${motivo}`);
+    mostrarToast(`✓ Tarjeta GASOIL de ${repo.matricula} devuelta sin repostar — ${hora}`, 'success');
+  } catch (e) {
+    quitarProgreso();
+    mostrarToast('⚠️ Error de conexión al registrar la devolución', 'error');
   }
 }
 

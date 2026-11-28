@@ -444,7 +444,10 @@ function renderTabRepostajes() {
   tbody.innerHTML = repostajesCache.map((f, idx) => {
     const completado = (f.estado||'').toUpperCase() === 'COMPLETADO';
     const pendiente  = (f.estado||'').toUpperCase() === 'PENDIENTE';
-    const estadoBadge = completado
+    const sinRepo = completado && !!f.sin_repostar;
+    const estadoBadge = sinRepo
+      ? `<span title="${esc(f.motivo_sin_repostar||'')}" style="font-size:9px;font-weight:800;color:#92400e;background:#fef3c7;border:1px solid #f59e0b;border-radius:5px;padding:2px 8px;white-space:nowrap">🚫 Sin repostar</span>`
+      : completado
       ? `<span style="font-size:9px;font-weight:800;color:#1a6635;background:#eafaf1;border:1px solid #a9dfbf;border-radius:5px;padding:2px 8px;white-space:nowrap">✅ Completado</span>`
       : `<span style="font-size:9px;font-weight:800;color:#92600a;background:#fffbeb;border:1px solid #fde68a;border-radius:5px;padding:2px 8px;white-space:nowrap">⏳ Pendiente</span>`;
     const fechaFmt = (f.fecha||'').length >= 10
@@ -481,8 +484,8 @@ function renderTabRepostajes() {
       <td style="font-size:11px;white-space:nowrap;color:${completado?'#1a6635':'#92600a'}">${completado ? esc(f.hora_devolucion||'—') : '⏳'}</td>
       <td style="font-size:11px;text-align:center;white-space:nowrap">${gasoilCelda}</td>
       <td style="font-size:11px;text-align:center;white-space:nowrap">${adblueCelda}</td>
-      <td style="font-size:11px;font-weight:700;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(f.ticket_ref||'')}">${esc(f.ticket_ref||'—')}</td>
-      <td style="font-size:11px;text-align:right;white-space:nowrap">${f.ticket_importe !== '' && f.ticket_importe !== undefined ? Number(f.ticket_importe).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €' : '—'}</td>
+      <td style="font-size:11px;font-weight:700;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(sinRepo ? (f.motivo_sin_repostar||'') : (f.ticket_ref||''))}">${sinRepo ? `<span style="color:#b45309">${esc(f.motivo_sin_repostar||'SIN REPOSTAR')}</span>` : esc(f.ticket_ref||'—')}</td>
+      <td style="font-size:11px;text-align:right;white-space:nowrap">${f.ticket_importe !== '' && f.ticket_importe !== undefined && f.ticket_importe !== null ? Number(f.ticket_importe).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €' : '—'}</td>
       <td style="font-size:11px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(f.resp_entrega||'')}">${esc(f.resp_entrega||'—')}</td>
       <td style="font-size:11px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(f.resp_recibe||'')}">${completado ? esc(f.resp_recibe||'—') : '—'}</td>
       <td>${estadoBadge}</td>
@@ -1045,10 +1048,10 @@ async function guardarRegistroManual() {
 
 function exportarRepostajesCSV() {
   if (!repostajesCache.length) { mostrarToast('Sin datos para exportar', 'info'); return; }
-  const campos    = ['fecha','matricula','usuario_chofer','kilometraje','num_tarjeta','hora_entrega','hora_devolucion','gasoil_antes','adblue_antes','gasoil_despues','adblue_despues','ticket_ref','ticket_importe','resp_entrega','resp_recibe','estado'];
-  const cabeceras = ['Fecha','Matrícula','Chofer','Km','Tarjeta','H.Entrega','H.Devolución','Gasoil Antes%','AdBlue Antes%','Gasoil Después%','AdBlue Después%','Ref.Ticket','Importe','Resp.Entrega','Resp.Recibe','Estado'];
+  const campos    = ['fecha','matricula','usuario_chofer','kilometraje','num_tarjeta','hora_entrega','hora_devolucion','gasoil_antes','adblue_antes','gasoil_despues','adblue_despues','ticket_ref','ticket_importe','resp_entrega','resp_recibe','estado','sin_repostar','motivo_sin_repostar'];
+  const cabeceras = ['Fecha','Matrícula','Chofer','Km','Tarjeta','H.Entrega','H.Devolución','Gasoil Antes%','AdBlue Antes%','Gasoil Después%','AdBlue Después%','Ref.Ticket','Importe','Resp.Entrega','Resp.Recibe','Estado','Sin repostar','Motivo sin repostar'];
   const csv = [cabeceras.join(';'), ...repostajesCache.map(f =>
-    campos.map(c => `"${(f[c]||'').toString().replace(/"/g,'""')}"`).join(';')
+    campos.map(c => `"${(c === 'sin_repostar' ? (f[c] ? 'SÍ' : '') : (f[c]||'')).toString().replace(/"/g,'""')}"`).join(';')
   )].join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'}));
@@ -1184,12 +1187,12 @@ function _generarPDFDesdeObjeto(f) {
   y += respH;
 
   // ── Fila Ref. Ticket / Importe ────────────────────────────────────
-  const ticketRefTxt     = f.ticket_ref || '—';
-  const ticketImporteTxt = (f.ticket_importe !== '' && f.ticket_importe !== undefined && f.ticket_importe !== null)
+  const ticketRefTxt     = f.sin_repostar ? 'SIN REPOSTAR' : (f.ticket_ref || '—');
+  const ticketImporteTxt = f.sin_repostar ? (f.motivo_sin_repostar || '—') : (f.ticket_importe !== '' && f.ticket_importe !== undefined && f.ticket_importe !== null)
     ? Number(f.ticket_importe).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
     : '—';
   drawCell(margin, y, halfW, rowH, 'REF. TICKET', ticketRefTxt, true);
-  drawCell(margin + halfW, y, halfW, rowH, 'IMPORTE', ticketImporteTxt, true);
+  drawCell(margin + halfW, y, halfW, rowH, f.sin_repostar ? 'MOTIVO' : 'IMPORTE', ticketImporteTxt, true);
   y += rowH;
 
   // ── Línea de firma ───────────────────────────────────────────────

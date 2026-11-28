@@ -831,6 +831,13 @@ async function manejarPeticionSupabase(urlStr, options) {
         resp_recibe:     r.resp_recibe || '',
         estado:          'COMPLETADO'
       };
+      // Devolución sin repostar: se guarda como completada pero marcada, con su motivo
+      if (r.sin_repostar) {
+        payload.sin_repostar        = true;
+        payload.motivo_sin_repostar = r.motivo_sin_repostar || '';
+        payload.ticket_ref          = '';
+        payload.ticket_importe      = null;
+      }
       const { error } = await sb.from('repostajes').update(payload).eq('id', r.id);
       if (error) return { ok: false, error: error.message };
       return { ok: true };

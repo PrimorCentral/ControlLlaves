@@ -1998,12 +1998,17 @@
 
     </div>
     <!-- PIE -->
-    <div style="display:flex;justify-content:flex-end;gap:10px;padding:14px 26px;border-top:1px solid #f0f2f5;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 26px;border-top:1px solid #f0f2f5;">
+      <button id="btn-devdir-sin-repostar" onclick="devolverSinRepostarDirecta()" title="La tarjeta se devuelve sin haber repostado"
+        style="padding:10px 16px;background:white;color:#b45309;border:1.5px solid #f59e0b;border-radius:9px;font-family:Barlow,sans-serif;font-size:12px;font-weight:800;cursor:pointer;transition:background .15s;"
+        onmouseover="this.style.background='#fffbeb'" onmouseout="this.style.background='white'">🚫 Devolver sin repostar</button>
+      <div style="display:flex;gap:10px;margin-left:auto;">
       <button onclick="cerrarDevolucionDirecta()"
         style="padding:10px 20px;background:#f4f5f8;color:#556;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:12px;font-weight:800;cursor:pointer;">Cancelar</button>
       <button id="btn-devdir-confirmar" onclick="confirmarDevolucionDirecta()"
         style="padding:10px 24px;background:#e84545;color:white;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:13px;font-weight:900;cursor:pointer;transition:background .15s;letter-spacing:0.5px;"
         onmouseover="this.style.background='#c63030'" onmouseout="this.style.background='#e84545'">✓ Confirmar devolución</button>
+      </div>
     </div>
   </div>
 </div>

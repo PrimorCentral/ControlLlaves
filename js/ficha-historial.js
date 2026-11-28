@@ -117,7 +117,7 @@ async function _fhCargar(mat) {
         .or(`detalle.ilike."${mat}%",detalle.ilike."%→ ${mat} ·%"`)
         .order('timestamp', { ascending: false }).limit(1000)),
       q(sb.from('bloqueos_historial').select('*').eq('matricula', mat)),
-      q(sb.from('repostajes').select('fecha, hora_entrega, timestamp, kilometraje, ticket_importe, num_tarjeta, usuario_chofer, resp_entrega, estado').eq('matricula', mat)),
+      q(sb.from('repostajes').select('fecha, hora_entrega, timestamp, kilometraje, ticket_importe, num_tarjeta, usuario_chofer, resp_entrega, estado, sin_repostar, motivo_sin_repostar').eq('matricula', mat)),
       q(sb.from('averias').select('fecha, descripcion, estado, taller, coste, fecha_cierre, comentario_cierre, cerrado_por, updated_at').eq('matricula', mat)),
       q(sb.from('incidencias').select('estado').eq('matricula', mat))
     ]);
@@ -215,7 +215,7 @@ function _fhMontarEventos(mat, r) {
   r.rep.forEach(p => {
     const ts = p.fecha && p.hora_entrega ? new Date(`${p.fecha}T${String(p.hora_entrega).substring(0, 5)}:00`).toISOString() : (p.timestamp || _fhMediodia(p.fecha));
     const det = [p.kilometraje ? `<span class="fh-mono">${_fhKm(p.kilometraje)}</span>` : '', p.num_tarjeta ? `tarjeta ${esc(p.num_tarjeta)}` : '', esc(_fhNombre(p.usuario_chofer))].filter(Boolean).join(' · ');
-    add('rep', ts, 'rep', 'rep', p.ticket_importe ? `Repostaje · <span class="fh-mono">${_fhEuros(p.ticket_importe)}</span>` : 'Repostaje', det, _fhNombre(p.resp_entrega), { titHtml: true });
+    add('rep', ts, 'rep', 'rep', p.sin_repostar ? `Tarjeta devuelta sin repostar${p.motivo_sin_repostar ? ' · ' + esc(p.motivo_sin_repostar) : ''}` : p.ticket_importe ? `Repostaje · <span class="fh-mono">${_fhEuros(p.ticket_importe)}</span>` : 'Repostaje', det, _fhNombre(p.resp_entrega), { titHtml: true });
   });
 
   // Lo mismo guardado dos veces seguidas (doble clic, reintento) sale una sola vez

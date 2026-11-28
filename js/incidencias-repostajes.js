@@ -329,10 +329,9 @@ function abrirModalIncidencia(matricula, opts) {
 }
 
 async function registrarIncidenciaEnSheets(matricula, descripcion, bloquear, tipo, enviarCorreo) {
-  if (!APPS_SCRIPT_URL) return;
   try {
     const respUsuario = usuarioActual ? (usuarioActual.nombre || usuarioActual.numUsuario) : '—';
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', redirect: 'follow',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({
@@ -388,20 +387,20 @@ async function cargarTabRepostajes() {
   const estado    = (document.getElementById('repo-tab-filtro-estado').value || '').trim();
   const refTicket = (document.getElementById('repo-tab-filtro-ref').value || '').trim().toUpperCase();
 
-  if (!APPS_SCRIPT_URL) {
-    tbody.innerHTML = '<tr><td colspan="15" class="hist-empty">⚠️ Sin URL de Apps Script configurada.</td></tr>';
+  if (!API_URL) {
+    tbody.innerHTML = '<tr><td colspan="15" class="hist-empty">⚠️ Sin conexión con el servidor.</td></tr>';
     return;
   }
 
   try {
-    let url = `${APPS_SCRIPT_URL}?accion=cargarRepostajes`;
+    let url = `${API_URL}?accion=cargarRepostajes`;
     if (desde)    url += `&desde=${encodeURIComponent(desde)}`;
     if (hasta)    url += `&hasta=${encodeURIComponent(hasta)}`;
     if (matricula) url += `&matricula=${encodeURIComponent(matricula)}`;
     const resp = await fetch(url, { redirect: 'follow' });
     const json = await resp.json();
     if (!json.ok) throw new Error(json.error || 'Error en Sheets');
-    // Filtrar por estado y por referencia de ticket en cliente (Apps Script no los filtra)
+    // Filtrar por estado y por referencia de ticket en cliente 
     repostajesCache = (json.filas || [])
       .filter(f => !estado || (f.estado||'').toUpperCase() === estado)
       .filter(f => !refTicket || (f.ticket_ref||'').toString().toUpperCase().includes(refTicket));
@@ -550,7 +549,6 @@ async function generarResumenMensual() {
   const inputMes = document.getElementById('resumen-mensual-mes');
   const anioMes = inputMes ? inputMes.value : '';
   if (!anioMes) { mostrarToast('Selecciona un mes', 'info'); return; }
-  if (!APPS_SCRIPT_URL) { mostrarToast('Sin URL de Apps Script configurada', 'error'); return; }
 
   body.innerHTML = '<div style="text-align:center;color:#8899aa;font-size:13px;font-weight:700;padding:60px 0;">⏳ Calculando resumen mensual…</div>';
 
@@ -560,7 +558,7 @@ async function generarResumenMensual() {
   const hasta = `${anioMes}-${String(diasEnMes).padStart(2,'0')}`;
 
   try {
-    const url = `${APPS_SCRIPT_URL}?accion=cargarRepostajes&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}`;
+    const url = `${API_URL}?accion=cargarRepostajes&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}`;
     const resp = await fetch(url, { redirect: 'follow' });
     const json = await resp.json();
     if (!json.ok) throw new Error(json.error || 'Error en Sheets');
@@ -972,7 +970,6 @@ async function guardarRegistroManual() {
   if (!matricula)   { mostrarToast('Selecciona la matrícula', 'error'); return; }
   if (!respEntrega) { mostrarToast('Indica quién entrega la tarjeta', 'error'); return; }
   if (importe === '' || isNaN(parseFloat(importe))) { mostrarToast('Indica el importe del ticket', 'error'); return; }
-  if (!APPS_SCRIPT_URL) { mostrarToast('Sin URL de Apps Script configurada', 'error'); return; }
 
   const btn = document.getElementById('btn-guardar-registro-manual');
   const txtOriginal = btn ? btn.innerHTML : '';
@@ -980,7 +977,7 @@ async function guardarRegistroManual() {
 
   try {
     // 1) Crear el registro (queda como PENDIENTE en el backend)
-    const respCrear = await fetch(APPS_SCRIPT_URL, {
+    const respCrear = await fetch(API_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'registrarRepostaje', repostaje: {
         fecha,
@@ -1001,7 +998,7 @@ async function guardarRegistroManual() {
     // 2) Buscar el id recién creado entre los pendientes para poder completarlo
     let repoId = jsonCrear.id || null;
     if (!repoId) {
-      const respPend = await fetch(`${APPS_SCRIPT_URL}?accion=cargarRepostajesPendientes&_t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' });
+      const respPend = await fetch(`${API_URL}?accion=cargarRepostajesPendientes&_t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' });
       const jsonPend = await respPend.json();
       if (jsonPend.ok && jsonPend.filas) {
         const matU = matricula.trim().toUpperCase();
@@ -1012,7 +1009,7 @@ async function guardarRegistroManual() {
     if (!repoId) throw new Error('No se encontró el registro recién creado para completarlo');
 
     // 3) Completar el registro con los datos de "devolución" (importe, ticket, responsable que recibe)
-    const respCompletar = await fetch(APPS_SCRIPT_URL, {
+    const respCompletar = await fetch(API_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'completarRepostaje', repostaje: {
         id:              repoId,
@@ -1356,7 +1353,6 @@ function drawFuelGauge(doc, cx, cy, r, pct) {
 async function eliminarRepostajeAdmin(idx) {
   const rep = repostajesCache[idx];
   if (!rep) return;
-  if (!APPS_SCRIPT_URL) { mostrarToast('Sin URL de Apps Script configurada', 'error'); return; }
 
   const matricula = rep.matricula || '—';
   const fecha     = rep.fecha ? rep.fecha.substring(0,10).split('-').reverse().join('-') : '—';
@@ -1403,7 +1399,7 @@ async function eliminarRepostajeAdmin(idx) {
 
     try {
       // Eliminar desde Sheets usando el ID del repostaje
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method: 'POST', redirect: 'follow',
         headers: { 'Content-Type': 'text/plain' },
         body: JSON.stringify({ accion: 'eliminarRepostaje', id: rep.id })
@@ -1445,20 +1441,20 @@ async function cargarTabIncidencias() {
   const matricula = (document.getElementById('incid-filtro-matricula').value || '').trim();
   const estado    = (document.getElementById('incid-filtro-estado').value || '').trim();
 
-  if (!APPS_SCRIPT_URL) {
-    tbody.innerHTML = '<tr><td colspan="6" class="hist-empty">⚠️ Sin URL de Apps Script configurada.</td></tr>';
+  if (!API_URL) {
+    tbody.innerHTML = '<tr><td colspan="6" class="hist-empty">⚠️ Sin conexión con el servidor.</td></tr>';
     return;
   }
 
   try {
-    let url = `${APPS_SCRIPT_URL}?accion=cargarIncidencias`;
+    let url = `${API_URL}?accion=cargarIncidencias`;
     if (desde)    url += `&desde=${desde}`;
     if (hasta)    url += `&hasta=${hasta}`;
     if (matricula) url += `&matricula=${encodeURIComponent(matricula)}`;
     const resp = await fetch(url, { redirect: 'follow' });
     const json = await resp.json();
     if (!json.ok) throw new Error(json.error || 'Error en Sheets');
-    // Filtrar por estado en cliente (Apps Script no lo filtra)
+    // Filtrar por estado en cliente 
     incidenciasCache = (json.filas || []).filter(f => !estado || (f.estado||'').toUpperCase() === estado);
     renderTabIncidencias();
   } catch(e) {
@@ -1535,7 +1531,7 @@ function exportarIncidenciasCSV() {
 
 async function resolverIncidencia(idx) {
   const inc = incidenciasCache[idx];
-  if (!inc || !APPS_SCRIPT_URL) return;
+  if (!inc || !API_URL) return;
 
   // Modal de confirmación
   const confirmado = await new Promise(resolve => {
@@ -1578,7 +1574,7 @@ async function resolverIncidencia(idx) {
   document.body.appendChild(ovP);
 
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', redirect: 'follow',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({
@@ -1609,7 +1605,6 @@ async function resolverIncidencia(idx) {
 async function eliminarIncidencia(idx) {
   const inc = incidenciasCache[idx];
   if (!inc) return;
-  if (!APPS_SCRIPT_URL) { mostrarToast('Sin URL de Apps Script configurada', 'error'); return; }
 
   const desc = (inc.descripcion || '').substring(0, 80);
   const descCorta = desc + (inc.descripcion && inc.descripcion.length > 80 ? '…' : '');
@@ -1668,7 +1663,7 @@ async function eliminarIncidencia(idx) {
 
     try {
       // 1. Borrar de la hoja Incidencias
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method: 'POST', redirect: 'follow',
         headers: { 'Content-Type': 'text/plain' },
         body: JSON.stringify({ accion: 'eliminarIncidencia', timestamp: inc.timestamp, matricula: inc.matricula })

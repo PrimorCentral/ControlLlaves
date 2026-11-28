@@ -492,7 +492,7 @@ function mantCerrarAccidente(idx, modo) {
   _mantModal(`Accidente ${revisado ? 'revisado' : 'reparado'} · ${_fichaMatReal(inc.matricula)}`, revisado ? '👁' : '✓', cuerpo,
     revisado ? 'Marcar como revisado' : 'Marcar como reparado', async form => {
     const comentario = form.comentario.value.trim();
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'resolverIncidencia', timestamp: inc.timestamp, matricula: inc.matricula, resueltoPor: _mantUsuario(), comentario, resolucion: revisado ? 'revisado' : 'reparado' })
     });
@@ -748,7 +748,7 @@ function mantAbrirFormAveria(matricula) {
     //    envía el correo de aviso de siempre y, si no puede circular, se
     //    bloquea el vehículo (todo en la misma llamada que el formulario de
     //    incidencias).
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain' }, redirect: 'follow',
       body: JSON.stringify({
         accion: 'registrarIncidencia',
@@ -1099,7 +1099,7 @@ function mantPasarIncidenciaAAveria(inc) {
     let bloqueoAplicado = inmoviliza && !!(v && v.bloqueado);
     if (inmoviliza && v && !v.bloqueado) {
       const enviarCorreo = await preguntarEnviarCorreo(`Aviso de vehículo bloqueado: ${_fichaMatReal(inc.matricula)}.`);
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method: 'POST', headers: { 'Content-Type': 'text/plain' }, redirect: 'follow',
         body: JSON.stringify({ accion: 'bloquearVehiculo', matricula: inc.matricula, motivo: 'Avería: ' + (inc.descripcion || ''), bloqueado_por: _mantUsuario(), enviarCorreo })
       });

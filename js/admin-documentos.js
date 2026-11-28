@@ -4,10 +4,6 @@
 // · Los archivos se guardan en el bucket privado "documentos" de Supabase.
 // · La lista vive en la tabla public.documentos_vehiculo (consulta instantánea).
 // · Para ver/descargar se pide un enlace firmado temporal (1 h).
-// · Los documentos antiguos de Google Drive se siguen mostrando (marcados como
-//   "Drive") hasta que se pasan a Supabase con migrarDocumentosDrive(). Al
-//   terminar sin errores se guarda app_config.docs_drive_migrado = 'SI' y la
-//   app deja de consultar Drive.
 // ════════════════════════════════════════════════════════════════════════════
 const DOCS_BUCKET = 'documentos';
 const DOCS_MAX_MB = 15;
@@ -25,18 +21,6 @@ const DOCS_CARPETA_NUEVA = '__nueva__';
 const _DOCS_MIME_EXT = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' };
 
 // ── Capa de datos ────────────────────────────────────────────────────────────
-let _docsDriveActivoCache = null;
-async function docsDriveActivo() {
-  if (_docsDriveActivoCache !== null) return _docsDriveActivoCache;
-  try {
-    const { data, error } = await sb.from('app_config').select('valor').eq('clave', 'docs_drive_migrado').maybeSingle();
-    if (error) throw error;
-    _docsDriveActivoCache = !(data && String(data.valor).toUpperCase() === 'SI');
-  } catch (e) {
-    _docsDriveActivoCache = true; // ante la duda, seguimos mostrando Drive
-  }
-  return _docsDriveActivoCache;
-}
 
 function _docsSlug(txt) {
   return String(txt || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -64,19 +48,6 @@ async function docsListarSupabase(matricula) {
   }));
 }
 
-/** Documentos que siguen en Google Drive (vacío si ya se migró todo). */
-async function docsListarDrive(matricula, idsYaMigrados) {
-  if (!(await docsDriveActivo())) return [];
-  const r = await fetch(`${APPS_SCRIPT_URL}?accion=cargarDocumentos&matricula=${encodeURIComponent(matricula)}`);
-  const d = await r.json();
-  const ya = new Set(idsYaMigrados || []);
-  return (d.docs || []).map(x => {
-    const m = String(x.url || '').match(/\/file\/d\/([^/]+)/);
-    const fileId = x.public_id || (m ? m[1] : '');
-    return { origen: 'drive', id: fileId, drive_id: fileId, categoria: x.categoria, nombre: x.nombre,
-             subido_por: x.subido_por, fecha: x.fecha, formato: x.formato || '', ref: x.url || '' };
-  }).filter(x => !ya.has(x.drive_id));
-}
 
 /** Enlace firmado temporal para ver (o descargar, si se pasa nombre) un archivo. */
 async function docsUrlFirmada(path, nombreDescarga) {
@@ -275,10 +246,6 @@ async function _gCargar(overlay) {
   g.cargando = false;
   if (!document.body.contains(overlay)) return;
   _gPintar(overlay);
-  if (await docsDriveActivo()) {
-    try { g.docsDrive = await docsListarDrive(g.mat, g.docsSb.map(d => d.drive_id).filter(Boolean)); } catch (e) { g.docsDrive = []; }
-    if (document.body.contains(overlay)) _gPintar(overlay);
-  }
 }
 
 function _gCarpetas(g) {
@@ -328,12 +295,12 @@ function _gHtmlDocs(g, docs) {
     if (!cd.length) return;
     lista += `<h3 style="margin:10px 0 2px;font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#5b6475;">${cat.label}</h3>`;
     cd.forEach(d => {
-      const borrar = d.origen === 'drive' ? `_docsEliminarDrive('${esc(d.id)}','${esc(g.mat)}',this)` : `_docsEliminar('${esc(d.id)}','${esc(d.path)}','${esc(g.mat)}',this)`;
+      const borrar = `_docsEliminar('${esc(d.id)}','${esc(d.path)}','${esc(g.mat)}',this)`;
       lista += `<div style="display:flex;align-items:center;gap:14px;border:1px solid #e3e6eb;border-radius:12px;padding:12px 14px;">
         <span aria-hidden="true" style="width:46px;height:46px;border-radius:10px;background:#f1f3f6;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#5b6475;flex-shrink:0;">${_docsEsPdf(d) ? 'PDF' : 'IMG'}</span>
         <div style="flex:1;min-width:0;">
           <div style="font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(d.nombre)}">${esc(d.nombre || 'Sin nombre')}</div>
-          <div style="font-size:14px;color:#5b6475;margin-top:2px;">${_dFecha(d.fecha)} · ${esc(d.subido_por || '—')}${d.origen === 'drive' ? ' · <strong style="color:#93370d;">en Drive</strong>' : ''}</div>
+          <div style="font-size:14px;color:#5b6475;margin-top:2px;">${_dFecha(d.fecha)} · ${esc(d.subido_por || '—')}</div>
         </div>
         <button type="button" onclick="abrirVisorDoc('${esc(d.ref)}','${esc(d.nombre || '')}','${esc(d.formato || '')}')" style="${_dBtn}height:42px;">Ver</button>
         ${g.puedeBorrar ? `<button type="button" onclick="${borrar}" aria-label="Eliminar ${esc(d.nombre || '')}" style="${_dBtn}height:42px;color:#b42318;border-color:#fecdca;">Eliminar</button>` : ''}
@@ -661,108 +628,4 @@ async function _docsEliminar(id, path, matricula, btnEl) {
   }
 }
 
-async function _docsEliminarDrive(fileId, matricula, btnEl) {
-  const ok = await appConfirm('El documento de Google Drive se eliminará permanentemente.', { titulo: '¿Eliminar documento?', icono: '🗑️', labelOk: 'Sí, eliminar', peligro: true });
-  if (!ok) return;
-  const overlay = document.getElementById('overlay-docs');
-  btnEl.disabled = true; btnEl.textContent = '…';
-  try {
-    const r = await fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify({ accion: 'eliminarDocumento', fileId }) });
-    const d = await r.json();
-    if (!d.ok) throw new Error(d.error || 'error');
-    mostrarToast('Documento eliminado', 'success');
-    registrarAccion('VEHICULO', 'Eliminar documento', matricula);
-    if (overlay) await _gCargar(overlay);
-  } catch (e) {
-    mostrarToast('Error al eliminar', 'error');
-    btnEl.disabled = false; btnEl.textContent = 'Eliminar';
-  }
-}
 
-// ── Paso de documentos antiguos: Google Drive → Supabase ─────────────────────
-async function _docsDescargarDeDrive(fileId) {
-  const r = await fetch(`${APPS_SCRIPT_URL}?accion=proxyDoc&fileId=${encodeURIComponent(fileId)}`, { redirect: 'follow' });
-  const j = await r.json();
-  if (!j.ok || !j.base64) throw new Error(j.error || 'Drive no devolvió el archivo');
-  const bin = atob(j.base64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return { bytes, mime: j.mimeType || j.mime || '' };
-}
-
-/** Pinta (si toca) el aviso con el botón para pasar los documentos de Drive. */
-async function pintarAvisoMigracionDocs() {
-  const cont = document.getElementById('adm-docs-migracion');
-  if (!cont) return;
-  if (!(await docsDriveActivo())) { cont.innerHTML = ''; return; }
-  cont.innerHTML = `<div class="adm-aviso" style="background:#f5f8ff;border-color:#c7d4fe;color:#1e3a8a;">
-    <div class="adm-aviso-head">
-      <span>Los documentos antiguos siguen en <strong>Google Drive</strong> y por eso tardan en abrir. Pásalos a Supabase una sola vez y todo irá rápido.</span>
-      <button type="button" class="adm-btn adm-btn-sm" onclick="migrarDocumentosDrive()">Pasar documentos a Supabase</button>
-    </div></div>`;
-}
-
-async function migrarDocumentosDrive() {
-  const ok = await appConfirm('Se copiarán todos los documentos de Google Drive a Supabase. Puede tardar unos minutos; no cierres la app mientras tanto. Los archivos de Drive no se borran.',
-    { titulo: '¿Pasar documentos a Supabase?', icono: '📂', labelOk: 'Empezar' });
-  if (!ok) return;
-
-  const ov = document.createElement('div');
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(5,5,20,0.72);z-index:7000;display:flex;align-items:center;justify-content:center;font-family:Barlow,sans-serif;';
-  ov.innerHTML = `<div role="dialog" aria-label="Pasando documentos" style="background:#fff;border-radius:14px;padding:26px;width:440px;max-width:94vw;box-shadow:0 24px 64px rgba(0,0,0,.35);">
-    <div style="font-size:17px;font-weight:800;color:#1a1a2e;margin-bottom:6px;">Pasando documentos a Supabase</div>
-    <div id="mig-txt" role="status" style="font-size:13px;color:#5b6475;margin-bottom:14px;min-height:36px;">Preparando…</div>
-    <div style="height:8px;background:#eef0f3;border-radius:4px;overflow:hidden;"><div id="mig-bar" style="height:100%;width:0;background:#1a1a2e;transition:width .2s;"></div></div>
-    <div id="mig-errores" style="margin-top:12px;font-size:12px;color:#b42318;max-height:140px;overflow:auto;"></div>
-    <div style="display:flex;justify-content:flex-end;margin-top:16px;"><button id="mig-cerrar" disabled style="height:38px;padding:0 18px;border:none;border-radius:8px;background:#1a1a2e;color:#fff;font:700 13px Barlow,sans-serif;cursor:pointer;opacity:.5;">Cerrar</button></div>
-  </div>`;
-  document.body.appendChild(ov);
-  const txt = ov.querySelector('#mig-txt'), bar = ov.querySelector('#mig-bar'), errEl = ov.querySelector('#mig-errores'), btnCerrar = ov.querySelector('#mig-cerrar');
-
-  const mats = [...new Set(GRUPOS.flatMap(g => g.vehiculos.map(v => v.matricula)))];
-  let copiados = 0, errores = 0, revisados = 0;
-  const fallos = [];
-  _docsDriveActivoCache = true;
-
-  for (let i = 0; i < mats.length; i++) {
-    const mat = mats[i];
-    txt.textContent = `Vehículo ${i + 1} de ${mats.length}: ${mat}`;
-    bar.style.width = Math.round((i / mats.length) * 100) + '%';
-    let pendientes = [];
-    try {
-      const yaSb = await docsListarSupabase(mat);
-      pendientes = await docsListarDrive(mat, yaSb.map(d => d.drive_id).filter(Boolean));
-    } catch (e) {
-      errores++; fallos.push(`${mat}: no se pudo leer la lista de Drive (${e.message})`);
-      errEl.innerHTML = fallos.map(esc).join('<br>');
-      continue;
-    }
-    for (const doc of pendientes) {
-      revisados++;
-      txt.textContent = `Vehículo ${i + 1} de ${mats.length}: ${mat} · ${doc.nombre}`;
-      try {
-        const { bytes, mime } = await _docsDescargarDeDrive(doc.drive_id);
-        const tipo = mime || _docsMime({ name: doc.nombre || '', type: '' });
-        const blob = new Blob([bytes], { type: tipo });
-        await docsSubirArchivo(mat, doc.categoria || 'otros', blob, doc.nombre || 'documento',
-          { drive_id: doc.drive_id, subido_por: doc.subido_por || 'Migración Drive', created_at: doc.fecha ? new Date(doc.fecha).toISOString() : undefined });
-        copiados++;
-      } catch (e) {
-        errores++; fallos.push(`${mat} · ${doc.nombre}: ${e.message}`);
-        errEl.innerHTML = fallos.map(esc).join('<br>');
-      }
-    }
-  }
-
-  bar.style.width = '100%';
-  if (!errores) {
-    const { error } = await sb.from('app_config').upsert({ clave: 'docs_drive_migrado', valor: 'SI' }, { onConflict: 'clave' });
-    if (!error) _docsDriveActivoCache = false;
-    txt.innerHTML = `<strong style="color:#05603a;">Listo.</strong> ${copiados} documento${copiados === 1 ? '' : 's'} copiado${copiados === 1 ? '' : 's'}. A partir de ahora todo se guarda y se abre desde Supabase.`;
-    registrarAccion('VEHICULO', 'Migrar documentos Drive → Supabase', `${copiados} documentos`);
-  } else {
-    txt.innerHTML = `Copiados ${copiados} de ${revisados}. <strong style="color:#b42318;">${errores} con error</strong>: puedes volver a lanzarlo y solo intentará los que faltan.`;
-  }
-  btnCerrar.disabled = false; btnCerrar.style.opacity = '1';
-  btnCerrar.onclick = () => { ov.remove(); pintarAvisoMigracionDocs(); };
-}

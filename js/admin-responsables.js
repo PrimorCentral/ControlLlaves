@@ -4,11 +4,10 @@
 let responsablesCache = [];
 
 async function cargarResponsables() {
-  if (!APPS_SCRIPT_URL) return;
   const lista = document.getElementById('admin-lista-responsables');
   if (lista) lista.innerHTML = '<div style="padding:12px;color:#8899aa;font-size:12px">⏳ Cargando responsables…</div>';
   try {
-    const resp = await fetch(`${APPS_SCRIPT_URL}?accion=cargarResponsables`, { redirect:'follow' });
+    const resp = await fetch(`${API_URL}?accion=cargarResponsables`, { redirect:'follow' });
     const json = await resp.json();
     responsablesCache = json.responsables || [];
 
@@ -170,7 +169,7 @@ async function confirmarNuevoResponsable() {
   const btnAdd = document.querySelector('[onclick="confirmarNuevoResponsable()"]');
   if (btnAdd) { btnAdd.disabled = true; btnAdd.textContent = '⏳ Guardando…'; }
   try {
-    const res  = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({ accion:'añadirResponsable', responsable: { numUsuario: num, nombre, hashClave, rol, admin } }) });
+    const res  = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({ accion:'añadirResponsable', responsable: { numUsuario: num, nombre, hashClave, rol, admin } }) });
     const json = await res.json();
     if (json.ok) {
       cerrarModalNuevoResponsable();
@@ -197,14 +196,13 @@ async function añadirResponsable() {
   const clave  = document.getElementById('resp-clave').value;
   const rol    = document.getElementById('resp-rol').value.trim() || 'Responsable';
   if (!num || !nombre || !clave) { mostrarToast('Completa número, nombre y clave', 'error'); return; }
-  if (!APPS_SCRIPT_URL) { mostrarToast('Sin URL de Apps Script configurada', 'error'); return; }
 
   const btnAdd = document.querySelector('[onclick="añadirResponsable()"]');
   if (btnAdd) { btnAdd.disabled = true; btnAdd.textContent = '⏳ Guardando…'; }
 
   try {
     const hashClave = await hashStr(clave);
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method:'POST', headers:{'Content-Type':'text/plain'},
       body: JSON.stringify({ accion:'añadirResponsable', responsable: { numUsuario: num, nombre, hashClave, rol } }),
       redirect:'follow'
@@ -233,7 +231,7 @@ async function eliminarResponsable(idx) {
   const ok = await appConfirm(`¿Eliminar al responsable <strong>${r.nombre}</strong>?`, { titulo: 'Eliminar responsable', icono: '🗑️', labelOk: '🗑 Sí, eliminar', peligro: true });
   if (!ok) return;
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method:'POST', headers:{'Content-Type':'text/plain'},
       body: JSON.stringify({ accion:'eliminarResponsable', numUsuario: r.numUsuario }),
       redirect:'follow'

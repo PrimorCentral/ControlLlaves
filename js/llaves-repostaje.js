@@ -464,7 +464,7 @@ async function enviarRegistroRepostaje() {
   document.body.appendChild(modalProgreso);
 
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'registrarRepostaje', repostaje }),
       redirect: 'follow'
@@ -519,7 +519,7 @@ async function cargarRepostajesPendientes() {
   const lista = document.getElementById('repostajes-pendientes-lista');
   lista.innerHTML = `<div style="text-align:center;padding:40px;color:#8899aa;font-size:13px">⏳ Cargando datos un momento por favor…</div>`;
   try {
-    const resp = await fetch(APPS_SCRIPT_URL + '?accion=cargarRepostajesPendientes&_t=' + Date.now(), { redirect: 'follow', cache: 'no-store' });
+    const resp = await fetch(API_URL + '?accion=cargarRepostajesPendientes&_t=' + Date.now(), { redirect: 'follow', cache: 'no-store' });
     const json = await resp.json();
     renderListaRepostajesPendientes(json.ok ? (json.filas||[]) : []);
   } catch (e) {
@@ -593,11 +593,11 @@ function _aplicarDesbloqueoTrasResolver(json, matricula) {
 
 // ── MODAL: INCIDENCIAS ACTIVAS ───────────────────────────────────────────
 async function actualizarBotonIncidenciasPendientes() {
-  if (!APPS_SCRIPT_URL || !usuarioActual) return;
+  if (!API_URL || !usuarioActual) return;
   const btn = document.getElementById('btn-incidencias-pendientes');
   if (!btn) return;
   try {
-    const resp = await fetch(`${APPS_SCRIPT_URL}?accion=cargarIncidencias&_t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' });
+    const resp = await fetch(`${API_URL}?accion=cargarIncidencias&_t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' });
     const json = await resp.json();
     const pendientes = (json.ok ? (json.filas||[]) : []).filter(f => (f.estado||'').toUpperCase() !== 'COMPLETADO');
     if (pendientes.length > 0) {
@@ -690,7 +690,7 @@ async function cargarIncidenciasPendientesModal() {
   const hasta     = document.getElementById('incid-pend-filtro-hasta')?.value || '';
 
   try {
-    let url = `${APPS_SCRIPT_URL}?accion=cargarIncidencias&_t=${Date.now()}`;
+    let url = `${API_URL}?accion=cargarIncidencias&_t=${Date.now()}`;
     if (desde)     url += `&desde=${encodeURIComponent(desde)}`;
     if (hasta)     url += `&hasta=${encodeURIComponent(hasta)}`;
     if (matricula) url += `&matricula=${encodeURIComponent(matricula)}`;
@@ -896,7 +896,7 @@ function ocultarFormResolverModal(idx) {
 
 async function confirmarResolverModal(idx, resolucion) {
   const inc = incidPendModalFilas[idx];
-  if (!inc || !APPS_SCRIPT_URL) return;
+  if (!inc || !API_URL) return;
 
   const comentario = (document.getElementById(`comentario-resolver-${idx}`)?.value || '').trim();
   // Botones de confirmar (en accidentes: «Revisado» y «Reparado»)
@@ -907,7 +907,7 @@ async function confirmarResolverModal(idx, resolucion) {
   if (btnConfirmar) btnConfirmar.textContent = 'Guardando…';
 
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', redirect: 'follow',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({
@@ -1210,7 +1210,7 @@ async function confirmarDevolucionDirecta() {
       const msgEl2 = document.getElementById('devdir-progreso-msg');
       if (msgEl2) msgEl2.innerHTML = 'Buscando registro activo…';
       const respBuscar = await fetch(
-        `${APPS_SCRIPT_URL}?accion=cargarRepostajesPendientes&_t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' }
+        `${API_URL}?accion=cargarRepostajesPendientes&_t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' }
       );
       const jsonBuscar = await respBuscar.json();
       if (jsonBuscar.ok && jsonBuscar.filas) {
@@ -1232,7 +1232,7 @@ async function confirmarDevolucionDirecta() {
       }
     }
 
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'completarRepostaje', repostaje: {
         id:              repoId,
@@ -1436,7 +1436,7 @@ async function devolverSinRepostar(repo, alConfirmar) {
     // Sin id (fallback desde la hoja Registros): buscar el pendiente real
     if (!repoId) {
       if (msgEl()) msgEl().innerHTML = 'Buscando registro activo…';
-      const respBuscar = await fetch(`${APPS_SCRIPT_URL}?accion=cargarRepostajesPendientes&_t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' });
+      const respBuscar = await fetch(`${API_URL}?accion=cargarRepostajesPendientes&_t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' });
       const jsonBuscar = await respBuscar.json();
       const mat = (repo.matricula || '').trim().toUpperCase();
       const encontrado = jsonBuscar.ok && jsonBuscar.filas
@@ -1452,7 +1452,7 @@ async function devolverSinRepostar(repo, alConfirmar) {
       repoId = encontrado.id;
     }
 
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'completarRepostaje', repostaje: {
         id:                  repoId,
@@ -1574,7 +1574,7 @@ async function confirmarDevolucionRepostaje(id, matricula) {
   document.body.appendChild(modalProgreso);
 
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'completarRepostaje', repostaje: {
         id,

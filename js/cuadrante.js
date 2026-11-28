@@ -283,9 +283,9 @@ function _continuarProcesoAsignacion(mat, nombre) {
 // TARDE si estamos en MANANA). Consulta siempre al servidor porque esa fila
 // no está cargada en el cuadrante que se ve en pantalla (es de otro turno).
 async function verificarVehiculoOcupado(mat) {
-  if (!APPS_SCRIPT_URL || !fechaActual || !turnoActual) return { ok: true, vehiculoOcupado: false };
+  if (!API_URL || !fechaActual || !turnoActual) return { ok: true, vehiculoOcupado: false };
   try {
-    const url = `${APPS_SCRIPT_URL}?accion=verificarOcupacion&matricula=${encodeURIComponent(mat)}&fecha=${encodeURIComponent(fechaActual)}&turno=${encodeURIComponent(turnoActual)}`;
+    const url = `${API_URL}?accion=verificarOcupacion&matricula=${encodeURIComponent(mat)}&fecha=${encodeURIComponent(fechaActual)}&turno=${encodeURIComponent(turnoActual)}`;
     const resp = await fetch(url, { redirect: 'follow' });
     const json = await resp.json();
     return json;
@@ -370,7 +370,7 @@ function mostrarModalVehiculoOcupado(mat, nombre, info, pendientesRestantes, onR
         itv:             info.itv          || '',
         incidencias:     info.incidencias  || '',
       };
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method: 'POST', headers: { 'Content-Type': 'text/plain' }, redirect: 'follow',
         body: JSON.stringify({ accion: 'guardarFila', fila }),
       });
@@ -527,7 +527,7 @@ function confirmarDesbloqueoRapido(mat) {
     overlay.querySelector('#btn-desbloqueo-ok').disabled = true;
     try {
       const resueltoPor = usuarioActual ? (usuarioActual.nombre || usuarioActual.numUsuario) : '—';
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method:'POST', headers:{'Content-Type':'text/plain'},
         body: JSON.stringify({ accion:'desbloquearVehiculo', matricula: mat, motivo, resueltoPor }),
         redirect:'follow'
@@ -602,7 +602,7 @@ function abrirModalBloqueoRapido() {
     const btnOk = overlay.querySelector('#btn-bloqueo-rapido-ok');
     btnOk.textContent = '⏳ Bloqueando…'; btnOk.disabled = true;
     try {
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method:'POST', headers:{'Content-Type':'text/plain'},
         body: JSON.stringify({ accion:'bloquearVehiculo', matricula: mat, motivo, bloqueado_por, enviarCorreo }),
         redirect:'follow'
@@ -1455,7 +1455,7 @@ function pedirReasignacion(matricula, forzarAdmin) {
       //     Si no se hace, el nuevo conductor hereda las órdenes marcadas como impresas
       //     del conductor anterior y la app sigue mostrando la orden de trabajo vieja.
       try {
-        await fetch(APPS_SCRIPT_URL, {
+        await fetch(API_URL, {
           method: 'POST', redirect: 'follow',
           headers: { 'Content-Type': 'text/plain' },
           body: JSON.stringify({

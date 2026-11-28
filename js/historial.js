@@ -4,7 +4,6 @@
 let historialCache = [];
 
 async function cargarHistorial() {
-  if (!APPS_SCRIPT_URL) return;
   const desde  = document.getElementById('hist-fecha-desde').value;
   const hasta  = document.getElementById('hist-fecha-hasta').value;
   const turno  = document.getElementById('hist-turno').value;
@@ -12,7 +11,7 @@ async function cargarHistorial() {
   const tbody  = document.getElementById('hist-tbody');
   tbody.innerHTML = '<tr><td colspan="12" class="hist-empty">⏳ Cargando datos un momento por favor…</td></tr>';
   try {
-    const url = `${APPS_SCRIPT_URL}?accion=historial&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&turno=${encodeURIComponent(turno)}&matricula=${encodeURIComponent(mat)}`;
+    const url = `${API_URL}?accion=historial&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&turno=${encodeURIComponent(turno)}&matricula=${encodeURIComponent(mat)}`;
     const resp = await fetch(url, { redirect:'follow' });
     const json = await resp.json();
     historialCache = json.filas || [];
@@ -342,7 +341,6 @@ function exportarPDF(tipo) {
 async function eliminarHistorial(idx) {
   const f = historialCache[idx];
   if (!f) return;
-  if (!APPS_SCRIPT_URL) { mostrarToast('Sin URL de Apps Script configurada', 'error'); return; }
 
   const turnoLabel = f.turno === 'MANANA' ? 'Mañana' : (f.turno || '—');
 
@@ -388,7 +386,7 @@ async function eliminarHistorial(idx) {
 
     try {
       // eliminarFila → borra la fila incluso si tiene reasignado = SI
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method: 'POST', redirect: 'follow',
         headers: { 'Content-Type': 'text/plain' },
         body: JSON.stringify({
@@ -411,7 +409,7 @@ async function eliminarHistorial(idx) {
       // y resincronizar inmediatamente el estado de los botones "Orden"
       // (misma lógica que el sync periódico, pero al instante)
       try {
-        await fetch(APPS_SCRIPT_URL, {
+        await fetch(API_URL, {
           method: 'POST', redirect: 'follow',
           headers: { 'Content-Type': 'text/plain' },
           body: JSON.stringify({

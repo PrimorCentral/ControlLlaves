@@ -23,7 +23,6 @@ function ocultarCargando(callback) {
 }
 
 async function cargarCuadrante() {
-  if (!APPS_SCRIPT_URL) { ocultarSplash(); return; }
   _cargaCuadranteFallida = false;
 
   // Mostrar modal de carga ANTES de cualquier await
@@ -40,9 +39,9 @@ async function cargarCuadrante() {
   try {
     actualizarCargando('Cargando datos en paralelo…', 30);
 
-    const urlCuadrante = `${APPS_SCRIPT_URL}?accion=cargar&fecha=${encodeURIComponent(fechaActual)}&turno=${encodeURIComponent(turnoActual)}`;
-    const urlIncid     = `${APPS_SCRIPT_URL}?accion=cargarIncidencias&desde=${encodeURIComponent(fechaActual)}&hasta=${encodeURIComponent(fechaActual)}`;
-    const urlReasig    = `${APPS_SCRIPT_URL}?accion=cargarReasignaciones&desde=${encodeURIComponent(fechaActual)}&hasta=${encodeURIComponent(fechaActual)}`;
+    const urlCuadrante = `${API_URL}?accion=cargar&fecha=${encodeURIComponent(fechaActual)}&turno=${encodeURIComponent(turnoActual)}`;
+    const urlIncid     = `${API_URL}?accion=cargarIncidencias&desde=${encodeURIComponent(fechaActual)}&hasta=${encodeURIComponent(fechaActual)}`;
+    const urlReasig    = `${API_URL}?accion=cargarReasignaciones&desde=${encodeURIComponent(fechaActual)}&hasta=${encodeURIComponent(fechaActual)}`;
 
     // Todas las peticiones de lectura son independientes — se lanzan en paralelo
     // (flota/conductores con mostrarError=false: el modal de error, si hace falta,
@@ -155,7 +154,6 @@ async function guardarTodoSilencioso() {
 // Envía solo la matrícula que cambió. El servidor hace INSERT o UPDATE
 // sin tocar ninguna otra fila. Si falla: reintenta hasta MAX_INTENTOS.
 async function guardarFilaUpsert(matricula, mostrarErrores) {
-  if (!APPS_SCRIPT_URL) return false;
   const d = datos[`${matricula}|${turnoActual}|${fechaActual}`] || {};
   // Encontrar el tipo del vehículo
   let tipo = '';
@@ -176,7 +174,7 @@ async function guardarFilaUpsert(matricula, mostrarErrores) {
   const MAX_INTENTOS = 3;
   for (let i = 1; i <= MAX_INTENTOS; i++) {
     try {
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method: 'POST', headers: { 'Content-Type': 'text/plain' },
         body: JSON.stringify({ accion: 'guardarFila', fila }),
         redirect: 'follow'
@@ -193,11 +191,10 @@ async function guardarFilaUpsert(matricula, mostrarErrores) {
 
 // ── Guarda snapshot histórico de una reasignación (siempre INSERT, nunca UPDATE)
 async function guardarSnapshotReasignacion(snapshot) {
-  if (!APPS_SCRIPT_URL) return false;
   const MAX_INTENTOS = 3;
   for (let i = 1; i <= MAX_INTENTOS; i++) {
     try {
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method: 'POST', headers: { 'Content-Type': 'text/plain' },
         body: JSON.stringify({ accion: 'guardarSnapshotReasignacion', fila: snapshot }),
         redirect: 'follow'
@@ -213,7 +210,6 @@ async function guardarSnapshotReasignacion(snapshot) {
 
 // ── núcleo compartido — itera sobre las matrículas pendientes ─────────────────
 async function _ejecutarGuardado(mostrarErrores) {
-  if (!APPS_SCRIPT_URL) { setSaveIndicator('', '—'); return; }
   if (pendientesGuardar.size === 0) {
     setSaveIndicator('saved', `✓ ${new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`);
     return;
@@ -317,7 +313,7 @@ let _syncCiclo = 0; // contador de ciclos para sincronizar flota cada N ciclos
 let _ultimoSyncOrdenes = 0; // timestamp del último sync de órdenes impresas
 
 async function syncSilencioso() {
-  if (!APPS_SCRIPT_URL || !usuarioActual) return;
+  if (!API_URL || !usuarioActual) return;
   if (_syncEnCurso || guardandoAhora) return;
   if (document.hidden) return;
 
@@ -357,7 +353,7 @@ async function syncSilencioso() {
       actualizarBloqueoCuadrante();
     }
 
-    const url = `${APPS_SCRIPT_URL}?accion=cargar&fecha=${encodeURIComponent(fechaActual)}&turno=${encodeURIComponent(turnoActual)}`;
+    const url = `${API_URL}?accion=cargar&fecha=${encodeURIComponent(fechaActual)}&turno=${encodeURIComponent(turnoActual)}`;
     const resp = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(7000) });
     if (!resp.ok) { setSyncStatus('error', 'Error de conexión'); notificarSyncError('Error de conexión con el servidor'); return; }
     const json = await resp.json();
@@ -496,12 +492,12 @@ async function reintentarCargaError() {
 // FLOTA DESDE SHEETS
 // ════════════════════════════════════════════════════════════════════════════
 async function cargarFlotaDesdeSheets(mostrarError = true) {
-  if (!APPS_SCRIPT_URL) {
-    if (mostrarError) mostrarErrorCarga('Sin conexión configurada', 'No hay una URL de Apps Script configurada.', cargarFlotaDesdeSheets);
+  if (!API_URL) {
+    if (mostrarError) mostrarErrorCarga('Sin conexión configurada', 'No hay conexión con el servidor.', cargarFlotaDesdeSheets);
     return false;
   }
   try {
-    const resp = await fetch(`${APPS_SCRIPT_URL}?accion=cargarFlota`, { redirect:'follow' });
+    const resp = await fetch(`${API_URL}?accion=cargarFlota`, { redirect:'follow' });
     const json = await resp.json();
     if (json.ok && json.flota && json.flota.length > 0) {
       // Reconstruir GRUPOS desde Sheets
@@ -524,13 +520,12 @@ async function cargarFlotaDesdeSheets(mostrarError = true) {
 }
 
 async function sincronizarVehiculosConSheets() {
-  if (!APPS_SCRIPT_URL) return;
   const flota = [];
   GRUPOS.forEach(g => g.vehiculos.forEach(v => {
     flota.push({ grupo: g.nombre, matricula: v.matricula, tipo: v.tipo, nota: v.nota||'', orden: (v.orden ?? ''), restringido: v.restringido?'SI':'', itv_fin: v.itv_fin||'', itv_aviso_enviado: v.itv_aviso_enviado||'', archivado: v.archivado?'SI':'', fecha_archivado: v.fecha_archivado||'', bloqueado: v.bloqueado?'SI':'', motivo_bloqueo: v.motivo_bloqueo||'', bloqueado_por: v.bloqueado_por||'', fecha_bloqueo: v.fecha_bloqueo||'', seguro_aseguradora: v.seguro_aseguradora||'', seguro_nombre: v.seguro_nombre||'', seguro_cif: v.seguro_cif||'', seguro_poliza: v.seguro_poliza||'', seguro_vencimiento: v.seguro_vencimiento||'', seguro_tel: v.seguro_tel||'', tacografo: !!v.tacografo, sociedad: v.sociedad||'' });
   }));
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method:'POST', headers:{'Content-Type':'text/plain'},
       body: JSON.stringify({ accion:'guardarFlota', flota }), redirect:'follow'
     });
@@ -552,12 +547,12 @@ async function sincronizarVehiculosConSheets() {
 // CONDUCTORES — SYNC CON GOOGLE SHEETS
 // ════════════════════════════════════════════════════════════════════════════
 async function cargarConductoresDesdeSheets(mostrarError = true) {
-  if (!APPS_SCRIPT_URL) {
-    if (mostrarError) mostrarErrorCarga('Sin conexión configurada', 'No hay una URL de Apps Script configurada.', cargarConductoresDesdeSheets);
+  if (!API_URL) {
+    if (mostrarError) mostrarErrorCarga('Sin conexión configurada', 'No hay conexión con el servidor.', cargarConductoresDesdeSheets);
     return false;
   }
   try {
-    const resp = await fetch(`${APPS_SCRIPT_URL}?accion=cargarConductores`, { redirect: 'follow' });
+    const resp = await fetch(`${API_URL}?accion=cargarConductores`, { redirect: 'follow' });
     const json = await resp.json();
     if (json.ok && json.conductores && json.conductores.length > 0) {
       CONDUCTORES.length = 0;
@@ -575,9 +570,8 @@ async function cargarConductoresDesdeSheets(mostrarError = true) {
 }
 
 async function sincronizarConductoresConSheets() {
-  if (!APPS_SCRIPT_URL) return false;
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'guardarConductores', conductores: CONDUCTORES }), redirect: 'follow'
     });
@@ -596,9 +590,8 @@ async function sincronizarConductoresConSheets() {
 }
 
 async function eliminarConductorDeSheets(numUsuario) {
-  if (!APPS_SCRIPT_URL) return false;
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'eliminarConductor', numUsuario }), redirect: 'follow'
     });

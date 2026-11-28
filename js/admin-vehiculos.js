@@ -123,9 +123,7 @@ function renderAdminVehiculos() {
     </div>
   </div>`;
 
-  html += `<div id="adm-docs-migracion"></div>`;
   lista.innerHTML = html;
-  if (typeof pintarAvisoMigracionDocs === 'function') pintarAvisoMigracionDocs();
   // Si la ficha del vehículo está abierta, se actualiza con el cambio
   if (typeof fichaRepintar === 'function') fichaRepintar();
 }
@@ -273,7 +271,7 @@ function abrirModalBloqueo(gi, vi) {
     const bloqueado_por = usuarioActual?.nombre || 'Admin';
     const enviarCorreo = await preguntarEnviarCorreo(`Aviso de vehículo bloqueado: ${v.matricula}.`);
     try {
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method:'POST', headers:{'Content-Type':'text/plain'},
         body: JSON.stringify({ accion:'bloquearVehiculo', matricula: v.matricula, motivo, bloqueado_por, enviarCorreo }),
         redirect:'follow'
@@ -327,7 +325,7 @@ function desbloquearVehiculoAdmin(gi, vi) {
     const btnOk = overlay.querySelector('#btn-desbloqueo-admin-ok');
     btnOk.textContent = '⏳ Desbloqueando…'; btnOk.disabled = true;
     try {
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method:'POST', headers:{'Content-Type':'text/plain'},
         body: JSON.stringify({ accion:'desbloquearVehiculo', matricula: v.matricula, motivo, resueltoPor }),
         redirect:'follow'
@@ -526,7 +524,7 @@ function editarVehiculo(gi, vi) {
     // El cambio de matrícula se hace primero en la base de datos (es la clave del vehículo)
     if (cambiaMat) {
       try {
-        const resp = await fetch(APPS_SCRIPT_URL, {
+        const resp = await fetch(API_URL, {
           method: 'POST', headers: { 'Content-Type': 'text/plain' },
           body: JSON.stringify({ accion: 'renombrarVehiculo', anterior: v.matricula, nueva: nuevaMat }), redirect: 'follow'
         });
@@ -827,7 +825,7 @@ async function abrirVisorDoc(url, nombre, formato) {
 
   // ── Documento en Supabase: enlace firmado directo (rápido) ──
   const esSupabase = String(url).startsWith('sb:');
-  let fileId = null, urlDirecta = null;
+  let urlDirecta = null;
   if (esSupabase) {
     const path = url.slice(3);
     loading.classList.add('active');
@@ -842,10 +840,8 @@ async function abrirVisorDoc(url, nombre, formato) {
     }
     _visorPrintUrl = urlDirecta;
   } else {
-    // URL de descarga directa (Drive)
-    const fileIdMatch = url.match(/\/file\/d\/([^/]+)/);
-    fileId      = fileIdMatch ? fileIdMatch[1] : null;
-    btnDl.href  = fileId ? `https://drive.google.com/uc?export=download&id=${fileId}` : url;
+    urlDirecta = url;
+    btnDl.href = url;
   }
   btnDl.download    = nombre || 'documento';
 
@@ -862,91 +858,49 @@ async function abrirVisorDoc(url, nombre, formato) {
   if (isPdf) {
     pdfControls.style.display = 'flex';
     if (zoomLabel) zoomLabel.textContent = '100%';
-    await _visorRenderPdf(url, fileId, urlDirecta);
+    await _visorRenderPdf(url, urlDirecta);
   } else {
     imgControls.style.display = 'flex';
     imgEl.classList.add('active');
-    imgEl.src = urlDirecta || (fileId ? `https://drive.google.com/thumbnail?id=${fileId}&sz=w1200` : url);
+    imgEl.src = urlDirecta || url;
     imgEl.onload  = () => loading.classList.remove('active');
     imgEl.onerror = () => loading.classList.remove('active');
   }
 }
 
-async function _visorRenderPdf(url, fileId, urlDirecta) {
+async function _visorRenderPdf(url, urlDirecta) {
   const loading = document.getElementById('visor-loading');
   const pdfCont = document.getElementById('visor-pdf-container');
 
   // Esperar a que PDF.js esté disponible (carga async)
   for (let i = 0; i < 25 && !window._pdfjs; i++) await new Promise(r => setTimeout(r, 200));
   if (!window._pdfjs) {
-    _visorMostrarErrorPdf('PDF.js no disponible. Recarga la página e inténtalo de nuevo.', url, fileId);
+    _visorMostrarErrorPdf('PDF.js no disponible. Recarga la página e inténtalo de nuevo.', url);
     return;
   }
 
   const pdfjsLib = window._pdfjs;
 
-  // ── Supabase: PDF.js descarga el archivo directamente, por partes ──
-  if (urlDirecta) {
-    try {
-      _visorPdfDoc = await pdfjsLib.getDocument({ url: urlDirecta }).promise;
-      if (!document.getElementById('modal-visor-doc').classList.contains('visible')) { _visorLiberar(); return; }
-      pdfCont.innerHTML = '';
-      pdfCont.classList.add('active');
-      await _visorRenderPaginas();
-      loading.classList.remove('active');
-    } catch (err) {
-      console.warn('[Visor PDF.js] Supabase:', err);
-      _visorMostrarErrorPdf('Error al abrir el PDF.', urlDirecta, null);
-    }
-    return;
-  }
-
-  // ── Obtener el PDF a través del proxy GAS ──────────────────────────────────
-  // El GAS corre con credenciales de desarrollador y tiene acceso a DriveApp,
-  // por lo que puede leer cualquier archivo de la carpeta de flota y devolverlo
-  // como base64, evitando completamente el problema de CORS con Drive.
-  if (!fileId) {
-    _visorMostrarErrorPdf('No se pudo identificar el archivo (fileId ausente).', url, fileId);
-    return;
-  }
-
-  let arrayBuffer = null;
+  // PDF.js descarga el archivo directamente (enlace firmado de Supabase), por partes
+  const origen = urlDirecta || url;
   try {
-    const proxyUrl = `${APPS_SCRIPT_URL}?accion=proxyDoc&fileId=${encodeURIComponent(fileId)}`;
-    const resp     = await fetch(proxyUrl, { redirect: 'follow' });
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    const json = await resp.json();
-    if (!json.ok || !json.base64) throw new Error(json.error || 'Sin datos');
-
-    // Convertir base64 → ArrayBuffer
-    const binary = atob(json.base64);
-    const bytes  = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    arrayBuffer = bytes.buffer;
-  } catch(e) {
-    console.warn('[Visor PDF.js] proxy GAS fallido:', e.message);
-    _visorMostrarErrorPdf('No se pudo cargar el documento a través del servidor.', url, fileId);
-    return;
-  }
-
-  try {
-    _visorPdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
-      if (!document.getElementById('modal-visor-doc').classList.contains('visible')) { _visorLiberar(); return; }
+    _visorPdfDoc = await pdfjsLib.getDocument({ url: origen }).promise;
+    if (!document.getElementById('modal-visor-doc').classList.contains('visible')) { _visorLiberar(); return; }
     pdfCont.innerHTML = '';
     pdfCont.classList.add('active');
     await _visorRenderPaginas();
     loading.classList.remove('active');
-  } catch(err) {
-    console.warn('[Visor PDF.js] render error:', err);
-    _visorMostrarErrorPdf('Error al renderizar el PDF.', url, fileId);
+  } catch (err) {
+    console.warn('[Visor PDF.js]', err);
+    _visorMostrarErrorPdf('Error al abrir el PDF.', origen);
   }
 }
 
-function _visorMostrarErrorPdf(msg, url, fileId) {
+function _visorMostrarErrorPdf(msg, url) {
   const loading = document.getElementById('visor-loading');
   const pdfCont = document.getElementById('visor-pdf-container');
-  const dlUrl   = fileId ? `https://drive.google.com/uc?export=download&id=${fileId}` : url;
-  const viewUrl = fileId ? `https://drive.google.com/file/d/${fileId}/view` : url;
+  const dlUrl   = url || '#';
+  const viewUrl = url || '#';
   loading.classList.remove('active');
   pdfCont.innerHTML = `
     <div style="color:#e84545;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;
@@ -958,7 +912,7 @@ function _visorMostrarErrorPdf(msg, url, fileId) {
         <a href="${viewUrl}" target="_blank"
            style="color:#fff;background:#3b5bdb;border-radius:8px;padding:8px 16px;
                   text-decoration:none;font-size:12px;font-weight:800;">
-          🔗 Abrir en Drive
+          🔗 Abrir en otra pestaña
         </a>
         <a href="${dlUrl}" target="_blank" download
            style="color:#fff;background:#16a34a;border-radius:8px;padding:8px 16px;

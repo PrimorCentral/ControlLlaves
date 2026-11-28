@@ -1,14 +1,14 @@
 // ════════════════════════════════════════════════════════════════════════════
 // CONFIGURACIÓN
 // ════════════════════════════════════════════════════════════════════════════
-const APPS_SCRIPT_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbzqYWpeVtdcFvYrzfEoSIsux8mz7v_D7ovv4gnHQN-TTsnSUUNCDiinjQqWc9smYjXN/exec';
 const ADMIN_PASS_HASH_DEFAULT = '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9'; // admin123
-// Valor de arranque: se sobreescribe en cuanto carga inicializarAppsScriptUrl()
-// con lo que haya guardado en Supabase (app_config, clave 'appsScriptUrl').
-let APPS_SCRIPT_URL = APPS_SCRIPT_URL_DEFAULT;
+// Dirección interna de la API. NO sale a internet: el traductor de más abajo
+// intercepta cualquier fetch a esta dirección y lo resuelve contra Supabase.
+// (Antes era la URL de Google Apps Script; ya no se usa nada de Google.)
+const API_URL = 'https://api.flota.interna/';
 
 // ════════════════════════════════════════════════════════════════════════════
-// SUPABASE — sustituye a Google Apps Script como backend
+// SUPABASE — backend de la app
 // ════════════════════════════════════════════════════════════════════════════
 const SUPABASE_URL = 'https://wigmejjmavnxhteapkxy.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_CXFXXjJqtQiCWYnwIVFEJw_PcTM77gF'; // ⚠️ pendiente de completar
@@ -16,8 +16,8 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ── Traductor de peticiones: convierte cada `accion=...` que tu código ya
 // sabe pedir en una consulta equivalente a Supabase, y devuelve el JSON con
-// la MISMA forma que devolvía Apps Script. Así no hace falta tocar ninguna
-// de las funciones que ya llaman a fetch(APPS_SCRIPT_URL, ...).
+// la misma forma de siempre. Así no hace falta tocar ninguna
+// de las funciones que ya llaman a fetch(API_URL, ...).
 // Se amplía accion a accion según se van migrando endpoints.
 // ════════════════════════════════════════════════════════════════════════════
 // Al resolver una incidencia, su avería enlazada (js/mantenimiento.js) se marca
@@ -53,43 +53,23 @@ async function obtenerDestinatariosPorTipo(tipo) {
   return data.map(f => f.email).filter(e => e && e.includes('@'));
 }
 
-// Llama de verdad a Apps Script (Gmail) para mandar un correo. Devuelve
-// null si fue bien, o el mensaje de error si falló — para que el llamador
-// pueda propagarlo como json.emailError, tal y como espera el cliente.
-// Llama a Apps Script (Gmail) para mandar el correo de incidencia: solo
-// mandamos los datos, el HTML se construye en Apps Script (función
-// construirHtmlIncidencia), para que se vea bien en cualquier cliente
-// de correo (Outlook, Gmail...). Devuelve null si fue bien, o el mensaje
-// de error si falló — para que el llamador pueda propagarlo como
-// json.emailError, tal y como espera el cliente.
-async function enviarCorreoIncidenciaViaAppsScript(datos) {
-  if (!datos.to) return null; // sin destinatarios configurados, no es un error
+// ── Correos de aviso: Edge Function «enviar-aviso» de Supabase (SMTP) ──
+// Solo se mandan los datos del aviso: la función busca ella misma los
+// destinatarios en destinatarios_email y monta el HTML del correo, así nadie
+// puede usarla para escribir a otras direcciones. Devuelve null si fue bien,
+// o el mensaje de error si falló (el llamador lo propaga como json.emailError).
+async function enviarCorreoAviso(tipo, datos) {
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ accion: 'enviarCorreoIncidencia', ...datos }),
-      redirect: 'follow'
-    });
-    const json = await resp.json();
-    return json && json.ok ? null : (json && json.error) || 'Error desconocido enviando el correo';
-  } catch (e) {
-    return e.message || 'Error de conexión al enviar el correo';
-  }
-}
-
-// Igual que las anteriores, pero para el correo de "Vehículo bloqueado":
-// solo mandamos los datos, el HTML se construye en Apps Script
-// (función construirHtmlBloqueo).
-async function enviarCorreoBloqueoViaAppsScript(datos) {
-  if (!datos.to) return null; // sin destinatarios configurados, no es un error
-  try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ accion: 'enviarCorreoBloqueo', ...datos }),
-      redirect: 'follow'
-    });
-    const json = await resp.json();
-    return json && json.ok ? null : (json && json.error) || 'Error desconocido enviando el correo';
+    const { data, error } = await sb.functions.invoke('enviar-aviso', { body: { tipo, datos } });
+    if (error) {
+      let detalle = error.message || 'Error desconocido enviando el correo';
+      try {
+        const cuerpo = await error.context?.json?.();
+        if (cuerpo?.error) detalle = cuerpo.error;
+      } catch (e) { /* sin cuerpo */ }
+      return detalle;
+    }
+    return data && data.ok ? null : ((data && data.error) || 'El servicio de correo no confirmó el envío');
   } catch (e) {
     return e.message || 'Error de conexión al enviar el correo';
   }
@@ -359,8 +339,7 @@ async function manejarPeticionSupabase(urlStr, options) {
       // enviarCorreo === false: el usuario ha dicho que no quiere mandar el aviso
       const destinatarios = params.enviarCorreo === false ? [] : await obtenerDestinatariosPorTipo('bloqueos');
       if (destinatarios.length) {
-        emailError = await enviarCorreoBloqueoViaAppsScript({
-          to:            destinatarios.join(','),
+        emailError = await enviarCorreoAviso('bloqueo', {
           matricula:     params.matricula,
           bloqueado_por: params.bloqueado_por || '',
           motivo:        params.motivo || '',
@@ -655,8 +634,8 @@ async function manejarPeticionSupabase(urlStr, options) {
       // enviarCorreo === false: el usuario ha dicho que no quiere mandar el aviso
       const destinatarios = params.enviarCorreo === false ? [] : await obtenerDestinatariosPorTipo('incidencias');
       if (destinatarios.length) {
-        emailError = await enviarCorreoIncidenciaViaAppsScript({
-          to:          destinatarios.join(','),
+        emailError = await enviarCorreoAviso('incidencia', {
+          tipo:        inc.tipo || '',
           matricula:   inc.matricula,
           responsable: inc.responsable || '',
           fecha:       inc.fecha,
@@ -1184,38 +1163,16 @@ async function manejarPeticionSupabase(urlStr, options) {
   }
 }
 
-// ── Interceptor de fetch: cualquier llamada a APPS_SCRIPT_URL se desvía a
-// Supabase en vez de salir a la red, EXCEPTO las acciones de la lista blanca
-// (gestión de documentos), que siguen yendo de verdad al Apps Script real
-// mientras no migremos también los ficheros a Supabase Storage.
-// El resto de fetch (CDNs, etc.) sigue funcionando exactamente igual que antes.
-const ACCIONES_APPS_SCRIPT = new Set([
-  'subirDocumento', 'cargarDocumentos', 'eliminarDocumento', 'proxyDoc',
-  'enviarCorreoIncidencia', 'enviarCorreoBloqueo'
-]);
+// ── Interceptor de fetch: cualquier llamada a API_URL se desvía a
+// Supabase en vez de salir a la red. El resto de fetch (CDNs, etc.) sigue
+// funcionando exactamente igual que antes.
 
-function _extraerAccionDePeticion(urlStr, options) {
-  try {
-    if (options && options.method === 'POST' && options.body) {
-      const p = JSON.parse(options.body);
-      return p.accion || '';
-    }
-    const u = new URL(urlStr);
-    return u.searchParams.get('accion') || '';
-  } catch (e) { return ''; }
-}
 
 (function instalarTraductorSupabase() {
   const fetchOriginal = window.fetch;
   window.fetch = async function(...args) {
-    const esNuestraApi = typeof args[0] === 'string' && args[0].startsWith(APPS_SCRIPT_URL);
+    const esNuestraApi = typeof args[0] === 'string' && args[0].startsWith(API_URL);
     if (!esNuestraApi) return fetchOriginal.apply(this, args);
-
-    const accion = _extraerAccionDePeticion(args[0], args[1] || {});
-    if (ACCIONES_APPS_SCRIPT.has(accion)) {
-      // Se deja pasar de verdad a Google Apps Script (documentos / Drive)
-      return fetchOriginal.apply(this, args);
-    }
 
     try {
       const data = await manejarPeticionSupabase(args[0], args[1] || {});

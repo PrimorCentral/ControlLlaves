@@ -40,9 +40,9 @@ async function verificarPasswordAdmin() {
 
   // Verificar contra Sheets primero; si falla, fallback a localStorage/hardcoded
   let hashRemoto = null;
-  if (APPS_SCRIPT_URL) {
+  if (API_URL) {
     try {
-      const resp = await fetch(`${APPS_SCRIPT_URL}?accion=cargarConfigAdmin`, { redirect: 'follow' });
+      const resp = await fetch(`${API_URL}?accion=cargarConfigAdmin`, { redirect: 'follow' });
       const json = await resp.json();
       if (json.ok && json.adminHash) hashRemoto = json.adminHash;
     } catch(e) {
@@ -92,7 +92,6 @@ async function verificarPasswordAdmin() {
 }
 
 function abrirAdmin() {
-  document.getElementById('admin-config-url').value = APPS_SCRIPT_URL;
   renderAdminVehiculos();
   renderAdminStats();
   poblarSelectsMatricula();
@@ -109,9 +108,9 @@ function cerrarAdmin() {
 // ════════════════════════════════════════════════════════════════════════════
 let _heartbeatInterval = null;
 
-/** Envía un heartbeat al Apps Script para registrar que este usuario sigue activo */
+/** Envía un heartbeat en Supabase para registrar que este usuario sigue activo */
 async function enviarHeartbeat() {
-  if (!APPS_SCRIPT_URL || !usuarioActual) return;
+  if (!API_URL || !usuarioActual) return;
   if (document.hidden) return;
   try {
     const _appVersion = document.querySelector('meta[name="app-version"]')?.getAttribute('content') || '—';
@@ -122,21 +121,21 @@ async function enviarHeartbeat() {
       rol:         usuarioActual.rol        || 'Responsable',
       version:     _appVersion,
     });
-    await fetch(`${APPS_SCRIPT_URL}?${params}`, { redirect: 'follow' });
+    await fetch(`${API_URL}?${params}`, { redirect: 'follow' });
   } catch(e) {
     // silencioso — no interrumpir la app si falla
   }
 }
 
-/** Marca al usuario como desconectado en el Apps Script */
+/** Marca al usuario como desconectado en Supabase */
 async function enviarDesconexion() {
-  if (!APPS_SCRIPT_URL || !usuarioActual) return;
+  if (!API_URL || !usuarioActual) return;
   try {
     const params = new URLSearchParams({
       accion:     'registrarDesconexion',
       numUsuario: usuarioActual.numUsuario || '',
     });
-    await fetch(`${APPS_SCRIPT_URL}?${params}`, { redirect: 'follow' });
+    await fetch(`${API_URL}?${params}`, { redirect: 'follow' });
   } catch(e) { /* silencioso */ }
 }
 
@@ -151,7 +150,7 @@ function detenerHeartbeat() {
   if (_heartbeatInterval) { clearInterval(_heartbeatInterval); _heartbeatInterval = null; }
 }
 
-/** Carga la lista de usuarios activos desde el Apps Script y la renderiza */
+/** Carga la lista de usuarios activos desde Supabase y la renderiza */
 async function cargarUsuariosActivos() {
   const lista   = document.getElementById('activos-lista');
   const resumen = document.getElementById('activos-resumen');
@@ -160,13 +159,13 @@ async function cargarUsuariosActivos() {
   lista.innerHTML = `<div style="text-align:center;padding:30px 0;color:#8899aa;font-size:12px;font-weight:700">
     <div style="font-size:28px;margin-bottom:8px">⏳</div>Cargando sesiones…</div>`;
 
-  if (!APPS_SCRIPT_URL) {
-    lista.innerHTML = `<div style="text-align:center;padding:30px 0;color:#e84545;font-size:12px;font-weight:700">Sin URL de Apps Script configurada.</div>`;
+  if (!API_URL) {
+    lista.innerHTML = `<div style="text-align:center;padding:30px 0;color:#e84545;font-size:12px;font-weight:700">Sin conexión con el servidor.</div>`;
     return;
   }
 
   try {
-    const url  = `${APPS_SCRIPT_URL}?accion=cargarPresencia&_t=${Date.now()}`;
+    const url  = `${API_URL}?accion=cargarPresencia&_t=${Date.now()}`;
     const data = await fetch(url, { redirect: 'follow' }).then(r => r.json());
     const usuarios = data.usuarios || [];
 
@@ -268,22 +267,6 @@ function cambiarTab(tab) {
   if (tab === 'activos') cargarUsuariosActivos();
 }
 
-async function guardarConfigAdmin() {
-  const url = document.getElementById('admin-config-url').value.trim();
-  if (!url) { mostrarToast('Introduce la URL', 'error'); return; }
-  APPS_SCRIPT_URL = url;
-  localStorage.setItem('llaves_script_url', url);
-  try {
-    await sb.from('app_config').delete().eq('clave', 'appsScriptUrl');
-    const { error } = await sb.from('app_config').insert({ clave: 'appsScriptUrl', valor: url });
-    if (error) throw error;
-    mostrarToast('✓ URL guardada. Reconectando…', 'success');
-  } catch (e) {
-    mostrarToast('URL aplicada en este navegador, pero no se pudo guardar en Supabase: ' + e.message, 'error');
-  }
-  verificarConfig();
-  if (usuarioActual) cargarCuadrante();
-}
 
 async function cambiarPasswordAdmin() {
   const nueva   = document.getElementById('admin-pass-nueva').value;
@@ -298,7 +281,7 @@ async function cambiarPasswordAdmin() {
 
   let guardadoEnSheets = false;
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', redirect: 'follow',
       body: JSON.stringify({ accion: 'guardarConfigAdmin', adminHash: hash })
     });
@@ -327,12 +310,12 @@ async function cargarEstadoPassAdmin() {
   const icon = document.getElementById('admin-pass-sync-icon');
   const text = document.getElementById('admin-pass-sync-text');
   if (!icon || !text) return;
-  if (!APPS_SCRIPT_URL) {
-    actualizarEstadoPassSync(false, 'Sin URL de Apps Script configurada');
+  if (!API_URL) {
+    actualizarEstadoPassSync(false, 'Sin conexión con el servidor');
     return;
   }
   try {
-    const resp = await fetch(`${APPS_SCRIPT_URL}?accion=cargarConfigAdmin`, { redirect: 'follow' });
+    const resp = await fetch(`${API_URL}?accion=cargarConfigAdmin`, { redirect: 'follow' });
     const json = await resp.json();
     if (json.ok && json.adminHash) {
       actualizarEstadoPassSync(true, 'Contraseña sincronizada en Google Sheets ✓');
@@ -372,14 +355,14 @@ function _devolStorageKey() {
 }
 
 async function comprobarDevolPendientes() {
-  if (!APPS_SCRIPT_URL || !usuarioActual) return;
+  if (!API_URL || !usuarioActual) return;
 
   const hoy = new Date().toISOString().slice(0, 10);
 
   try {
     // SIEMPRE consultar el servidor primero — es la fuente de verdad.
     // El localStorage solo se usa si no hay conexión.
-    const url = `${APPS_SCRIPT_URL}?accion=devolPendientes&responsable=${encodeURIComponent(usuarioActual.nombre)}&hoy=${encodeURIComponent(hoy)}`;
+    const url = `${API_URL}?accion=devolPendientes&responsable=${encodeURIComponent(usuarioActual.nombre)}&hoy=${encodeURIComponent(hoy)}`;
     const resp = await fetch(url, { redirect: 'follow' });
     const json = await resp.json();
 
@@ -507,7 +490,7 @@ async function guardarDevolPendientes() {
         itv:             item.itv              || '',
         incidencias:     item.incidencias      || '',
       };
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method: 'POST', headers: { 'Content-Type': 'text/plain' }, redirect: 'follow',
         body: JSON.stringify({ accion: 'guardarFila', fila }),
       });

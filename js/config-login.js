@@ -4,9 +4,8 @@ let _configHashRemoto   = null; // hash cargado desde Sheets
 
 // Carga el configHash desde Sheets (se llama al abrir el panel admin)
 async function cargarConfigHashRemoto() {
-  if (!APPS_SCRIPT_URL) return;
   try {
-    const resp = await fetch(`${APPS_SCRIPT_URL}?accion=cargarConfigHash`, { redirect: 'follow' });
+    const resp = await fetch(`${API_URL}?accion=cargarConfigHash`, { redirect: 'follow' });
     const json = await resp.json();
     if (json.ok) _configHashRemoto = json.configHash || null;
     // Actualizar estado del sync en la sección de Config
@@ -115,7 +114,7 @@ async function cambiarPasswordConfig() {
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Guardando…'; }
 
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', redirect: 'follow',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'guardarConfigHash', configHash: hash })
@@ -167,7 +166,7 @@ window.abrirAdmin = function() {
 };
 
 // ════════════════════════════════════════════════════════════════════════════
-// CONFIG: MENÚ DE SECCIONES (Conexión / Seguridad / Destinatarios / Diagnóstico)
+// CONFIG: MENÚ DE SECCIONES (Seguridad / Destinatarios / Diagnóstico)
 // ════════════════════════════════════════════════════════════════════════════
 function abrirConfigSeccion(id) {
   const menu = document.getElementById('config-menu');
@@ -406,11 +405,10 @@ async function rutasGuardar() {
   for (const [k, e] of Object.entries(_rutasEmp)) {
     if (!e.label) { await appAlert(`La empresa con código <strong>${k}</strong> no tiene nombre.`, { titulo: 'Empresa sin nombre', icono: '⚠️' }); return; }
   }
-  if (!APPS_SCRIPT_URL) { mostrarToast('⚠️ Sin URL de Apps Script configurada', 'error'); return; }
   const btnGuardar = document.querySelector('[onclick="rutasGuardar()"]');
   if (btnGuardar) { btnGuardar.disabled = true; btnGuardar.textContent = '⏳ Guardando…'; }
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', redirect: 'follow',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'guardarRutas', empresas: _rutasEmp, ubicaciones: _rutasUbic })
@@ -430,9 +428,8 @@ async function rutasGuardar() {
 }
 
 async function rutasCargarDesdeSheets() {
-  if (!APPS_SCRIPT_URL) return false;
   try {
-    const resp = await fetch(`${APPS_SCRIPT_URL}?accion=cargarRutas`, { redirect: 'follow' });
+    const resp = await fetch(`${API_URL}?accion=cargarRutas`, { redirect: 'follow' });
     const json = await resp.json();
     if (!json.ok) {
       console.warn('[Rutas] Error al cargar desde Supabase:', json.error);
@@ -457,9 +454,8 @@ let destinatariosCache = { incidencias: [], bloqueos: [], itv: [] };
 
 async function cargarDestinatariosUI() {
   actualizarEstadoDestSync('cargando');
-  if (!APPS_SCRIPT_URL) { actualizarEstadoDestSync('error', 'Sin URL de Apps Script configurada'); return; }
   try {
-    const resp = await fetch(`${APPS_SCRIPT_URL}?accion=cargarDestinatarios&_t=${Date.now()}`, { redirect: 'follow' });
+    const resp = await fetch(`${API_URL}?accion=cargarDestinatarios&_t=${Date.now()}`, { redirect: 'follow' });
     const json = await resp.json();
     if (json.ok) {
       destinatariosCache.incidencias = json.incidencias || [];
@@ -520,10 +516,9 @@ async function eliminarDestinatario(tipo, idx) {
 }
 
 async function persistirDestinatarios() {
-  if (!APPS_SCRIPT_URL) { actualizarEstadoDestSync('error', 'Sin URL de Apps Script configurada'); return; }
   actualizarEstadoDestSync('cargando', 'Guardando en Sheets…');
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'guardarDestinatarios', destinatarios: destinatariosCache })
     });
@@ -570,12 +565,11 @@ function actualizarEstadoDestSync(estado, msg) {
 async function verificarDiagnostico() {
   const btn = document.getElementById('btn-verificar-diagnostico');
   const cont = document.getElementById('diagnostico-resultado');
-  if (!APPS_SCRIPT_URL) { mostrarToast('Sin URL de Apps Script configurada', 'error'); return; }
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Verificando…'; }
   if (cont) cont.innerHTML = `<div style="text-align:center;padding:24px 0;color:#8899aa;font-size:12px;font-weight:600">Consultando Supabase…</div>`;
 
   try {
-    const resp = await fetch(`${APPS_SCRIPT_URL}?accion=diagnosticoHojas&_t=${Date.now()}`, { redirect: 'follow' });
+    const resp = await fetch(`${API_URL}?accion=diagnosticoHojas&_t=${Date.now()}`, { redirect: 'follow' });
     const json = await resp.json();
     if (json.ok && json.hojas) {
       renderDiagnosticoResultado(json.hojas, json.timestamp);
@@ -624,11 +618,11 @@ function renderDiagnosticoResultado(hojas, timestamp) {
 
 // Disparo silencioso: registra una acción en la hoja LogAcciones del backend
 function registrarAccion(categoria, accion, detalle) {
-  if (!APPS_SCRIPT_URL || !usuarioActual) return;
+  if (!API_URL || !usuarioActual) return;
   const ahora  = new Date();
   const fecha  = ahora.toISOString().substring(0, 10);
   const hora   = String(ahora.getHours()).padStart(2,'0') + ':' + String(ahora.getMinutes()).padStart(2,'0') + ':' + String(ahora.getSeconds()).padStart(2,'0');
-  fetch(APPS_SCRIPT_URL, {
+  fetch(API_URL, {
     method: 'POST', redirect: 'follow',
     body: JSON.stringify({
       accion:      'registrarAccion',
@@ -657,7 +651,6 @@ const _LOGAC_COLOR = {
 };
 
 async function cargarLogAcciones() {
-  if (!APPS_SCRIPT_URL) { mostrarToast('Sin URL de Apps Script configurada', 'error'); return; }
   const cont  = document.getElementById('logac-resultado');
   const desde = document.getElementById('logac-desde').value;
   const hasta = document.getElementById('logac-hasta').value;
@@ -668,7 +661,7 @@ async function cargarLogAcciones() {
   if (cont) cont.innerHTML = `<div style="text-align:center;padding:24px 0;color:#8899aa;font-size:12px;font-weight:600">⏳ Cargando…</div>`;
 
   try {
-    let url = `${APPS_SCRIPT_URL}?accion=cargarLogAcciones&_t=${Date.now()}`;
+    let url = `${API_URL}?accion=cargarLogAcciones&_t=${Date.now()}`;
     if (desde) url += `&desde=${encodeURIComponent(desde)}`;
     if (hasta) url += `&hasta=${encodeURIComponent(hasta)}`;
     if (usu)   url += `&filtroUsuario=${encodeURIComponent(usu)}`;
@@ -738,7 +731,7 @@ async function eliminarLogAccion(idx) {
   if (!ok) return;
 
   try {
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', redirect: 'follow',
       body: JSON.stringify({ accion: 'eliminarLogAccion', timestamp: f.timestamp })
     });

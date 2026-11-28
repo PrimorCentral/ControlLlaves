@@ -60,7 +60,7 @@ async function guardarCambioClave() {
     loadTxt.textContent = 'Guardando nueva clave…';
     var hashNueva = await hashStr(nueva);
 
-    var resp = await fetch(APPS_SCRIPT_URL, {
+    var resp = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({

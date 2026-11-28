@@ -23,7 +23,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800;900&family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <!-- Cliente Supabase (sustituye a Google Apps Script como backend) -->
+  <!-- Cliente Supabase (backend de la app) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <!-- PDF.js — visor de documentos embebido -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs" type="module" id="pdfjs-script"></script>
@@ -1061,11 +1061,6 @@
 
         <!-- MENÚ PRINCIPAL DE CONFIG -->
         <div id="config-menu" class="config-menu-grid">
-          <div class="config-menu-card" onclick="abrirConfigSeccion('conexion')">
-            <div class="config-menu-icon">🔌</div>
-            <div class="config-menu-title">Conexión</div>
-            <div class="config-menu-desc">URL del Apps Script y reconexión con la base de datos.</div>
-          </div>
           <div class="config-menu-card" onclick="abrirConfigSeccion('seguridad')">
             <div class="config-menu-icon">🔐</div>
             <div class="config-menu-title">Seguridad</div>
@@ -1090,21 +1085,6 @@
             <div class="config-menu-icon">🗺️</div>
             <div class="config-menu-title">Rutas y Empresas</div>
             <div class="config-menu-desc">Gestiona las empresas, sus rutas de reparto y las ubicaciones/almacenes disponibles.</div>
-          </div>
-        </div>
-
-        <!-- SECCIÓN: CONEXIÓN -->
-        <div class="config-section-panel" id="config-section-conexion">
-          <button class="config-back-btn" onclick="volverConfigMenu()">← Volver al menú</button>
-          <div class="admin-section">
-            <div class="admin-section-title">Google Apps Script</div>
-            <div class="admin-add-form" style="flex-direction:column;gap:10px">
-              <div style="display:flex;flex-direction:column;gap:4px">
-                <label style="font-size:10px;font-weight:700;color:#778;letter-spacing:1px;text-transform:uppercase">URL del Apps Script</label>
-                <input type="url" id="admin-config-url" placeholder="https://script.google.com/macros/s/.../exec">
-              </div>
-              <button class="btn-add-item" onclick="guardarConfigAdmin()">💾 Guardar y reconectar</button>
-            </div>
           </div>
         </div>
 

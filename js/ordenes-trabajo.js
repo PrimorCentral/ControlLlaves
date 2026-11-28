@@ -61,8 +61,7 @@ async function abrirModalOrden(matricula, autoOpen) {
   // Rutas ya impresas hoy (LogOrdenes) y rutas habituales, en paralelo
   const cargarImpresas = (async () => {
     try {
-      if (!APPS_SCRIPT_URL) return;
-      const url = `${APPS_SCRIPT_URL}?accion=cargarLog&desde=${encodeURIComponent(fechaActual)}&hasta=${encodeURIComponent(fechaActual)}&_t=${Date.now()}`;
+      const url = `${API_URL}?accion=cargarLog&desde=${encodeURIComponent(fechaActual)}&hasta=${encodeURIComponent(fechaActual)}&_t=${Date.now()}`;
       const resp = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(6000) });
       if (!resp.ok) return;
       const json = await resp.json();
@@ -523,9 +522,8 @@ function imprimirOrden(matricula, operario, emp, rutas) {
 // Carga repostajes pendientes y actualiza _repostajesPendientesMat
 // para que renderTabla muestre el badge correcto en columna Nº Tarjeta
 async function sincronizarRepostajesPendientes() {
-  if (!APPS_SCRIPT_URL) return;
   try {
-    const resp = await fetch(APPS_SCRIPT_URL + '?accion=cargarRepostajesPendientes&_t=' + Date.now(), {
+    const resp = await fetch(API_URL + '?accion=cargarRepostajesPendientes&_t=' + Date.now(), {
       redirect: 'follow', signal: AbortSignal.timeout(6000),
       cache: 'no-store'
     });
@@ -544,10 +542,10 @@ async function sincronizarRepostajesPendientes() {
 // Carga repostajes de la fecha actual y actualiza _repostajesFechaMat
 // para mostrar el nº de tarjeta en cuadrantes de días anteriores
 async function sincronizarRepostajesFecha() {
-  if (!APPS_SCRIPT_URL || !fechaActual) return;
+  if (!API_URL || !fechaActual) return;
   _repostajesFechaMat = {};
   try {
-    const url = `${APPS_SCRIPT_URL}?accion=cargarRepostajes&desde=${encodeURIComponent(fechaActual)}&hasta=${encodeURIComponent(fechaActual)}&_t=${Date.now()}`;
+    const url = `${API_URL}?accion=cargarRepostajes&desde=${encodeURIComponent(fechaActual)}&hasta=${encodeURIComponent(fechaActual)}&_t=${Date.now()}`;
     const resp = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(8000), cache: 'no-store' });
     if (!resp.ok) return;
     const json = await resp.json();
@@ -564,9 +562,8 @@ async function sincronizarRepostajesFecha() {
 }
 
 async function sincronizarOrdenesImpresas() {
-  if (!APPS_SCRIPT_URL) return;
   try {
-    const url = `${APPS_SCRIPT_URL}?accion=cargarLog&desde=${encodeURIComponent(fechaActual)}&hasta=${encodeURIComponent(fechaActual)}`;
+    const url = `${API_URL}?accion=cargarLog&desde=${encodeURIComponent(fechaActual)}&hasta=${encodeURIComponent(fechaActual)}`;
     const resp = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(6000) });
     if (!resp.ok) return;
     const json = await resp.json();
@@ -614,9 +611,9 @@ async function sincronizarOrdenesImpresas() {
 }
 
 async function registrarLog(matricula, operario, empresa, ruta) {
-  if (!APPS_SCRIPT_URL || !usuarioActual) return;
+  if (!API_URL || !usuarioActual) return;
   try {
-    await fetch(APPS_SCRIPT_URL, {
+    await fetch(API_URL, {
       method: 'POST', headers: {'Content-Type':'text/plain'},
       body: JSON.stringify({
         accion: 'registrarLog',
@@ -633,10 +630,10 @@ async function registrarLog(matricula, operario, empresa, ruta) {
 }
 
 async function registrarReasignacion(matricula, operarioAnterior, hora) {
-  if (!APPS_SCRIPT_URL || !usuarioActual) return;
+  if (!API_URL || !usuarioActual) return;
   const dActual = getDato(matricula);
   try {
-    await fetch(APPS_SCRIPT_URL, {
+    await fetch(API_URL, {
       method: 'POST', headers: {'Content-Type':'text/plain'},
       body: JSON.stringify({
         accion: 'registrarReasignacion',
@@ -661,14 +658,13 @@ async function registrarReasignacion(matricula, operarioAnterior, hora) {
 let reasigCache = [];
 
 async function cargarReasignaciones() {
-  if (!APPS_SCRIPT_URL) return;
   const desde   = document.getElementById('reasig-fecha-desde').value;
   const hasta   = document.getElementById('reasig-fecha-hasta').value;
   const filtroM = document.getElementById('reasig-filtro-matricula').value.trim().toUpperCase();
   const tbody   = document.getElementById('reasig-tbody');
   tbody.innerHTML = '<tr><td colspan="9" class="hist-empty">⏳ Cargando datos un momento por favor…</td></tr>';
   try {
-    const url = `${APPS_SCRIPT_URL}?accion=cargarReasignaciones&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&matricula=${encodeURIComponent(filtroM)}`;
+    const url = `${API_URL}?accion=cargarReasignaciones&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&matricula=${encodeURIComponent(filtroM)}`;
     const resp = await fetch(url, { redirect:'follow' });
     const json = await resp.json();
     reasigCache = json.filas || [];
@@ -712,7 +708,6 @@ function exportarReasignacionesCSV() {
 async function eliminarReasignacion(idx) {
   const f = reasigCache[idx];
   if (!f) return;
-  if (!APPS_SCRIPT_URL) { mostrarToast('Sin URL de Apps Script configurada', 'error'); return; }
 
   const confirmado = await new Promise(resolve => {
     const ov = document.createElement('div');
@@ -760,7 +755,7 @@ async function eliminarReasignacion(idx) {
   try {
     // El backend borra en un único paso la fila de Reasignaciones y el
     // snapshot congelado (reasignado = SI) correspondiente en Registros
-    const resp = await fetch(APPS_SCRIPT_URL, {
+    const resp = await fetch(API_URL, {
       method: 'POST', redirect: 'follow',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ accion: 'eliminarReasignacion', timestamp: f.timestamp })
@@ -791,14 +786,13 @@ async function eliminarReasignacion(idx) {
 let logCache = [];
 
 async function cargarLog() {
-  if (!APPS_SCRIPT_URL) return;
   const desde   = document.getElementById('log-fecha-desde').value;
   const hasta   = document.getElementById('log-fecha-hasta').value;
   const filtroU = document.getElementById('log-filtro-usuario').value.trim().toUpperCase();
   const tbody   = document.getElementById('log-tbody');
   tbody.innerHTML = '<tr><td colspan="9" class="hist-empty">⏳ Cargando datos un momento por favor…</td></tr>';
   try {
-    const url = `${APPS_SCRIPT_URL}?accion=cargarLog&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&filtroUsuario=${encodeURIComponent(filtroU)}`;
+    const url = `${API_URL}?accion=cargarLog&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&filtroUsuario=${encodeURIComponent(filtroU)}`;
     const resp = await fetch(url, { redirect:'follow' });
     const json = await resp.json();
     logCache = json.filas || [];
@@ -873,7 +867,6 @@ function verLogOrden(idx) {
 async function eliminarLog(idx) {
   const f = logCache[idx];
   if (!f) return;
-  if (!APPS_SCRIPT_URL) { mostrarToast('Sin URL de Apps Script configurada', 'error'); return; }
 
   await new Promise((resolve) => {
     const ov = document.createElement('div');
@@ -914,7 +907,7 @@ async function eliminarLog(idx) {
     document.body.appendChild(ovBorrando);
 
     try {
-      const resp = await fetch(APPS_SCRIPT_URL, {
+      const resp = await fetch(API_URL, {
         method: 'POST', redirect: 'follow',
         headers: { 'Content-Type': 'text/plain' },
         body: JSON.stringify({ accion: 'eliminarLog', timestamp: f.timestamp })

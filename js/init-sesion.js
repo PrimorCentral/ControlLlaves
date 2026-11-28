@@ -30,21 +30,6 @@
   setInterval(actualizarReloj, 1000);
 })();
 
-// Carga la URL del Apps Script desde Supabase (tabla app_config, clave
-// 'appsScriptUrl'). Si no hay nada guardado ahí todavía, se queda con la
-// que viene hardcodeada como valor por defecto (APPS_SCRIPT_URL_DEFAULT).
-async function inicializarAppsScriptUrl() {
-  try {
-    const { data, error } = await sb.from('app_config')
-      .select('valor').eq('clave', 'appsScriptUrl').maybeSingle();
-    if (!error && data && data.valor) {
-      APPS_SCRIPT_URL = data.valor;
-      localStorage.setItem('llaves_script_url', data.valor);
-    }
-  } catch (e) {
-    // Sin conexión a Supabase todavía: nos quedamos con la URL por defecto
-  }
-}
 
 document.addEventListener('DOMContentLoaded', async () => {
   const hoy = new Date();
@@ -178,8 +163,8 @@ document.querySelectorAll('.turno-btn').forEach(b => {
   _pintarPolvoLogin();
   mostrarPantallaLogin(true);
   initBuscadorOperario();
-  window._configLista = inicializarAppsScriptUrl();
-  window._configLista.then(() => verificarConfig()).catch(() => {});
+  window._configLista = Promise.resolve();
+  verificarConfig();
 });
 
 // Partículas que suben por el fondo del login (igual que GIDT)
@@ -226,7 +211,7 @@ async function loginResponsable() {
     errEl.style.display = 'block';
     return;
   }
-  if (!APPS_SCRIPT_URL) {
+  if (!API_URL) {
     errEl.textContent = 'Sin conexión configurada. Usa el enlace de administrador de abajo.';
     errEl.style.display = 'block';
     return;
@@ -244,7 +229,7 @@ async function loginResponsable() {
 
   try {
     const hashClave = await hashStr(clave);
-    const url = `${APPS_SCRIPT_URL}?accion=loginResponsable&numUsuario=${encodeURIComponent(numU)}&hashClave=${encodeURIComponent(hashClave)}`;
+    const url = `${API_URL}?accion=loginResponsable&numUsuario=${encodeURIComponent(numU)}&hashClave=${encodeURIComponent(hashClave)}`;
 
     const loginResp = await fetch(url, { redirect: 'follow' }).then(r => r.json());
 
@@ -438,13 +423,13 @@ async function verificarConfig() {
     }
   }
 
-  if (!APPS_SCRIPT_URL) {
+  if (!API_URL) {
     setStatus(false, 'Servidor', 'No iniciado');
     return false;
   }
   setStatus(false, 'Servidor', 'Conectando...');
   try {
-    const resp = await fetch(APPS_SCRIPT_URL + '?accion=ping', { redirect: 'follow' });
+    const resp = await fetch(API_URL + '?accion=ping', { redirect: 'follow' });
     await resp.json();
     setStatus(true, 'Servidor', 'Conectado');
     return true;

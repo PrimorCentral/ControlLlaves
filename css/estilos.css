@@ -747,6 +747,7 @@
     .hist-table, .log-table { width: 100%; border-collapse: collapse; font-size: 11px; }
     .hist-table thead th, .log-table thead th { background: #1a1a2e; color: #8899aa; padding: 8px 10px; text-align: left; font-size: 9px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; position: sticky; top: 0; white-space: nowrap; }
     .hist-table tbody tr, .log-table tbody tr { border-bottom: 1px solid #f0f2f5; }
+    .hist-table tbody tr { background: #fff; } /* filas en blanco (sin el gris del fondo de la página) */
     .hist-table tbody tr:hover, .log-table tbody tr:hover { background: #fafbfc; }
     .hist-table tbody td, .log-table tbody td { padding: 7px 10px; color: #334; }
     .hist-table tbody td.mat, .log-table tbody td.mat { font-weight: 800; color: #1a1a2e; }

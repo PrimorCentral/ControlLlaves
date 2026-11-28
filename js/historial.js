@@ -24,7 +24,7 @@ async function cargarHistorial() {
 function renderHistorial() {
   const tbody = document.getElementById('hist-tbody');
   if (!historialCache.length) {
-    tbody.innerHTML = '<tr><td colspan="13" class="hist-empty">Sin registros.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="12" class="hist-empty">Sin registros.</td></tr>';
     return;
   }
 
@@ -70,10 +70,7 @@ function renderHistorial() {
       else if (CAMPOS_HORA.includes(c)) val = fmtHora(f[c]);
       else                            val = f[c] || '';
       return `<td class="${c==='matricula'?'mat':''}${!val?' vacio':''}">${val||'—'}</td>`;
-    }).join('')}
-    <td class="col-acciones" style="text-align:center;white-space:nowrap">
-      <button class="btn-item-action danger" onclick="eliminarHistorial(${idx})" title="Eliminar registro" style="font-size:13px;padding:3px 8px">🗑</button>
-    </td></tr>`
+    }).join('')}</tr>`
   ).join('');
 }
 

@@ -58,21 +58,60 @@ async function obtenerDestinatariosPorTipo(tipo) {
 // destinatarios en destinatarios_email y monta el HTML del correo, así nadie
 // puede usarla para escribir a otras direcciones. Devuelve null si fue bien,
 // o el mensaje de error si falló (el llamador lo propaga como json.emailError).
+// Ventana «Enviando correo…» (como en SALIDAS): el servidor de correo tarda
+// unos segundos en aceptar el envío y sin ella parecía que la app se colgaba.
+// Si va bien muestra «Correo enviado» y se cierra sola; si falla se cierra y
+// el error lo enseña quien llamó (aviso «Fallo al enviar correo electrónico»).
+function _abrirModalEnvioCorreo() {
+  const ov = document.createElement('div');
+  ov.id = 'modal-envio-correo';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:6500;display:flex;align-items:center;justify-content:center;';
+  ov.innerHTML = `
+    <div style="background:white;border-radius:16px;padding:34px 32px;width:360px;max-width:94vw;text-align:center;box-shadow:0 32px 80px rgba(0,0,0,0.45);font-family:Barlow,sans-serif;animation:nv-in 0.25s cubic-bezier(.34,1.56,.64,1)">
+      <div data-ico style="font-size:44px;margin-bottom:14px;">✉️</div>
+      <div data-tit style="font-size:16px;font-weight:900;color:#1a1a2e;margin-bottom:8px;">Enviando correo electrónico</div>
+      <div data-txt style="font-size:12px;color:#8899aa;line-height:1.6;margin-bottom:22px;">Avisando al responsable…<br>Puede tardar unos segundos, no cierres la app.</div>
+      <div data-dots style="display:flex;justify-content:center;gap:7px;align-items:center;">
+        <div style="width:9px;height:9px;border-radius:50%;background:#e8a23d;animation:dot-bounce 1.2s ease-in-out infinite;animation-delay:0s"></div>
+        <div style="width:9px;height:9px;border-radius:50%;background:#e8a23d;animation:dot-bounce 1.2s ease-in-out infinite;animation-delay:0.2s"></div>
+        <div style="width:9px;height:9px;border-radius:50%;background:#e8a23d;animation:dot-bounce 1.2s ease-in-out infinite;animation-delay:0.4s"></div>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  const cerrar = () => { if (ov.parentNode) ov.parentNode.removeChild(ov); };
+  return {
+    enviado() {
+      ov.querySelector('[data-ico]').textContent = '✅';
+      ov.querySelector('[data-tit]').textContent = 'Correo enviado';
+      ov.querySelector('[data-txt]').innerHTML = 'El aviso ha llegado al responsable.';
+      ov.querySelector('[data-dots]').remove();
+      setTimeout(cerrar, 1300);
+    },
+    cerrar
+  };
+}
+
 async function enviarCorreoAviso(tipo, datos) {
+  const modal = _abrirModalEnvioCorreo();
+  let error = null, enviados = 1;
   try {
-    const { data, error } = await sb.functions.invoke('enviar-aviso', { body: { tipo, datos } });
-    if (error) {
-      let detalle = error.message || 'Error desconocido enviando el correo';
+    const res = await sb.functions.invoke('enviar-aviso', { body: { tipo, datos } });
+    if (res.error) {
+      error = res.error.message || 'Error desconocido enviando el correo';
       try {
-        const cuerpo = await error.context?.json?.();
-        if (cuerpo?.error) detalle = cuerpo.error;
+        const cuerpo = await res.error.context?.json?.();
+        if (cuerpo?.error) error = cuerpo.error;
       } catch (e) { /* sin cuerpo */ }
-      return detalle;
+    } else if (!(res.data && res.data.ok)) {
+      error = (res.data && res.data.error) || 'El servicio de correo no confirmó el envío';
+    } else if (res.data.enviados === 0) {
+      enviados = 0; // sin destinatarios configurados: no hay nada que confirmar
     }
-    return data && data.ok ? null : ((data && data.error) || 'El servicio de correo no confirmó el envío');
   } catch (e) {
-    return e.message || 'Error de conexión al enviar el correo';
+    error = e.message || 'Error de conexión al enviar el correo';
   }
+  if (error || !enviados) modal.cerrar(); else modal.enviado();
+  return error;
 }
 
 async function manejarPeticionSupabase(urlStr, options) {

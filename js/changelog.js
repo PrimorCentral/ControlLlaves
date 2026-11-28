@@ -10,6 +10,22 @@
 // ---------------------------------------------------------------
 const CHANGELOG_FLOTA = [
   {
+    version: '3.12.0',
+    fecha: '2026-11-28',
+    cambios: [
+      { tipo: 'nuevo',  texto: 'Devolver la tarjeta GASOIL sin repostar: nuevo botón "Devolver sin repostar" en la ventana de devolución, que pide el motivo (no hacía falta, sin tiempo, gasolinera cerrada, tarjeta no funciona u otro). Ya no hace falta anular la entrega' },
+      { tipo: 'mejora', texto: 'Las tarjetas devueltas sin repostar salen en ámbar en el cuadrante y como "Sin repostar" con su motivo en el listado de repostajes, el CSV, el PDF y el historial de la ficha, sin ticket ni importe' },
+      { tipo: 'mejora', texto: 'Nueva cabecera en "Devolver tarjeta GASOIL": placa de matrícula, quién entregó la tarjeta y cuándo (fecha y hora), y los datos del vehículo, el nº de tarjeta y el chofer más fáciles de leer' },
+      { tipo: 'nuevo',  texto: 'Botones de ayuda "?" en Referencia ticket e Importe: enseñan dónde está cada dato en el ticket normal y en el ticket en modo factura' },
+      { tipo: 'mejora', texto: 'Los correos de aviso (incidencia, accidente, avería, bloqueo e ITV próxima a vencer) se envían ahora desde el servidor de la app, igual que en SALIDAS y GIDT. La app ya no depende de Google para nada' },
+      { tipo: 'nuevo',  texto: 'Ventana "Enviando correo electrónico…" mientras se manda un aviso, que confirma cuando se ha enviado' },
+      { tipo: 'mejora', texto: 'Las ventanas abren más rápido y sin tirones en los PCs del trabajo, y el cuadrante solo se vuelve a dibujar cuando hay cambios' },
+      { tipo: 'mejora', texto: 'Botones del cuadrante más cortos: "⛽ Repostaje" y "🔑 Devolución"' },
+      { tipo: 'correccion', texto: 'Al entrar en la app, algunas tarjetas ya devueltas salían en amarillo como pendientes hasta pulsar Recargar' },
+      { tipo: 'correccion', texto: 'Al subir el informe de la ITV, a veces la fecha detectada no se guardaba en la ficha del vehículo' }
+    ]
+  },
+  {
     version: '3.11.0',
     fecha: '2026-11-12',
     cambios: [

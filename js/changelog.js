@@ -10,6 +10,16 @@
 // ---------------------------------------------------------------
 const CHANGELOG_FLOTA = [
   {
+    version: '3.12.1',
+    fecha: '2026-11-28',
+    cambios: [
+      { tipo: 'mejora', texto: 'Si una tarjeta se devuelve sin repostar, en el cuadrante vuelve a salir el botón "⛽ Repostaje" para poder darla otra vez. La devolución sin repostar sigue apuntada en el listado de repostajes y en el historial' },
+      { tipo: 'correccion', texto: 'Con dos repostajes del mismo vehículo en el mismo día, el cuadrante muestra el último' },
+      { tipo: 'correccion', texto: 'Al actualizar la app a una versión nueva ya no sale la pregunta "¿Desea salir de la aplicación?"' },
+      { tipo: 'correccion', texto: 'Las casillas que se rellenan solas (Resp. recibe, horas…) ya no parecen editables al hacer clic en ellas' }
+    ]
+  },
+  {
     version: '3.12.0',
     fecha: '2026-11-28',
     cambios: [

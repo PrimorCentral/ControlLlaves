@@ -5,10 +5,11 @@
 ['click','keydown','touchstart'].forEach(evt => {
   document.addEventListener(evt, () => {
     if (usuarioActual && _sesionTimer && !_sesionModalAbierto) {
+      _sesionSegundos = segundosRestantesSesion();
       // Solo renovar si quedan más de SESION_AVISO segundos
       // (si ya está en aviso, dejar que el usuario confirme manualmente)
       if (_sesionSegundos > SESION_AVISO) {
-        _sesionSegundos = SESION_DURACION;
+        ponerSesionACero();
         actualizarPillCountdown();
       }
     }
@@ -284,54 +285,65 @@ async function loginResponsable() {
 const SESION_DURACION   = 10 * 60;  // 10 min en segundos
 const SESION_AVISO      = 60;       // avisar cuando queden 60 segundos
 let _sesionTimer        = null;     // intervalo de cuenta atrás
-let _sesionSegundos     = 0;        // segundos restantes
+let _sesionFin          = 0;        // hora (ms) a la que caduca la sesión
+let _sesionSegundos     = 0;        // segundos restantes (se calculan con _sesionFin)
 let _sesionModalAbierto = false;
-let _sesionExpCountdown = null;     // intervalo del modal
+
+// La sesión caduca a una HORA fija, no restando segundos: con la app minimizada
+// (o el equipo suspendido) el navegador frena o para los temporizadores, y la
+// cuenta atrás se quedaba congelada. Así cuenta el tiempo real.
+function segundosRestantesSesion() {
+  return Math.max(0, Math.ceil((_sesionFin - Date.now()) / 1000));
+}
+
+function ponerSesionACero() {
+  _sesionFin = Date.now() + SESION_DURACION * 1000;
+  _sesionSegundos = SESION_DURACION;
+}
+
+function comprobarSesion() {
+  if (!_sesionTimer) return; // no hay sesión iniciada
+  _sesionSegundos = segundosRestantesSesion();
+  actualizarPillCountdown();
+  if (_sesionSegundos <= 0) { expirarSesion(true); return; }
+  if (_sesionSegundos <= SESION_AVISO && !_sesionModalAbierto) abrirModalExpiracion();
+  const counterEl = document.getElementById('exp-counter');
+  if (_sesionModalAbierto && counterEl) counterEl.textContent = _sesionSegundos;
+}
+
+// Al volver a la app se comprueba al momento, sin esperar al temporizador.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) comprobarSesion(); });
+window.addEventListener('focus', comprobarSesion);
+window.addEventListener('pageshow', comprobarSesion);
 
 function iniciarTemporizadorSesion() {
   detenerTemporizadorSesion();
-  _sesionSegundos = SESION_DURACION;
+  ponerSesionACero();
   _sesionModalAbierto = false;
   actualizarPillCountdown();
-  _sesionTimer = setInterval(() => {
-    _sesionSegundos--;
-    actualizarPillCountdown();
-    if (_sesionSegundos <= SESION_AVISO && !_sesionModalAbierto) {
-      abrirModalExpiracion();
-    }
-    if (_sesionSegundos <= 0) {
-      expirarSesion();
-    }
-  }, 1000);
+  _sesionTimer = setInterval(comprobarSesion, 1000);
 }
 
 function detenerTemporizadorSesion() {
   if (_sesionTimer) { clearInterval(_sesionTimer); _sesionTimer = null; }
-  if (_sesionExpCountdown) { clearInterval(_sesionExpCountdown); _sesionExpCountdown = null; }
   const cd = document.getElementById('session-countdown');
   if (cd) cd.textContent = '';
 }
 
 function renovarSesion() {
+  // Si ya había caducado (p. ej. el equipo estaba suspendido), no se renueva
+  if (segundosRestantesSesion() <= 0) { expirarSesion(true); return; }
   // Resetear la sesión a 10 minutos completos
-  _sesionSegundos = SESION_DURACION;
+  ponerSesionACero();
   _sesionModalAbierto = false;
-  if (_sesionExpCountdown) { clearInterval(_sesionExpCountdown); _sesionExpCountdown = null; }
   document.getElementById('modal-sesion-expira').classList.remove('open');
   actualizarPillCountdown();
 }
 
 function abrirModalExpiracion() {
   _sesionModalAbierto = true;
-  let cuentaModal = _sesionSegundos;
-  const counterEl = document.getElementById('exp-counter');
-  if (counterEl) counterEl.textContent = cuentaModal;
   document.getElementById('modal-sesion-expira').classList.add('open');
-  // Cuenta atrás dentro del modal (independiente del timer principal)
-  _sesionExpCountdown = setInterval(() => {
-    cuentaModal--;
-    if (counterEl) counterEl.textContent = Math.max(0, cuentaModal);
-  }, 1000);
+  // La cuenta atrás de la ventana la pinta comprobarSesion()
 }
 
 function actualizarPillCountdown() {
@@ -344,12 +356,18 @@ function actualizarPillCountdown() {
     (_sesionSegundos <= 60 ? ' danger' : _sesionSegundos <= 180 ? ' warning' : '');
 }
 
-function expirarSesion() {
+// porInactividad: ha caducado sola (no con el botón «Cerrar ahora»)
+function expirarSesion(porInactividad) {
   detenerTemporizadorSesion();
   document.getElementById('modal-sesion-expira').classList.remove('open');
   _sesionModalAbierto = false;
   // Cerrar sesión sin confirmación (es automático)
   _cerrarSesionInterno();
+  if (porInactividad) {
+    const errEl = document.getElementById('mlr-error');
+    errEl.textContent = 'Sesión cerrada por inactividad. Vuelve a entrar.';
+    errEl.style.display = 'block';
+  }
 }
 
 function cerrarSesionManual() {

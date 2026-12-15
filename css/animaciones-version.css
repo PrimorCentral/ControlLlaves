@@ -1,10 +1,125 @@
-@keyframes nv-shake {
-  0%,100% { transform: translateX(0); }
-  20%      { transform: translateX(-8px) rotate(-1deg); }
-  40%      { transform: translateX(8px)  rotate(1deg); }
-  60%      { transform: translateX(-5px); }
-  80%      { transform: translateX(5px); }
+/* ════════════════════════════════════════════════════════════════════════════
+   VENTANA DE ACTUALIZACIÓN — la misma que en SALIDAS (perro paseando) con los
+   colores de Flota. Lógica en js/versiones.js, marcado en index.html.
+   Las animaciones NO dependen de «reducir movimiento»: en los PCs del trabajo
+   Windows lo tiene activado y el perro se quedaría quieto.
+   ════════════════════════════════════════════════════════════════════════════ */
+#modal-nueva-version {
+  --sal-accent: #C93636;
+  --sal-accent-ink: #8E1F1F;
+  --sal-muted: #F4F6F9;
+  --ink: #0E1726;
+  --ink-soft: #5B6576;
+  --line: #E3E7EE;
+  --mono: 'JetBrains Mono', monospace;
+  padding: 20px; background: rgba(10,14,19,.72);
+  font-family: 'Barlow', sans-serif;
 }
+.act-caja {
+  width: 100%; max-width: 440px; max-height: calc(100vh - 40px); overflow: hidden auto;
+  background: #fff; border-radius: 20px; text-align: center; outline: none;
+  box-shadow: 0 30px 60px -20px rgba(0,0,0,.45);
+  animation: actEntrar .55s cubic-bezier(.2,.9,.3,1.2) both;
+}
+@keyframes actEntrar { from { opacity: 0; transform: translateY(24px) scale(.94); } to { opacity: 1; transform: none; } }
+.act-titulo { margin: 0; font-weight: 800; color: var(--ink); }
+.act-mensaje { margin: 0; line-height: 1.5; }
+.act-pie { display: flex; flex-direction: column; gap: 8px; }
+.act-boton {
+  appearance: none; border: 1px solid var(--sal-accent); background: var(--sal-accent); color: #fff;
+  border-radius: 9px; font-family: inherit; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px;
+}
+.act-boton:hover { filter: brightness(1.05); }
+.act-boton.act-boton-luego { background: #fff; color: var(--ink); border-color: var(--line); }
+.act-boton.act-boton-luego:hover { background: #f3f4f6; }
+.act-contenido{ padding:22px 30px 28px; }
+.act-titulo{ font-size:20px; margin-bottom:8px; letter-spacing:-.2px; }
+.act-mensaje{ font-size:14.5px; margin-bottom:22px; color:var(--ink-soft); }
+.act-boton{
+  width:100%; justify-content:center; padding:13px; font-size:14.5px;
+}
+.act-boton:disabled{ opacity:.75; cursor:default; }
+
+.act-versiones{ display:inline-flex; align-items:center; gap:8px; margin-bottom:12px; font:600 12px/1 var(--mono); }
+.act-versiones[hidden]{ display:none; }
+.act-v{ padding:5px 9px; border-radius:999px; background:var(--sal-muted); color:var(--ink-soft); border:1px solid var(--line); }
+.act-v.act-nueva{ background:#FBE9E9; color:var(--sal-accent-ink); border-color:#F0BFBF; }
+.act-flecha{ color:var(--ink-soft); }
+.act-barra{ height:6px; border-radius:99px; background:var(--sal-muted); overflow:hidden; margin-top:14px; display:none; }
+.act-barra i{ display:block; height:100%; width:40%; border-radius:99px; background:var(--sal-accent); animation:actCargando 1.1s ease-in-out infinite; }
+@keyframes actCargando{ from{ transform:translateX(-100%); } to{ transform:translateX(250%); } }
+.act-caja.actualizando .act-barra{ display:block; }
+
+/* Escena animada (perro paseando). --vel: 1 = paseo; al actualizar se sube y corre. */
+.act-escena{
+  --vel:1;
+  position:relative; height:180px; overflow:hidden;
+  background:linear-gradient(180deg,#FFD9B8 0%,#FFE9D6 45%,#FFF4EA 100%);
+}
+.act-sol{
+  position:absolute; top:22px; right:46px; width:44px; height:44px; border-radius:50%;
+  background:radial-gradient(circle at 40% 40%,#FFC46B,#FF9A3D);
+  box-shadow:0 0 0 10px rgba(255,170,80,.18), 0 0 0 22px rgba(255,170,80,.08);
+}
+.act-tira{ position:absolute; left:0; display:flex; width:200%; will-change:transform; }
+.act-tira svg{ flex:0 0 50%; display:block; }
+.act-nubes  { top:14px;    animation:actMover calc(38s / var(--vel)) linear infinite; }
+.act-ciudad { bottom:52px; animation:actMover calc(26s / var(--vel)) linear infinite; }
+.act-arboles{ bottom:40px; animation:actMover calc(11s / var(--vel)) linear infinite; }
+@keyframes actMover{ from{ transform:translateX(0); } to{ transform:translateX(-50%); } }
+.act-suelo{ position:absolute; left:0; right:0; bottom:0; height:44px; background:#4A525C; border-top:6px solid #B8BEC6; }
+.act-suelo::after{
+  content:""; position:absolute; left:0; right:0; top:17px; height:4px;
+  background:repeating-linear-gradient(90deg,#F2F4F6 0 26px,transparent 26px 52px);
+  animation:actLinea calc(.9s / var(--vel)) linear infinite;
+}
+@keyframes actLinea{ from{ background-position:0 0; } to{ background-position:-52px 0; } }
+.act-perro{ position:absolute; z-index:2; left:50%; bottom:38px; width:150px; height:90px; margin-left:-80px; }
+.act-cuerpo{ animation:actTrote calc(.5s / var(--vel)) ease-in-out infinite; }
+@keyframes actTrote{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-3px); } }
+.act-pata{ transform-box:fill-box; transform-origin:50% 0; }
+.act-pata.act-a{ animation:actPaso calc(.5s / var(--vel)) ease-in-out infinite; }
+.act-pata.act-b{ animation:actPaso calc(.5s / var(--vel)) ease-in-out infinite reverse; }
+@keyframes actPaso{ 0%,100%{ transform:rotate(24deg); } 50%{ transform:rotate(-24deg); } }
+.act-cola{ transform-box:fill-box; transform-origin:100% 100%; animation:actCola calc(.35s / var(--vel)) ease-in-out infinite alternate; }
+@keyframes actCola{ from{ transform:rotate(-14deg); } to{ transform:rotate(18deg); } }
+.act-oreja{ transform-box:fill-box; transform-origin:50% 0; animation:actOreja calc(.5s / var(--vel)) ease-in-out infinite; }
+@keyframes actOreja{ 0%,100%{ transform:rotate(0); } 50%{ transform:rotate(10deg); } }
+.act-sombra{ transform-box:fill-box; transform-origin:center; animation:actSombra calc(.5s / var(--vel)) ease-in-out infinite; }
+@keyframes actSombra{ 0%,100%{ transform:scaleX(1); opacity:.28; } 50%{ transform:scaleX(.9); opacity:.2; } }
+.act-chapa{
+  position:absolute; z-index:3; left:50%; bottom:116px; margin-left:62px;
+  background:var(--sal-accent); color:#fff; font:700 11px/1 var(--mono);
+  padding:5px 7px; border-radius:6px; white-space:nowrap;
+  box-shadow:0 3px 8px -2px rgba(142,31,31,.45);
+  animation:actChapa calc(.5s / var(--vel)) ease-in-out infinite;
+}
+.act-chapa::after{ content:""; position:absolute; left:6px; bottom:-5px; border:5px solid transparent; border-top-color:var(--sal-accent); border-bottom:0; }
+@keyframes actChapa{ 0%,100%{ transform:translateY(0) rotate(-3deg); } 50%{ transform:translateY(-3px) rotate(2deg); } }
+@media (max-width:420px){ .act-contenido{ padding:20px 20px 24px; } .act-escena{ height:160px; } }
+
+/* ---------- «Actualizar dentro de 10 segundos»: franja con la cuenta atrás ---------- */
+.act-cuenta-atras {
+  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%);
+  z-index: 99980; font-family: 'Barlow', sans-serif; display: flex; align-items: center; gap: 12px;
+  background: #fff4e6; border: 1px solid #f0c27a; color: #8a5208; border-radius: 12px;
+  padding: 8px 10px 8px 8px; box-shadow: 0 10px 30px rgba(0,0,0,.18); width: max-content; max-width: calc(100vw - 20px);
+}
+.act-cuenta-num {
+  width: 38px; height: 38px; border-radius: 50%; background: #f59e0b; color: #fff; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums;
+}
+.act-cuenta-txt { font-size: 13.5px; line-height: 1.3; }
+.act-cuenta-txt b { font-weight: 800; }
+.act-cuenta-txt small { display: block; font-size: 12px; opacity: .85; }
+.act-cuenta-atras button {
+  border: none; background: #b45309; color: #fff; font-weight: 800; font-size: 12.5px; font-family: inherit;
+  border-radius: 8px; padding: 8px 12px; cursor: pointer; white-space: nowrap;
+}
+.act-cuenta-atras button:hover { filter: brightness(1.1); }
+
+/* Puntos que botan (pantallas de carga) */
 @keyframes dot-bounce {
   0%,80%,100% { transform: translateY(0); opacity: 0.4; }
   40%          { transform: translateY(-8px); opacity: 1; }

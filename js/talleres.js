@@ -333,7 +333,7 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
             <span class="operario-search-icon">🔍</span></span></label>
         <label data-campo-grua hidden><span class="tras-lbl">Empresa de grúa (opcional)</span>
           <input type="text" name="grua" autocomplete="off"></label>
-        <label><span class="tras-lbl">Observaciones (opcional)</span>
+        <label><span class="tras-lbl">${recogida ? 'Nota para el chofer o el taller (opcional)' : 'Observaciones (opcional)'}</span>
           <textarea name="obs" rows="2" maxlength="400"></textarea></label>
         <div class="tras-info">${recogida
           ? 'El vehículo sigue <strong>bloqueado</strong>. Cuando vuelva, marca su avería como reparada o desbloquéalo para poder asignarlo.'
@@ -500,10 +500,15 @@ function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, obs, r
       .val { font-size:13px; font-weight:700; border-bottom:1.5px solid #ccc; padding-bottom:5px; min-height:24px; }
       .motivo { font-size:15px; font-weight:800; color:#1a1a2e; line-height:1.4; }
       .obs { margin-top:20px; border:1.5px dashed #bbb; border-radius:7px; padding:12px; min-height:80px; font-size:13px; font-weight:700; white-space:pre-line; }
+      .obs.mano { flex:1 1 0; min-height:40mm; border:2px solid #1a1a2e; }
+      .obs.mano .lbl { font-size:11px; color:#1a1a2e; }
+      .rec .caja { line-height:1.55; padding:10px 12px; } .rec .tag { margin-bottom:6px; } .rec .nom { margin-bottom:2px; }
+      .rec .cab, .rec .dos, .rec .datos { margin-bottom:13px; } .rec .datos { padding:11px 14px; } .rec .grid { gap:8px 13px; } .rec .obs { margin-top:13px; }
+      .nota { margin-top:5px; font-size:12px; font-weight:700; color:#1a1a2e; line-height:1.4; }
       .firmas { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-top:auto; padding-top:24px; }
       .firma { border-top:2px solid #ccc; padding-top:8px; min-height:90px; display:flex; align-items:flex-end; justify-content:center; text-align:center; font-size:10px; font-weight:700; color:#777; letter-spacing:1px; text-transform:uppercase; }
       .firma img { max-height:70px; max-width:160px; object-fit:contain; }
-    </style></head><body><div class="hoja">
+    </style></head><body><div class="hoja${recogida ? ' rec' : ''}">
       <div class="cab"><h1>${recogida ? 'ORDEN DE RECOGIDA DEL TALLER' : 'ORDEN DE TRASLADO A TALLER'}</h1><div class="fecha"><div class="lbl">Fecha</div>${fecha}</div></div>
       <div class="dos">
         ${recogida ? cajaTaller + cajaNave : cajaNave + cajaTaller}
@@ -514,8 +519,12 @@ function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, obs, r
         ${campo(recogida ? 'Vuelve' : 'Traslado', modo)}${campo('Kilómetros', '')}
       </div></div>
       <div class="caja roja"><span class="tag">Avería / motivo</span><div class="motivo">${e(v.motivo_bloqueo || 'Sin especificar')}</div>
-        ${bloqueado ? `Bloqueado el ${e(bloqueado)}${v.bloqueado_por ? ` por ${e(v.bloqueado_por)}` : ''}` : ''}</div>
-      <div class="obs"><div class="lbl">Observaciones</div>${e(obs)}</div>
+        ${bloqueado ? `Bloqueado el ${e(bloqueado)}${v.bloqueado_por ? ` por ${e(v.bloqueado_por)}` : ''}` : ''}
+        ${recogida && obs ? `<div class="nota">NOTA: ${e(obs)}</div>` : ''}</div>
+      ${recogida
+        // La rellena a mano alguien del taller: ocupa todo el hueco de la hoja, en blanco
+        ? `<div class="obs mano"><div class="lbl">Observaciones del taller</div></div>`
+        : `<div class="obs"><div class="lbl">Observaciones</div>${e(obs)}</div>`}
       <div class="firmas"><div class="firma">${modo === 'CONDUCIENDO' ? 'Firma conductor' : 'Firma gruista'}</div><div class="firma">${recogida ? 'Entregado por el taller' : 'Recibido por el taller'}</div>
         <div class="firma">${sello ? `<img src="${sello}" alt="">` : e(emp.razon)}</div></div>
     </div></body></html>`;

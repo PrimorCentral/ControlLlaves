@@ -58,6 +58,10 @@
   font: 700 14px 'Barlow', sans-serif; color: #1a1a2e; background: #fff; outline: none; resize: vertical;
 }
 .tras-cuerpo input[type=text]:focus, .tras-cuerpo textarea:focus { border-color: #1a1a2e; box-shadow: 0 0 0 3px rgba(26,26,46,.12); }
+/* Buscador de chofer: el mismo del cuadrante, con el aspecto de los campos de esta ventana */
+.tras-buscador { display: block; min-width: 0; }
+.tras-cuerpo .tras-buscador input { padding-right: 38px; text-transform: none; }
+.tras-buscador .operario-search-icon { right: 13px; font-size: 14px; }
 .tras-aviso { margin-top: 9px; background: #fff4e5; color: #93370d; border-radius: 9px; padding: 9px 13px; font-size: 13px; font-weight: 600; }
 .tras-info { background: #eefaf2; color: #16643a; border-radius: 10px; padding: 11px 15px; font-size: 13.5px; font-weight: 600; }
 .tras-pie { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 24px; border-top: 1px solid #e3e6eb; flex-shrink: 0; }

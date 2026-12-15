@@ -309,9 +309,12 @@ async function abrirOrdenTraslado(matricula) {
           <div><span class="tras-lbl">Empresa</span><div class="tras-ops">${empKeys.map(k => opcion('empresa', k, EMPRESAS[k].label, k === empIni)).join('')}</div></div>
           <div><span class="tras-lbl">¿Cómo va?</span><div class="tras-ops">${opcion('modo', 'CONDUCIENDO', '🚛 Conduciendo', true)}${opcion('modo', 'EN GRÚA', '<svg class="tras-grua" viewBox="0 0 32 24" aria-hidden="true"><path d="M19 17V7h5l5 5v5z" fill="#e84545"/><path d="M22 9h1.6l3 3H22z" fill="#fff"/><path d="M2 14h17v3H2z" fill="#f5a623"/><path d="M16 14 5 4v5" fill="none" stroke="#f5a623" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 9c0 2.6-3 2.4-3 .4" fill="none" stroke="#8790a3" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="19" r="3" fill="#4a5366"/><circle cx="24" cy="19" r="3" fill="#4a5366"/><circle cx="8" cy="19" r="1.1" fill="#fff"/><circle cx="24" cy="19" r="1.1" fill="#fff"/></svg>En grúa', false)}</div></div>
         </div>
-        <label><span class="tras-lbl" data-lbl-chofer>Chofer que lo lleva</span>
-          <input type="text" name="chofer" list="tras-choferes" placeholder="Buscar nombre…" autocomplete="off"></label>
-        <datalist id="tras-choferes">${CONDUCTORES.map(c => `<option value="${esc(c.nombre)}"></option>`).join('')}</datalist>
+        <label data-campo-chofer><span class="tras-lbl">Chofer que lo lleva</span>
+          <span class="operario-search-wrap tras-buscador">
+            <input type="text" name="chofer" class="operario-search-input" data-mat="${esc(matricula)}" placeholder="Buscar nombre, DNI…" autocomplete="off">
+            <span class="operario-search-icon">🔍</span></span></label>
+        <label data-campo-grua hidden><span class="tras-lbl">Empresa de grúa (opcional)</span>
+          <input type="text" name="grua" autocomplete="off"></label>
         <label><span class="tras-lbl">Observaciones para el taller (opcional)</span>
           <textarea name="obs" rows="2" maxlength="400"></textarea></label>
         <div class="tras-info">Al imprimir, la avería quedará <strong>en taller</strong> con el taller elegido. El vehículo sigue bloqueado hasta que se repare.</div>
@@ -322,11 +325,31 @@ async function abrirOrdenTraslado(matricula) {
     </form>`;
   document.body.appendChild(ov);
   const form = ov.querySelector('form');
-  const cerrar = () => { ov.remove(); document.removeEventListener('keydown', teclas, true); };
-  const teclas = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(); } };
+  const cerrar = () => { _cerrarDd(); ov.remove(); document.removeEventListener('keydown', teclas, true); };
+  // Escape cierra primero la lista de choferes, si está abierta
+  const teclas = e => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault(); e.stopPropagation();
+    if (document.getElementById('operario-dropdown').classList.contains('open')) _cerrarDd(true); else cerrar();
+  };
   document.addEventListener('keydown', teclas, true);
   ov.querySelectorAll('[data-cerrar]').forEach(b => { b.onclick = cerrar; });
-  forzarMayusculas(form.elements.chofer);
+  forzarMayusculas(form.elements.grua);
+  // Mismo buscador que al asignar chofer en el cuadrante (habituales primero, nombre, DNI o Nº)
+  const inpChofer = form.elements.chofer;
+  inpChofer._alElegir = c => {
+    inpChofer.value = inpChofer.dataset.elegido = c.nombre;
+    form.querySelector('.tras-error').hidden = true;
+    inpChofer.blur();
+  };
+  inpChofer.addEventListener('focus', () => { inpChofer.select(); _ddMat = matricula; _buscadorInputActivo = inpChofer; _renderDd(inpChofer, ''); });
+  inpChofer.addEventListener('input', () => filtrarBuscadorOperario(inpChofer));
+  inpChofer.addEventListener('blur', cerrarBuscadorOperario);
+  inpChofer.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();                               // Intro no imprime: elige si solo queda uno
+    if (_ddResultados.length === 1) { const c = _ddResultados[0]; _cerrarDd(); inpChofer._alElegir(c); }
+  });
   forzarMayusculas(form.elements.obs);
 
   const tallerSel = () => activos.find(t => t.id === (form.querySelector('[name=taller]:checked') || {}).value);
@@ -335,12 +358,9 @@ async function abrirOrdenTraslado(matricula) {
     const sinDir = ov.querySelector('[data-sin-dir]');
     if (sinDir) sinDir.hidden = !t || !!t.direccion;
     const grua = form.querySelector('[name=modo]:checked').value !== 'CONDUCIENDO';
-    ov.querySelector('[data-lbl-chofer]').textContent = grua ? 'Empresa de grúa (opcional)' : 'Chofer que lo lleva';
-    const inp = form.elements.chofer;
-    inp.placeholder = grua ? '' : 'Buscar nombre…';
-    if (grua) inp.removeAttribute('list'); else inp.setAttribute('list', 'tras-choferes');
+    ov.querySelector('[data-campo-chofer]').hidden = grua;
+    ov.querySelector('[data-campo-grua]').hidden = !grua;
   };
-  form.querySelectorAll('[name=modo]').forEach(r => r.addEventListener('change', () => { form.elements.chofer.value = ''; }));
   form.addEventListener('change', refrescar);
   form.addEventListener('input', () => { form.querySelector('.tras-error').hidden = true; });
   refrescar();
@@ -353,10 +373,10 @@ async function abrirOrdenTraslado(matricula) {
     const t = tallerSel();
     const emp = (form.querySelector('[name=empresa]:checked') || {}).value;
     const modo = form.querySelector('[name=modo]:checked').value;
-    const quien = form.elements.chofer.value.trim().replace(/\s+/g, ' ').toUpperCase();
+    const quien = (modo === 'CONDUCIENDO' ? inpChofer.dataset.elegido || '' : form.elements.grua.value).trim().replace(/\s+/g, ' ').toUpperCase();
     if (!t) return fallo('Elige a qué taller va.');
     if (!emp) return fallo('Elige la empresa.');
-    if (modo === 'CONDUCIENDO' && !quien) { form.elements.chofer.focus(); return fallo('Pon el chofer que lo lleva.'); }
+    if (modo === 'CONDUCIENDO' && !quien) return fallo('Elige en la lista el chofer que lo lleva.');
     const btn = form.querySelector('.tras-btn.ok');
     btn.disabled = true; btn.textContent = 'Preparando…';
     const obs = form.elements.obs.value.trim().toUpperCase();

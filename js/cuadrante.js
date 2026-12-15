@@ -33,7 +33,10 @@ function initBuscadorOperario() {
     const idx = parseInt(item.dataset.idx, 10);
     const conductor = _ddResultados[idx];
     if (!conductor) return;
+    // Buscador usado fuera del cuadrante (orden de traslado): solo rellena su campo
+    const alElegir = _buscadorInputActivo && _buscadorInputActivo._alElegir;
     _cerrarDd();
+    if (alElegir) { alElegir(conductor); return; }
     _procesarSeleccionOperario(_ddMat, conductor.nombre);
   });
 
@@ -48,8 +51,14 @@ function initBuscadorOperario() {
   // Cerrar al hacer scroll (pero no dentro del propio dropdown)
   document.addEventListener('scroll', e => {
     if (dd.contains(e.target)) return;
+    // En una ventana (orden de traslado), en el móvil el propio campo se desplaza al
+    // tocarlo: la lista lo acompaña en vez de cerrarse
+    if (_buscadorInputActivo && _buscadorInputActivo._alElegir) { _posicionarDd(_buscadorInputActivo); return; }
     _cerrarDd(true);
   }, true);
+  window.addEventListener('resize', () => {
+    if (_buscadorInputActivo && _buscadorInputActivo._alElegir) _posicionarDd(_buscadorInputActivo);
+  });
 }
 
 function abrirBuscadorOperario(input) {
@@ -64,11 +73,8 @@ function filtrarBuscadorOperario(input) {
   _renderDd(input, input.value.trim());
 }
 
-function _renderDd(input, query) {
-  const dd   = document.getElementById('operario-dropdown');
-  const list = document.getElementById('operario-dropdown-list');
-  const hdr  = document.getElementById('operario-dropdown-header');
-
+function _posicionarDd(input) {
+  const dd = document.getElementById('operario-dropdown');
   // Posicionar debajo del input (fixed → coordenadas de viewport)
   // Si no hay espacio abajo, se abre hacia arriba
   const rect = input.getBoundingClientRect();
@@ -84,6 +90,14 @@ function _renderDd(input, query) {
   }
   dd.style.left  = rect.left + 'px';
   dd.style.width = Math.max(rect.width, 290) + 'px';
+}
+
+function _renderDd(input, query) {
+  const dd   = document.getElementById('operario-dropdown');
+  const list = document.getElementById('operario-dropdown-list');
+  const hdr  = document.getElementById('operario-dropdown-header');
+
+  _posicionarDd(input);
 
   const q = query.toUpperCase();
   // Choferes habituales de esta matrícula para el turno abierto: van primero y marcados
@@ -139,7 +153,7 @@ function _cerrarDd(restaurar) {
   dd.classList.remove('open');
   _ddSeleccionando  = false;
   if (restaurar && _buscadorInputActivo) {
-    const dato = getDato(_ddMat).operario || '';
+    const dato = _buscadorInputActivo._alElegir ? (_buscadorInputActivo.dataset.elegido || '') : (getDato(_ddMat).operario || '');
     if (_buscadorInputActivo.value.trim() !== dato) {
       _buscadorInputActivo.value = dato;
     }

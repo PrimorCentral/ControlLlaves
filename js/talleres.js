@@ -307,7 +307,7 @@ async function abrirOrdenTraslado(matricula) {
         </div>
         <div class="tras-dos">
           <div><span class="tras-lbl">Empresa</span><div class="tras-ops">${empKeys.map(k => opcion('empresa', k, EMPRESAS[k].label, k === empIni)).join('')}</div></div>
-          <div><span class="tras-lbl">¿Cómo va?</span><div class="tras-ops">${opcion('modo', 'CONDUCIENDO', '🚛 Conduciendo', true)}${opcion('modo', 'EN GRÚA', '🪝 En grúa', false)}</div></div>
+          <div><span class="tras-lbl">¿Cómo va?</span><div class="tras-ops">${opcion('modo', 'CONDUCIENDO', '🚛 Conduciendo', true)}${opcion('modo', 'EN GRÚA', '<svg class="tras-grua" viewBox="0 0 32 24" aria-hidden="true"><path d="M19 17V7h5l5 5v5z" fill="#e84545"/><path d="M22 9h1.6l3 3H22z" fill="#fff"/><path d="M2 14h17v3H2z" fill="#f5a623"/><path d="M16 14 5 4v5" fill="none" stroke="#f5a623" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 9c0 2.6-3 2.4-3 .4" fill="none" stroke="#8790a3" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="19" r="3" fill="#4a5366"/><circle cx="24" cy="19" r="3" fill="#4a5366"/><circle cx="8" cy="19" r="1.1" fill="#fff"/><circle cx="24" cy="19" r="1.1" fill="#fff"/></svg>En grúa', false)}</div></div>
         </div>
         <label><span class="tras-lbl" data-lbl-chofer>Chofer que lo lleva</span>
           <input type="text" name="chofer" list="tras-choferes" placeholder="Buscar nombre…" autocomplete="off"></label>

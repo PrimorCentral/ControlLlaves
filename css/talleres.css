@@ -48,6 +48,7 @@
 .tras-taller span { padding: 10px 13px; font-size: 12px; font-weight: 600; color: #5b6475; line-height: 1.45; }
 .tras-taller b { display: block; font-size: 14px; font-weight: 800; color: #1a1a2e; }
 .tras-op span { display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px 8px; min-height: 44px; font-size: 13px; font-weight: 800; color: #333b4a; }
+.tras-grua { width: 25px; height: 19px; margin-right: 7px; flex-shrink: 0; }
 .tras-taller:hover span, .tras-op:hover span { border-color: #8790a3; }
 .tras-taller input:checked + span, .tras-op input:checked + span { background: #1a1a2e; border-color: #1a1a2e; color: #c3cad8; }
 .tras-taller input:checked + span b, .tras-op input:checked + span { color: #fff; }

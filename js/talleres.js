@@ -1,0 +1,486 @@
+// ════════════════════════════════════════════════════════════════════════════
+// FLOTA PRIMOR · js/talleres.js — TALLERES Y ORDEN DE TRASLADO AL TALLER
+//
+// · Panel Admin → Talleres: alta, modificación y baja (tabla `talleres`). Un
+//   taller de baja no sale para elegir, pero se conserva en el historial.
+// · Orden de traslado: en un vehículo bloqueado, cualquier responsable puede
+//   imprimir la hoja para llevarlo al taller (botón «Traslado» de su fila o en
+//   «Ver motivo del bloqueo»). Al sacarla, su avería pasa a «En taller» con el
+//   nombre del taller. El vehículo sigue bloqueado.
+// · En averías y mantenimientos el taller se elige de esta misma lista.
+// ════════════════════════════════════════════════════════════════════════════
+
+let TALLERES = [];
+let _talleresOk = false;        // true cuando se ha podido leer la tabla
+let _tallVehiculos = [];        // averías que están ahora en un taller
+let _tallFicha = null;          // { id|null, foco } de la ficha abierta
+
+async function cargarTalleres() {
+  try {
+    const { data, error } = await sb.from('talleres').select('*').order('nombre');
+    if (error) throw error;
+    TALLERES = data || [];
+    _talleresOk = true;
+  } catch (e) { console.warn('No se pudieron cargar los talleres:', e.message || e); }
+  return _talleresOk;
+}
+
+/** Clave para comparar nombres: «ESCOBAR», «Talleres Escobar» y «ESCOBAR - 17:00H» son el mismo. */
+function tallerClave(nombre) {
+  return String(nombre || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .split(' - ')[0].replace(/\bS\.?\s?L\.?(?=\s|$)/g, '').replace(/\bTALLER(ES)?\b/g, '')
+    .replace(/[^A-Z0-9]+/g, ' ').trim();
+}
+
+/** Desplegable de talleres para los formularios (name="taller"). Llamar antes a cargarTalleres(). */
+function tallerSelectHtml(actual) {
+  actual = String(actual || '').trim();
+  if (!_talleresOk) return `<input type="text" name="taller" value="${esc(actual)}" placeholder="Opcional">`;
+  const activos = TALLERES.filter(t => t.activo);
+  const igual = actual ? activos.find(t => tallerClave(t.nombre) === tallerClave(actual)) : null;
+  return `<select name="taller"><option value="">Sin indicar</option>` +
+    (actual && !igual ? `<option selected>${esc(actual)}</option>` : '') +
+    activos.map(t => `<option${t === igual ? ' selected' : ''}>${esc(t.nombre)}</option>`).join('') + `</select>`;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// PANEL ADMIN · LISTA
+// ════════════════════════════════════════════════════════════════════════════
+async function abrirAdminTalleres() {
+  const lista = document.getElementById('admin-lista-talleres');
+  if (!lista) return;
+  if (!_talleresOk) lista.innerHTML = '<div class="cond-vacio"><span>Cargando talleres…</span></div>';
+  const [ok, av] = await Promise.all([
+    cargarTalleres(),
+    sb.from('averias').select('matricula, taller, descripcion').eq('estado', 'en_taller').then(r => r, () => ({}))
+  ]);
+  if (av && av.data) _tallVehiculos = av.data;
+  if (!ok) {
+    lista.innerHTML = '<div class="cond-vacio"><strong>No se pudieron cargar los talleres</strong><span>Comprueba la conexión y vuelve a entrar en la pestaña.</span></div>';
+    return;
+  }
+  renderAdminTalleres();
+}
+
+function _tallEnTaller(t) {
+  const k = tallerClave(t.nombre);
+  return k ? _tallVehiculos.filter(a => tallerClave(a.taller) === k) : [];
+}
+
+function renderAdminTalleres() {
+  const lista = document.getElementById('admin-lista-talleres');
+  if (!lista) return;
+  const sinAcentos = s => String(s || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const filtro = sinAcentos(document.getElementById('tall-filtro').value).trim();
+  const estado = document.getElementById('tall-filtro-estado').value;
+  const activos = TALLERES.filter(t => t.activo).length;
+  const bajas = TALLERES.length - activos;
+  document.getElementById('tall-resumen').textContent =
+    `${TALLERES.length} talleres · ${activos} activos${bajas ? ` · ${bajas} de baja` : ''}`;
+
+  const visible = TALLERES.filter(t =>
+    (!estado || (estado === 'activos') === t.activo) &&
+    (!filtro || sinAcentos([t.nombre, t.especialidad, t.telefono, t.poblacion, t.direccion, t.contacto, t.cif].join(' ')).includes(filtro))
+  ).sort((a, b) => (b.activo - a.activo) || a.nombre.localeCompare(b.nombre, 'es'));
+
+  document.getElementById('tall-pie').textContent = visible.length
+    ? `${visible.length} de ${TALLERES.length} talleres · pulsa una fila para abrir su ficha` : '';
+  if (!visible.length) {
+    lista.innerHTML = TALLERES.length
+      ? '<div class="cond-vacio"><strong>Sin resultados</strong><span>No hay talleres que coincidan con el filtro.</span></div>'
+      : '<div class="cond-vacio"><strong>Todavía no hay talleres</strong><span>Pulsa «Añadir taller» para dar de alta el primero.</span></div>';
+    return;
+  }
+  lista.innerHTML = `<table class="adm-table tall-table">
+    <thead><tr><th>Taller</th><th>Especialidad</th><th>Teléfono</th><th>Dirección</th><th>Ahora en el taller</th><th>Estado</th>
+      <th><span class="adm-sr">Abrir ficha</span></th></tr></thead>
+    <tbody>${visible.map(t => {
+      const n = _tallEnTaller(t).length;
+      const dir = [t.direccion, t.poblacion].filter(Boolean).join(' · ');
+      return `<tr class="cond-fila${t.activo ? '' : ' baja'}" data-id="${esc(t.id)}">
+        <td><button type="button" class="cond-nombre">${esc(t.nombre)}</button></td>
+        <td>${esc(t.especialidad || '—')}</td>
+        <td class="adm-mat cond-dni">${esc(t.telefono || '—')}</td>
+        <td>${dir ? esc(dir) : '<span class="tall-falta">Sin dirección</span>'}</td>
+        <td>${n ? `<span class="adm-pill warn">${n} ${n === 1 ? 'vehículo' : 'vehículos'}</span>` : '—'}</td>
+        <td><span class="adm-pill ${t.activo ? 'ok' : 'na'}">${t.activo ? 'Activo' : 'De baja'}</span></td>
+        <td class="cond-chev"><svg class="adm-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></td>
+      </tr>`;
+    }).join('')}</tbody></table>`;
+  lista.querySelectorAll('tr[data-id]').forEach(tr => { tr.onclick = () => abrirFichaTaller(tr.dataset.id); });
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// PANEL ADMIN · FICHA (alta, modificación y baja)
+// ════════════════════════════════════════════════════════════════════════════
+const TALL_CAMPOS = [
+  // [campo, etiqueta, ancho, atributos]
+  ['nombre',       'Nombre del taller *', true,  ''],
+  ['especialidad', 'Especialidad',        false, 'placeholder="MECÁNICA, NEUMÁTICOS…"'],
+  ['cif',          'CIF',                 false, 'class="mono"'],
+  ['direccion',    'Dirección',           true,  ''],
+  ['poblacion',    'Población',           false, ''],
+  ['cp',           'Código postal',       false, 'class="mono" inputmode="numeric" maxlength="5"'],
+  ['telefono',     'Teléfono',            false, 'class="mono" inputmode="tel"'],
+  ['contacto',     'Persona de contacto', false, ''],
+  ['email',        'Correo',              false, 'inputmode="email"'],
+  ['horario',      'Horario',             false, 'placeholder="L-V 8:00 A 18:00"']
+];
+
+function abrirFichaTaller(id) {
+  if (!usuarioEsAdmin()) return;
+  const t = id ? TALLERES.find(x => x.id === id) : null;
+  if (id && !t) return;
+  cerrarFichaTaller();
+  _tallFicha = { id: t ? t.id : null, foco: document.activeElement };
+  const dentro = t ? _tallEnTaller(t) : [];
+  const ov = document.createElement('div');
+  ov.id = 'modal-ficha-taller';
+  ov.className = 'cond-ficha-overlay';
+  ov.style.display = 'flex';
+  ov.innerHTML = `
+    <div class="cond-ficha" role="dialog" aria-modal="true" aria-labelledby="tall-ficha-tit">
+      <div class="cond-ficha-head">
+        <div class="cond-ficha-ini" aria-hidden="true">${t ? esc(_condIniciales(t.nombre)) : '+'}</div>
+        <div class="cond-ficha-tit">
+          <div class="cond-ficha-sup">Taller · ${t ? (t.activo ? 'Activo' : 'De baja') : 'Nuevo'}</div>
+          <h2 id="tall-ficha-tit">${t ? esc(t.nombre) : 'Añadir taller'}</h2>
+        </div>
+        <button type="button" class="cond-ficha-x" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <form novalidate>
+        <div class="cond-ficha-body">
+          <div class="cond-ficha-grid">${TALL_CAMPOS.map(([c, lbl, ancho, attrs]) =>
+            `<label class="cond-campo${ancho ? ' cond-campo-ancho' : ''}"><span>${lbl}</span>
+              <input type="text" name="${c}" value="${esc(t ? t[c] : '')}" autocomplete="off" ${attrs}></label>`).join('')}
+          </div>
+          ${dentro.length ? `<div><div class="cond-ficha-lbl">Ahora en el taller</div>
+            <div class="tall-dentro">${dentro.map(a => `<div><span class="cond-hab">${esc(a.matricula)}</span><span>${esc(a.descripcion)}</span></div>`).join('')}</div></div>` : ''}
+          <div class="tall-error" role="alert" hidden></div>
+        </div>
+        <div class="cond-ficha-pie">
+          ${t ? `<button type="button" class="adm-btn ${t.activo ? 'cond-btn-eliminar' : ''}" data-estado>${t.activo ? 'Dar de baja' : 'Volver a dar de alta'}</button>` : ''}
+          <span style="flex:1"></span>
+          <button type="button" class="adm-btn" data-cerrar>Cancelar</button>
+          <button type="submit" class="adm-btn adm-btn-primary">${t ? 'Guardar cambios' : 'Añadir taller'}</button>
+        </div>
+      </form>
+    </div>`;
+  document.querySelector('#modal-admin .admin-main').appendChild(ov);
+  const form = ov.querySelector('form');
+  TALL_CAMPOS.forEach(([c]) => { if (c !== 'email') forzarMayusculas(form.elements[c]); });
+  ov.querySelectorAll('[data-cerrar]').forEach(b => { b.onclick = cerrarFichaTaller; });
+  const bEstado = ov.querySelector('[data-estado]');
+  if (bEstado) bEstado.onclick = () => _tallCambiarEstado(t);
+  form.onsubmit = ev => { ev.preventDefault(); _tallGuardar(form); };
+  document.addEventListener('keydown', _tallTeclas, true);
+  setTimeout(() => (t ? ov.querySelector('.cond-ficha-x') : form.elements.nombre).focus(), 50);
+}
+
+function cerrarFichaTaller() {
+  const ov = document.getElementById('modal-ficha-taller');
+  if (!ov) return;
+  ov.remove();
+  document.removeEventListener('keydown', _tallTeclas, true);
+  const foco = _tallFicha && _tallFicha.foco;
+  _tallFicha = null;
+  if (foco && document.contains(foco)) foco.focus();
+}
+
+function _tallTeclas(e) {
+  if (e.key !== 'Escape' || document.getElementById('_ac-ok')) return;
+  e.preventDefault(); e.stopPropagation(); cerrarFichaTaller();
+}
+
+async function _tallGuardar(form) {
+  const errEl = form.querySelector('.tall-error');
+  const fallo = txt => { errEl.textContent = txt; errEl.hidden = false; };
+  errEl.hidden = true;
+  const id = _tallFicha.id;
+  const antes = id ? TALLERES.find(t => t.id === id) : null;
+  const d = {};
+  TALL_CAMPOS.forEach(([c]) => {
+    const v = form.elements[c].value.trim().replace(/\s+/g, ' ');
+    d[c] = (c === 'email' ? v.toLowerCase() : v.toUpperCase()) || null;
+  });
+  if (!d.nombre) { form.elements.nombre.focus(); return fallo('El nombre del taller es obligatorio.'); }
+  const clave = tallerClave(d.nombre);
+  const repetido = TALLERES.find(t => t.id !== id && (clave ? tallerClave(t.nombre) === clave : t.nombre === d.nombre));
+  if (repetido) return fallo(`Ya existe «${repetido.nombre}»${repetido.activo ? '' : ' (está de baja: ábrelo y vuelve a darlo de alta)'}.`);
+  if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return fallo('El correo no parece correcto.');
+
+  const btn = form.querySelector('[type=submit]');
+  const txt = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Guardando…';
+  try {
+    const { data, error } = id
+      ? await sb.from('talleres').update({ ...d, updated_at: new Date().toISOString() }).eq('id', id).select('id')
+      : await sb.from('talleres').insert({ ...d, creado_por: usuarioActual.nombre }).select('id');
+    if (error) return fallo(error.code === '23505' ? 'Ya existe un taller con ese nombre.' : 'No se pudo guardar: ' + error.message);
+    if (!data || !data.length) return fallo('No se pudo guardar: el taller ya no existe.');
+    // Si cambia el nombre, los vehículos que están allí ahora lo siguen llevando bien puesto
+    let avisoNombre = false;
+    if (antes && antes.nombre !== d.nombre) {
+      const nombres = [...new Set(_tallEnTaller(antes).map(a => a.taller))];
+      if (nombres.length) {
+        const r = await sb.from('averias').update({ taller: d.nombre }).eq('estado', 'en_taller').in('taller', nombres);
+        avisoNombre = !!r.error;
+      }
+    }
+    registrarAccion('ADMIN', id ? 'Editar taller' : 'Añadir taller', antes && antes.nombre !== d.nombre ? `${antes.nombre} → ${d.nombre}` : d.nombre);
+    if (avisoNombre) mostrarToast('Taller guardado, pero no se pudo cambiar el nombre en las averías abiertas', 'error');
+    else mostrarToast(id ? `✓ ${d.nombre}: cambios guardados` : `✓ ${d.nombre} añadido`, 'success');
+    cerrarFichaTaller();
+    abrirAdminTalleres();
+  } catch (e) {
+    fallo('No se pudo guardar: ' + (e.message || 'error de conexión'));
+  } finally { btn.disabled = false; btn.textContent = txt; }
+}
+
+async function _tallCambiarEstado(t) {
+  const baja = t.activo;
+  if (baja) {
+    const n = _tallEnTaller(t).length;
+    const ok = await appConfirm(
+      `<strong>${esc(t.nombre)}</strong> dejará de salir al elegir taller. Se conserva en el historial y se puede volver a dar de alta.` +
+      (n ? `<br><br>Ahora mismo tiene <strong>${n} ${n === 1 ? 'vehículo' : 'vehículos'}</strong> vuestro${n === 1 ? '' : 's'}.` : ''),
+      { titulo: '¿Dar de baja este taller?', icono: '🔧', labelOk: 'Dar de baja' });
+    if (!ok) return;
+  }
+  const { data, error } = await sb.from('talleres').update({ activo: !baja, updated_at: new Date().toISOString() }).eq('id', t.id).select('id')
+    .then(r => r, e => ({ error: e }));
+  if (error || !data || !data.length) { mostrarToast('No se pudo guardar: ' + ((error && error.message) || 'el taller ya no existe'), 'error'); return; }
+  registrarAccion('ADMIN', baja ? 'Baja de taller' : 'Alta de taller', t.nombre);
+  mostrarToast(baja ? `✓ ${t.nombre}: de baja` : `✓ ${t.nombre}: activo de nuevo`, 'success');
+  cerrarFichaTaller();
+  abrirAdminTalleres();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// ORDEN DE TRASLADO AL TALLER (vehículo bloqueado · cualquier responsable)
+// ════════════════════════════════════════════════════════════════════════════
+let _trasAbriendo = false;
+
+async function abrirOrdenTraslado(matricula) {
+  if (!usuarioActual || _trasAbriendo || document.getElementById('modal-traslado')) return;
+  const v = _getVehiculo(matricula);
+  if (!v || !v.bloqueado) { mostrarToast('Este vehículo ya no está bloqueado', 'info'); return; }
+  _trasAbriendo = true;
+  let averias = [];
+  try {
+    const [ok, av] = await Promise.all([cargarTalleres(), _trasAverias(matricula)]);
+    if (!ok) { mostrarToast('No se pudieron cargar los talleres. Comprueba la conexión.', 'error'); return; }
+    averias = av;
+  } catch (e) {
+    mostrarToast('No se pudo abrir la orden: ' + (e.message || 'error de conexión'), 'error'); return;
+  } finally { _trasAbriendo = false; }
+
+  const activos = TALLERES.filter(t => t.activo);
+  const yaEn = averias.find(a => a.estado === 'en_taller' && a.taller);
+  const marcado = yaEn ? activos.find(t => tallerClave(t.nombre) === tallerClave(yaEn.taller)) : null;
+  // Empresa: la sociedad del vehículo, si es una de las de las órdenes de trabajo
+  const norm = s => String(s || '').toUpperCase().replace(/&AMP;/g, '&').replace(/[^A-Z0-9]/g, '');
+  const soc = norm(v.sociedad);
+  const empKeys = Object.keys(EMPRESAS);
+  const empIni = soc ? empKeys.find(k => norm(EMPRESAS[k].label).startsWith(soc) || norm(EMPRESAS[k].razon).startsWith(soc)) : null;
+  const nave = _registroGrupoActual(matricula);
+  const opcion = (name, val, txt, on) => `<label class="tras-op"><input type="radio" name="${name}" value="${esc(val)}"${on ? ' checked' : ''}><span>${txt}</span></label>`;
+
+  const ov = document.createElement('div');
+  ov.id = 'modal-traslado';
+  ov.className = 'modal-overlay open';
+  ov.innerHTML = `
+    <form class="tras-box" role="dialog" aria-modal="true" aria-labelledby="tras-tit" novalidate>
+      <div class="tras-cab">
+        <div class="tras-ico" aria-hidden="true">🔧</div>
+        <div class="tras-cab-txt"><strong id="tras-tit">ORDEN DE TRASLADO AL TALLER</strong>
+          <span>${esc([matricula, v.tipo, nave].filter(Boolean).join(' · '))}</span></div>
+        <button type="button" class="tras-x" data-cerrar aria-label="Cerrar">✕</button>
+      </div>
+      <div class="tras-cuerpo">
+        <div><span class="tras-lbl">Motivo del bloqueo</span><div class="tras-motivo">${esc(v.motivo_bloqueo || 'Sin especificar')}</div></div>
+        <div><span class="tras-lbl">¿A qué taller va?</span>
+          ${activos.length ? `<div class="tras-talleres">${activos.map(t => `<label class="tras-taller"><input type="radio" name="taller" value="${esc(t.id)}"${t === marcado ? ' checked' : ''}>
+            <span><b>${esc(t.nombre)}</b>${esc(t.especialidad || t.poblacion || '')}</span></label>`).join('')}</div>
+          <div class="tras-aviso" data-sin-dir hidden>Este taller no tiene la dirección puesta y saldrá en blanco en la hoja. Un administrador puede completarla en Panel Admin → Talleres.</div>`
+          : '<div class="tras-aviso">No hay talleres activos. Un administrador tiene que darlos de alta en Panel Admin → Talleres.</div>'}
+        </div>
+        <div class="tras-dos">
+          <div><span class="tras-lbl">Empresa</span><div class="tras-ops">${empKeys.map(k => opcion('empresa', k, EMPRESAS[k].label, k === empIni)).join('')}</div></div>
+          <div><span class="tras-lbl">¿Cómo va?</span><div class="tras-ops">${opcion('modo', 'CONDUCIENDO', '🚛 Conduciendo', true)}${opcion('modo', 'EN GRÚA', '🪝 En grúa', false)}</div></div>
+        </div>
+        <label><span class="tras-lbl" data-lbl-chofer>Chofer que lo lleva</span>
+          <input type="text" name="chofer" list="tras-choferes" placeholder="Buscar nombre…" autocomplete="off"></label>
+        <datalist id="tras-choferes">${CONDUCTORES.map(c => `<option value="${esc(c.nombre)}"></option>`).join('')}</datalist>
+        <label><span class="tras-lbl">Observaciones para el taller (opcional)</span>
+          <textarea name="obs" rows="2" maxlength="400"></textarea></label>
+        <div class="tras-info">Al imprimir, la avería quedará <strong>en taller</strong> con el taller elegido. El vehículo sigue bloqueado hasta que se repare.</div>
+        <div class="tras-error" role="alert" hidden></div>
+      </div>
+      <div class="tras-pie"><button type="button" class="tras-btn" data-cerrar>Cancelar</button>
+        <button type="submit" class="tras-btn ok"${activos.length ? '' : ' disabled'}>🖨️ Imprimir orden</button></div>
+    </form>`;
+  document.body.appendChild(ov);
+  const form = ov.querySelector('form');
+  const cerrar = () => { ov.remove(); document.removeEventListener('keydown', teclas, true); };
+  const teclas = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(); } };
+  document.addEventListener('keydown', teclas, true);
+  ov.querySelectorAll('[data-cerrar]').forEach(b => { b.onclick = cerrar; });
+  forzarMayusculas(form.elements.chofer);
+  forzarMayusculas(form.elements.obs);
+
+  const tallerSel = () => activos.find(t => t.id === (form.querySelector('[name=taller]:checked') || {}).value);
+  const refrescar = () => {
+    const t = tallerSel();
+    const sinDir = ov.querySelector('[data-sin-dir]');
+    if (sinDir) sinDir.hidden = !t || !!t.direccion;
+    const grua = form.querySelector('[name=modo]:checked').value !== 'CONDUCIENDO';
+    ov.querySelector('[data-lbl-chofer]').textContent = grua ? 'Empresa de grúa (opcional)' : 'Chofer que lo lleva';
+    const inp = form.elements.chofer;
+    inp.placeholder = grua ? '' : 'Buscar nombre…';
+    if (grua) inp.removeAttribute('list'); else inp.setAttribute('list', 'tras-choferes');
+  };
+  form.querySelectorAll('[name=modo]').forEach(r => r.addEventListener('change', () => { form.elements.chofer.value = ''; }));
+  form.addEventListener('change', refrescar);
+  form.addEventListener('input', () => { form.querySelector('.tras-error').hidden = true; });
+  refrescar();
+
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const errEl = form.querySelector('.tras-error');
+    const fallo = txt => { errEl.textContent = txt; errEl.hidden = false; errEl.scrollIntoView({ block: 'nearest' }); };
+    errEl.hidden = true;
+    const t = tallerSel();
+    const emp = (form.querySelector('[name=empresa]:checked') || {}).value;
+    const modo = form.querySelector('[name=modo]:checked').value;
+    const quien = form.elements.chofer.value.trim().replace(/\s+/g, ' ').toUpperCase();
+    if (!t) return fallo('Elige a qué taller va.');
+    if (!emp) return fallo('Elige la empresa.');
+    if (modo === 'CONDUCIENDO' && !quien) { form.elements.chofer.focus(); return fallo('Pon el chofer que lo lleva.'); }
+    const btn = form.querySelector('.tras-btn.ok');
+    btn.disabled = true; btn.textContent = 'Preparando…';
+    const obs = form.elements.obs.value.trim().toUpperCase();
+    let error = null;
+    try { await _trasMarcarEnTaller(matricula, v, t.nombre); }
+    catch (e) { error = e.message || 'error de conexión'; }
+    if (error) {
+      btn.disabled = false; btn.textContent = '🖨️ Imprimir orden';
+      return fallo('No se pudo marcar la avería en taller, así que no se ha sacado la orden: ' + error);
+    }
+    registrarAccion('MANTENIMIENTO', 'Orden de traslado', `${matricula} · ${t.nombre} · ${modo}${quien ? ' · ' + quien : ''}`);
+    cerrar();
+    _trasImprimir({ matricula, v, taller: t, empKey: emp, nave, modo, quien, obs });
+    mostrarToast(`✓ ${matricula}: en taller (${t.nombre})`, 'success');
+  };
+}
+
+async function _trasAverias(matricula) {
+  const { data, error } = await sb.from('averias').select('id, descripcion, estado, taller, inmoviliza, incidencia_id')
+    .eq('matricula', matricula).neq('estado', 'reparada');
+  if (error) throw error;
+  return data || [];
+}
+
+/** Deja en taller la avería que tiene bloqueado el vehículo. Si el bloqueo no tenía avería, la crea. */
+async function _trasMarcarEnTaller(matricula, v, taller) {
+  const norm = s => String(s || '').replace(/^Avería:\s*/i, '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const motivo = norm(v.motivo_bloqueo);
+  const averias = await _trasAverias(matricula);   // recién leídas: otro puede haberlas tocado
+  let suyas = averias.filter(a => a.inmoviliza);
+  if (!suyas.length) suyas = averias.filter(a => motivo && norm(a.descripcion) === motivo);
+  const ahora = new Date().toISOString();
+
+  if (suyas.length) {
+    const cambiar = suyas.filter(a => a.estado !== 'en_taller' || tallerClave(a.taller) !== tallerClave(taller));
+    if (!cambiar.length) return;                   // ya estaba en ese taller
+    const { error } = await sb.from('averias').update({ estado: 'en_taller', taller, updated_at: ahora })
+      .in('id', cambiar.map(a => a.id)).neq('estado', 'reparada');
+    if (error) throw error;
+  } else {
+    // Bloqueado a mano, sin avería: se crea, enlazada a su incidencia si la hay
+    const { data: incs } = await sb.from('incidencias').select('id, descripcion')
+      .eq('matricula', matricula).neq('estado', 'COMPLETADO');
+    const usadas = new Set(averias.map(a => a.incidencia_id));
+    const inc = (incs || []).find(i => !usadas.has(i.id) && motivo && norm(i.descripcion) === motivo);
+    const { error } = await sb.from('averias').insert({
+      matricula, descripcion: motivo || 'VEHÍCULO BLOQUEADO', estado: 'en_taller', taller, fecha: _mantHoyISO(),
+      inmoviliza: true, bloqueo_aplicado: true, reportado_por: v.bloqueado_por || _mantUsuario(),
+      incidencia_id: inc ? inc.id : null
+    });
+    if (error) throw error;
+    if (inc) await sb.from('incidencias').update({ tipo: 'averia' }).eq('id', inc.id).is('tipo', null);
+  }
+  registrarAccion('MANTENIMIENTO', 'Avería en taller', `${matricula} · ${taller}`);
+  _mantRefrescar(matricula);
+  const modalInc = document.getElementById('modal-incidencias-pendientes');
+  if (modalInc && modalInc.classList.contains('open')) cargarIncidenciasPendientesModal();
+}
+
+function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, obs }) {
+  const e = _otEsc;
+  const emp = EMPRESAS[empKey];
+  const orig = UBIC[nave] || {};
+  const cond = modo === 'CONDUCIENDO' ? CONDUCTORES.find(c => c.nombre.trim().toUpperCase() === quien) : null;
+  const sello = SELLOS[empKey];
+  const n = new Date();
+  const fecha = `${n.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })} · ${n.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+  const campo = (lbl, val) => `<div><div class="lbl">${lbl}</div><div class="val">${e(val)}</div></div>`;
+  const dato = (lbl, val) => `${lbl}: ${e(val || '—')}<br>`;
+  const bloqueado = _fmtFechaHoraBloqueo(v.fecha_bloqueo);
+
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Orden de traslado · ${e(matricula)}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+      @page { size: A4 portrait; margin: 4mm; }
+      * { box-sizing:border-box; margin:0; padding:0; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+      body { font-family:'Barlow',sans-serif; background:#fff; color:#1a1a2e; padding:6mm; overflow-wrap:anywhere; }
+      .hoja { display:flex; flex-direction:column; min-height:calc(297mm - 22mm); }
+      .cab { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:3px solid #1a1a2e; padding-bottom:12px; margin-bottom:20px; }
+      h1 { font-size:22px; font-weight:900; letter-spacing:2px; }
+      .lbl { font-size:9px; font-weight:800; color:#777; letter-spacing:1px; text-transform:uppercase; margin-bottom:4px; }
+      .fecha { text-align:right; font-size:14px; font-weight:700; white-space:nowrap; }
+      .dos { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:20px; }
+      .caja { border:2px solid #1a1a2e; border-radius:9px; padding:13px; font-size:11px; color:#444; line-height:1.85; }
+      .caja.roja { border-color:#e84545; }
+      .tag { font-size:9px; font-weight:800; letter-spacing:2px; padding:3px 8px; border-radius:4px; display:inline-block; margin-bottom:9px; text-transform:uppercase; background:#1a1a2e; color:#fff; line-height:1.3; }
+      .roja .tag { background:#e84545; }
+      .nom { font-size:12px; font-weight:800; color:#1a1a2e; margin-bottom:5px; line-height:1.4; }
+      .datos { background:#f5f5fa; border-radius:9px; padding:14px; margin-bottom:20px; }
+      .datos h2 { font-size:10px; font-weight:800; letter-spacing:2px; margin-bottom:12px; border-bottom:2px solid #1a1a2e; padding-bottom:6px; text-transform:uppercase; }
+      .grid { display:grid; grid-template-columns:1fr 1fr; gap:13px; }
+      .val { font-size:13px; font-weight:700; border-bottom:1.5px solid #ccc; padding-bottom:5px; min-height:24px; }
+      .motivo { font-size:15px; font-weight:800; color:#1a1a2e; line-height:1.4; }
+      .obs { margin-top:20px; border:1.5px dashed #bbb; border-radius:7px; padding:12px; min-height:80px; font-size:13px; font-weight:700; white-space:pre-line; }
+      .firmas { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-top:auto; padding-top:24px; }
+      .firma { border-top:2px solid #ccc; padding-top:8px; min-height:90px; display:flex; align-items:flex-end; justify-content:center; text-align:center; font-size:10px; font-weight:700; color:#777; letter-spacing:1px; text-transform:uppercase; }
+      .firma img { max-height:70px; max-width:160px; object-fit:contain; }
+    </style></head><body><div class="hoja">
+      <div class="cab"><h1>ORDEN DE TRASLADO A TALLER</h1><div class="fecha"><div class="lbl">Fecha</div>${fecha}</div></div>
+      <div class="dos">
+        <div class="caja"><span class="tag">Sale de${nave ? ' ' + e(nave) : ''}</span><div class="nom">EMPRESA: ${e(emp.razon)}</div>
+          ${dato('DIRECCIÓN', orig.dir)}${dato('POBLACIÓN', orig.pob)}${dato('COD. POSTAL', orig.cp)}${dato('TELÉFONO', orig.tel)}${dato('N.I.F.', emp.nif)}</div>
+        <div class="caja roja"><span class="tag">Taller</span><div class="nom">${e(taller.nombre)}</div>
+          ${dato('DIRECCIÓN', taller.direccion)}${dato('POBLACIÓN', taller.poblacion)}${dato('COD. POSTAL', taller.cp)}${dato('TELÉFONO', taller.telefono)}${taller.contacto ? dato('CONTACTO', taller.contacto) : ''}${taller.horario ? dato('HORARIO', taller.horario) : ''}${dato('C.I.F.', taller.cif)}</div>
+      </div>
+      <div class="datos"><h2>Datos del vehículo y traslado</h2><div class="grid">
+        ${campo('Matrícula vehículo', matricula)}${campo('Tipo', v.tipo || '—')}
+        ${modo === 'CONDUCIENDO' ? campo('Chofer que lo lleva', quien) + campo('DNI / NIE', cond ? cond.dni : '') : campo('Empresa de grúa', quien) + campo('Matrícula de la grúa', '')}
+        ${campo('Traslado', modo)}${campo('Kilómetros', '')}
+      </div></div>
+      <div class="caja roja"><span class="tag">Avería / motivo</span><div class="motivo">${e(v.motivo_bloqueo || 'Sin especificar')}</div>
+        ${bloqueado ? `Bloqueado el ${e(bloqueado)}${v.bloqueado_por ? ` por ${e(v.bloqueado_por)}` : ''}` : ''}</div>
+      <div class="obs"><div class="lbl">Observaciones</div>${e(obs)}</div>
+      <div class="firmas"><div class="firma">${modo === 'CONDUCIENDO' ? 'Firma conductor' : 'Firma gruista'}</div><div class="firma">Recibido por el taller</div>
+        <div class="firma">${sello ? `<img src="${sello}" alt="">` : e(emp.razon)}</div></div>
+    </div></body></html>`;
+
+  // Iframe oculto, como la Orden de Trabajo (evita el bloqueo de ventanas)
+  const viejo = document.getElementById('print-traslado-frame');
+  if (viejo) viejo.remove();
+  const frame = document.createElement('iframe');
+  frame.id = 'print-traslado-frame';
+  frame.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:none;visibility:hidden;';
+  frame.onload = () => { frame.contentWindow.focus(); frame.contentWindow.print(); };
+  frame.srcdoc = html;
+  document.body.appendChild(frame);
+}

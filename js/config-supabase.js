@@ -422,6 +422,13 @@ async function manejarPeticionSupabase(urlStr, options) {
             await cerrarAveriaDeIncidencia(inc.id, params.resueltoPor || params.bloqueado_por, params.motivo || 'Vehículo desbloqueado');
           }
         }
+        // Avería sin incidencia que tenía bloqueado el vehículo (la crea la orden de
+        // traslado al taller si se bloqueó a mano): se cierra también.
+        await sb.from('averias').update({
+          estado: 'reparada', fecha_cierre: _registroHoyISO(),
+          cerrado_por: params.resueltoPor || '', comentario_cierre: params.motivo || 'Vehículo desbloqueado',
+          updated_at: new Date().toISOString()
+        }).eq('matricula', params.matricula).is('incidencia_id', null).eq('bloqueo_aplicado', true).neq('estado', 'reparada');
       } catch (e) { /* no bloqueante: el desbloqueo ya se ha aplicado */ }
 
       return { ok: true, incidenciaResuelta };

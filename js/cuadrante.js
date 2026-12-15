@@ -483,6 +483,7 @@ function mostrarInfoBloqueo(mat, motivo, bloqueado_por, fecha_bloqueo, hastaHist
         ${fechaLabel ? `<div>Fecha de bloqueo: <strong style="color:#556">${esc(fechaLabel)}</strong></div>` : ''}
         ${hastaLabel ? `<div>Desbloqueado: <strong style="color:#556">${esc(hastaLabel)}</strong></div>` : ''}
       </div>
+      ${historico ? '' : `<button id="btn-info-bloqueo-traslado" style="width:100%;padding:13px;margin-bottom:8px;background:#1a1a2e;color:white;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">🔧 Orden de traslado al taller</button>`}
       <div style="display:flex;gap:8px;">
         <button id="btn-info-bloqueo-cerrar" style="flex:1;padding:12px;background:#f0f2f5;color:#556;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">Cerrar</button>
         <button id="btn-info-bloqueo-desbloquear" style="${historico ? 'display:none;' : ''}flex:1;padding:12px;background:#2ecc71;color:white;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">✓ Desbloquear</button>
@@ -490,6 +491,8 @@ function mostrarInfoBloqueo(mat, motivo, bloqueado_por, fecha_bloqueo, hastaHist
     </div>`;
   document.body.appendChild(overlay);
   overlay.querySelector('#btn-info-bloqueo-cerrar').onclick = () => document.body.removeChild(overlay);
+  const btnTraslado = overlay.querySelector('#btn-info-bloqueo-traslado');
+  if (btnTraslado) btnTraslado.onclick = () => { document.body.removeChild(overlay); abrirOrdenTraslado(mat); };
   overlay.querySelector('#btn-info-bloqueo-desbloquear').onclick = () => {
     document.body.removeChild(overlay);
     confirmarDesbloqueoRapido(mat);
@@ -1086,8 +1089,11 @@ function renderTabla() {
         }
       });
 
-      // Botón imprimir orden (solo si es hoy)
-      if (esHoy) {
+      // Botón imprimir orden (solo si es hoy). Bloqueado: orden de traslado al taller
+      if (esHoy && esBloqueado) {
+        html += `<td><button class="btn-print-row traslado" type="button" onclick="abrirOrdenTraslado('${esc(v.matricula)}')"
+          title="Imprimir la orden de traslado al taller">🔧 Traslado</button></td>`;
+      } else if (esHoy) {
         const disabled = (asignado && !cuadranteBloqueado) ? '' : 'disabled';
         const yaImpresa = _ordenesImpresas.has(`${(v.matricula||'').trim().toUpperCase()}|${turnoActual.toUpperCase()}|${fechaActual}`);
         const claseOrden = yaImpresa ? 'impresa' : (asignado ? 'pendiente' : '');

@@ -7,7 +7,8 @@
 // · Permisos:
 //     - Cualquier responsable puede DAR PARTE de una avería.
 //     - Solo los administradores pueden cambiar su estado (en taller /
-//       reparada), registrar mantenimientos y programar revisiones.
+//       reparada), salvo al sacar la orden de traslado, que la pasa a
+//       «en taller» (js/talleres.js). También registrar mantenimientos y programar revisiones.
 // · Una avería marcada como "no puede circular" pone el vehículo en
 //   NO DISPONIBLE (con el correo de aviso de siempre). Al marcarla como
 //   reparada se vuelve a dejar disponible, salvo que otra avería abierta
@@ -801,9 +802,10 @@ function mantAbrirFormAveria(matricula) {
 }
 
 // ── Avería: pasar a taller (admin) ───────────────────────────────────────────
-function mantAveriaEnTaller(matricula, id) {
+async function mantAveriaEnTaller(matricula, id) {
   if (!_mantEsAdmin()) return;
-  const cuerpo = _mantCampo('Taller', `<input type="text" name="taller" placeholder="Nombre del taller (opcional)">`);
+  await cargarTalleres();
+  const cuerpo = _mantCampo('Taller', tallerSelectHtml());
   _mantModal('Pasar avería a taller', '🔧', cuerpo, 'Pasar a taller', async form => {
     const { error } = await sb.from('averias').update({
       estado: 'en_taller', taller: form.taller.value.trim() || null, updated_at: new Date().toISOString()
@@ -819,7 +821,7 @@ function mantAveriaEnTaller(matricula, id) {
 // ── Avería: marcar como reparada (admin) ─────────────────────────────────────
 async function mantAbrirFormReparada(matricula, id) {
   if (!_mantEsAdmin()) return;
-  const { data: a, error } = await sb.from('averias').select('*').eq('id', id).single();
+  const [{ data: a, error }] = await Promise.all([sb.from('averias').select('*').eq('id', id).single(), cargarTalleres()]);
   if (error || !a) { mostrarToast('No se pudo abrir la avería', 'error'); return; }
   const v = _getVehiculo(matricula);
   const desbloquear = a.bloqueo_aplicado && v?.bloqueado;
@@ -829,7 +831,7 @@ async function mantAbrirFormReparada(matricula, id) {
       _mantCampo('Fecha de reparación', `<input type="date" name="fecha_cierre" value="${_mantHoyISO()}" max="${_mantHoyISO()}">`) +
       _mantCampo('Coste (€)', `<input type="text" name="coste" inputmode="decimal" placeholder="Opcional" value="${a.coste != null ? a.coste : ''}">`) +
     `</div>` +
-    _mantCampo('Taller', `<input type="text" name="taller" value="${esc(a.taller || '')}" placeholder="Opcional">`) +
+    _mantCampo('Taller', tallerSelectHtml(a.taller)) +
     _mantCampo('Qué se ha hecho', `<textarea name="comentario" rows="2" placeholder="Opcional"></textarea>`) +
     (desbloquear ? `<div class="mant-nota">El vehículo volverá a estar <strong>disponible</strong> en el cuadrante.</div>` : '') +
     (a.incidencia_id ? `<div class="mant-nota">La incidencia del cuadrante de la que viene esta avería se marcará como <strong>resuelta</strong>.</div>` : '');
@@ -897,7 +899,7 @@ async function mantAbrirFormMantenimiento(matricula, revisionId, tipoInicial) {
     const { data } = await sb.from('revisiones_programadas').select('*').eq('id', revisionId).maybeSingle();
     rev = data || null;
   }
-  const kmActual = await _mantKmActual(matricula);
+  const [kmActual] = await Promise.all([_mantKmActual(matricula), cargarTalleres()]);
   const tipoSel = rev ? rev.tipo : tipoInicial;
   // Tacógrafo: la próxima revisión se propone a 2 años
   const prox2 = (() => { const d = new Date(); d.setFullYear(d.getFullYear() + 2); return d.toISOString().slice(0, 10); })();
@@ -913,7 +915,7 @@ async function mantAbrirFormMantenimiento(matricula, revisionId, tipoInicial) {
       _mantCampo('Kilómetros', `<input type="text" name="km" inputmode="numeric" value="${kmActual != null ? Math.round(kmActual) : ''}" placeholder="Opcional">`) +
       _mantCampo('Coste (€)', `<input type="text" name="coste" inputmode="decimal" placeholder="Opcional">`) +
     `</div>` +
-    _mantCampo('Taller', `<input type="text" name="taller" placeholder="Opcional">`) +
+    _mantCampo('Taller', tallerSelectHtml()) +
     _mantCampo('Factura', `<input type="file" name="factura" accept=".pdf,image/*">`) +
     _mantCampo('Certificado u otro documento', `<input type="file" name="certificado" accept=".pdf,image/*">`, 'PDF o foto. Factura y certificado quedan guardados con este mantenimiento.') +
     `<fieldset class="mant-prox"><legend>Programar la próxima (opcional)</legend><div class="mant-fila">` +

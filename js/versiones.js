@@ -105,7 +105,7 @@
     const login = document.getElementById('pantalla-login');
     if (login && !login.classList.contains('oculto')) return false;
     const sel = '.modal-overlay.open:not(#modal-admin), #modal-ficha-vehiculo.visible, #modal-visor-doc.visible, ' +
-      '#modal-cambio-clave.visible, #modal-devol-pendientes.visible, #modal-ficha-conductor, ' +
+      '#modal-cambio-clave.visible, #modal-devol-pendientes.visible, .cond-ficha-overlay, ' +
       ['body > div', '#modal-admin div'].map(d =>
         d + '[style*="position:fixed"][style*="inset:0"], ' + d + '[style*="position: fixed"][style*="inset: 0"]').join(', ');
     return [...document.querySelectorAll(sel)].some(el => {

@@ -110,6 +110,7 @@ async function cargarCuadrante() {
       jsonReasig.filas.forEach(f => {
         const fTurno = (f.turno || '').toUpperCase();
         if (fTurno !== turnoNormActual && fTurno !== '') return;
+        if (esReasignacionPorError(f)) return; // se equivocaron al asignar: no cuenta
         const mat = (f.matricula || '').trim().toUpperCase();
         if (!mat) return;
         const key = `${mat}|${turnoActual}|${fechaActual}`;

@@ -1347,9 +1347,26 @@ function mostrarModalReasignacionBloqueada(matricula) {
   };
 }
 
+// Cambiar el conductor en los 10 minutos siguientes a asignarlo es corregir una
+// equivocación: el primero no llegó a llevar el vehículo y no cuenta como «conductor
+// anterior» (ni se guarda, ni sale en el cuadrante, ni al imprimir).
+const REASIG_ERROR_MIN = 10;
+function esReasignacionPorError(r) {
+  const min = h => { const m = /^(\d{1,2}):(\d{2})/.exec(String(h || '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const a = min(r.hora_entrega), b = min(r.hora_reasignacion);
+  if (a === null || b === null) return false;
+  // Si se hizo otro día, las horas no se pueden comparar
+  if (r.fecha && r.timestamp && _diaLocal(r.timestamp) !== String(r.fecha).substring(0, 10)) return false;
+  return b - a >= 0 && b - a <= REASIG_ERROR_MIN;
+}
+
 function pedirReasignacion(matricula, forzarAdmin) {
   const d = getDato(matricula);
   const nombre = d.operario || '';
+  const porError = esReasignacionPorError({
+    fecha: fechaActual, timestamp: new Date().toISOString(), hora_entrega: d.hora_entrega,
+    hora_reasignacion: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+  });
 
   // ─── Bloqueo: no permitir reasignar dentro de MAÑANA a partir de las 11:00 ───
   // (12:00, una hora antes de que finalice el turno de mañana a las 13:00)
@@ -1413,7 +1430,9 @@ function pedirReasignacion(matricula, forzarAdmin) {
 
         <!-- Info historial -->
         <div style="font-size:12px;color:#8899aa;background:#f8faff;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px;margin-bottom:22px;">
-          ℹ️ La asignación anterior quedará registrada en el historial de reasignaciones.
+          ${porError
+            ? `ℹ️ Se asignó en los últimos ${REASIG_ERROR_MIN} minutos: se corrige como un error y <strong>${esc(nombre)}</strong> no quedará como conductor anterior.`
+            : 'ℹ️ La asignación anterior quedará registrada en el historial de reasignaciones.'}
         </div>
 
         <div style="display:flex;gap:10px;justify-content:flex-end;">
@@ -1455,14 +1474,17 @@ function pedirReasignacion(matricula, forzarAdmin) {
       const horaReasig = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 
       // 1) Registrar en hoja Reasignaciones (separada del Log de Órdenes)
-      if (operarioAnterior) {
+      if (porError) {
+        // Equivocación al asignar: solo queda apuntada en el registro de acciones
+        registrarAccion('CUADRANTE', 'Corregir asignación', `${matricula} · turno ${turnoActual} · asignado por error: ${operarioAnterior}`);
+      } else if (operarioAnterior) {
         await registrarReasignacion(matricula, operarioAnterior, horaReasig);
         registrarAccion('CUADRANTE', 'Reasignar vehículo', `${matricula} · turno ${turnoActual} · conductor anterior: ${operarioAnterior}`);
       }
 
       // 2) Guardar snapshot histórico en Registros (fila congelada, marcada como reasignada)
       //    Incluye la hora de devolución = momento de la reasignación
-      if (operarioAnterior) {
+      if (operarioAnterior && !porError) {
         const dActual = getDato(matricula);
         let tipo = '';
         GRUPOS.forEach(g => g.vehiculos.forEach(v => { if (v.matricula === matricula) tipo = v.tipo; }));
@@ -1508,6 +1530,7 @@ function pedirReasignacion(matricula, forzarAdmin) {
       });
 
       // 3) Limpiar datos activos en memoria (la fila activa queda vacía para el nuevo conductor)
+      if (!porError) {
       setDato(matricula, '_reasignado', 'SI');
       setDato(matricula, '_operarioAnterior', operarioAnterior);
       // Guardar datos completos para el modal de detalle
@@ -1523,6 +1546,7 @@ function pedirReasignacion(matricula, forzarAdmin) {
       const reasigList = getDato(matricula)._reasignaciones || [];
       reasigList.push(reasigObj);
       setDato(matricula, '_reasignaciones', reasigList);
+      }
       setDato(matricula, 'operario', '');
       setDato(matricula, 'resp_entrega', '');
       setDato(matricula, 'hora_entrega', '');
@@ -1540,7 +1564,7 @@ function pedirReasignacion(matricula, forzarAdmin) {
     } finally {
       document.body.removeChild(loadingOverlay);
       renderTabla();
-      mostrarToast('Conductor anterior registrado en historial. Asigna el nuevo.', 'info');
+      mostrarToast(porError ? 'Asignación corregida. Asigna el conductor correcto.' : 'Conductor anterior registrado en historial. Asigna el nuevo.', 'info');
     }
   };
 }

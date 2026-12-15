@@ -1743,6 +1743,7 @@ async function _reasignacionesDelTurno() {
   // Del servidor llegan «06:30:00» y en memoria «06:30»: se dejan igual
   const hhmm = h => String(h || '').replace(/^(\d{1,2}:\d{2}):\d{2}.*$/, '$1');
   const anadir = (mat, r) => {
+    if (esReasignacionPorError(r)) return;   // corregida en los primeros 10 minutos
     r = { ...r, hora_entrega: hhmm(r.hora_entrega), hora_reasignacion: hhmm(r.hora_reasignacion) };
     const l = res[mat] = res[mat] || [];
     const clave = x => `${String(x.operario || '').trim().toUpperCase()}|${fmtHora(x.hora_reasignacion)}`;
@@ -1812,10 +1813,8 @@ async function imprimirCuadrante() {
     if (reasignaciones.length > 0) {
       reasigHtml = reasignaciones.map(r => `
         <tr style="background:#fff8f0;font-size:9px;color:#92600a;">
-          <td style="padding:4px 8px;border:1px solid #fde68a;font-style:italic;color:#6b7a94;">
-            &#8635; Conductor anterior
-          </td>
-          <td style="padding:4px 8px;border:1px solid #fde68a;">${esc(r.operario||vacio)}</td>
+          <td style="padding:4px 8px;border:1px solid #fde68a;font-size:11px;font-weight:800;color:#1a1a2e;">${esc(v.matricula)}</td>
+          <td style="padding:4px 8px;border:1px solid #fde68a;">${esc(r.operario||vacio)} <span style="font-weight:700;white-space:nowrap;">&#8635; Conductor anterior</span></td>
           <td style="padding:4px 8px;border:1px solid #fde68a;">${esc(r.resp_entrega||vacio)}</td>
           <td style="padding:4px 8px;border:1px solid #fde68a;">${esc(fmtHora(r.hora_entrega)||vacio)}</td>
           <td style="padding:4px 8px;border:1px solid #fde68a;">${esc(r.resp_recibe||vacio)}</td>

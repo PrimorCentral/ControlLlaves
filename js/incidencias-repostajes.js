@@ -1732,9 +1732,45 @@ async function eliminarIncidencia(idx) {
   });
 }
   // ════════════════════════════════════════════════════════════════════════════
-// IMPRIMIR CUADRANTE — solo vehículos asignados, horizontal
+// IMPRIMIR CUADRANTE — vehículos asignados en el turno, horizontal
+// Incluye los que se reasignaron y se quedaron sin conductor: sale el que lo llevó.
 // ════════════════════════════════════════════════════════════════════════════
-function imprimirCuadrante() {
+
+/** Reasignaciones del turno abierto por matrícula, recién leídas del servidor: las hechas
+ *  desde otro PC no están en memoria. Sin conexión, se usan las que haya en pantalla. */
+async function _reasignacionesDelTurno() {
+  const res = {};
+  // Del servidor llegan «06:30:00» y en memoria «06:30»: se dejan igual
+  const hhmm = h => String(h || '').replace(/^(\d{1,2}:\d{2}):\d{2}.*$/, '$1');
+  const anadir = (mat, r) => {
+    r = { ...r, hora_entrega: hhmm(r.hora_entrega), hora_reasignacion: hhmm(r.hora_reasignacion) };
+    const l = res[mat] = res[mat] || [];
+    const clave = x => `${String(x.operario || '').trim().toUpperCase()}|${fmtHora(x.hora_reasignacion)}`;
+    if (!l.some(x => clave(x) === clave(r))) l.push(r);
+  };
+  try {
+    const f = encodeURIComponent(fechaActual);
+    const json = await fetch(`${API_URL}?accion=cargarReasignaciones&desde=${f}&hasta=${f}`, { redirect: 'follow' }).then(x => x.json());
+    ((json.ok && json.filas) || []).forEach(x => {
+      const turno = (x.turno || '').toUpperCase();
+      if (turno && turno !== turnoActual) return;
+      anadir((x.matricula || '').trim().toUpperCase(), x);
+    });
+  } catch (e) { console.warn('Reasignaciones no actualizadas para imprimir:', e); }
+  GRUPOS.forEach(g => g.vehiculos.forEach(v =>
+    (getDato(v.matricula)._reasignaciones || []).forEach(x => anadir(v.matricula.trim().toUpperCase(), x))));
+  Object.values(res).forEach(l => l.sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || ''))));
+  return res;
+}
+
+async function imprimirCuadrante() {
+  // La ventana se abre ya, con el clic: si se abriera después de leer datos, el navegador podría bloquearla
+  const win = window.open('', '_blank', 'width=1100,height=700');
+  if (!win) { mostrarToast('El navegador ha bloqueado la ventana de impresión', 'error'); return; }
+  win.document.write('<p style="font-family:Arial,sans-serif;padding:24px;color:#556">Preparando el cuadrante…</p>');
+  const reasigPorMat = await _reasignacionesDelTurno();
+  if (win.closed) return;
+
   const turnoLabel = turnoActual === 'MANANA' ? 'MAÑANA' : turnoActual;
   const fechaLabel = fechaActual
     ? new Date(fechaActual + 'T12:00:00').toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long', year:'numeric' })
@@ -1745,20 +1781,28 @@ function imprimirCuadrante() {
     g.vehiculos.forEach(v => {
       if (v.archivado) return;
       const d = getDato(v.matricula);
-      if (!d.operario || !d.operario.trim()) return;
-      const reasignaciones = d._reasignaciones || [];
-      filas.push({ v, d, reasignaciones });
+      let reasignaciones = reasigPorMat[v.matricula.trim().toUpperCase()] || [];
+      if (d.operario && d.operario.trim()) { filas.push({ v, d, reasignaciones }); return; }
+      if (!reasignaciones.length) return;
+      // Reasignado y sin conductor nuevo: la fila es la del último que lo llevó
+      const ult = reasignaciones[reasignaciones.length - 1];
+      reasignaciones = reasignaciones.slice(0, -1);
+      filas.push({ v, reasignaciones, sinConductor: true, d: {
+        operario: ult.operario, resp_entrega: ult.resp_entrega, hora_entrega: fmtHora(ult.hora_entrega).replace('—', ''),
+        resp_recibe: ult.resp_recibe, hora_devolucion: fmtHora(ult.hora_reasignacion).replace('—', ''), incidencias: d.incidencias
+      } });
     });
   });
 
   if (filas.length === 0) {
+    win.close();
     mostrarToast('No hay vehículos asignados para imprimir', 'info');
     return;
   }
 
   const vacio = '-';
 
-  const filasTbody = filas.map(({ v, d, reasignaciones }) => {
+  const filasTbody = filas.map(({ v, d, reasignaciones, sinConductor }) => {
     const tieneIncid = d.incidencias && d.incidencias.trim();
     const incidBadge = tieneIncid
       ? `<span style="color:#c47d00;font-weight:800;">&#9888; Si</span>`
@@ -1784,7 +1828,7 @@ function imprimirCuadrante() {
     return `
       <tr>
         <td style="padding:6px 8px;border:1px solid #dde1ea;font-weight:800;font-size:11px;">${esc(v.matricula)}</td>
-        <td style="padding:6px 8px;border:1px solid #dde1ea;font-weight:700;">${esc(d.operario||vacio)}</td>
+        <td style="padding:6px 8px;border:1px solid #dde1ea;font-weight:700;">${esc(d.operario||vacio)}${sinConductor ? ' <span style="color:#92600a;font-size:9px;white-space:nowrap;">&#8635; Reasignado, sin conductor nuevo</span>' : ''}</td>
         <td style="padding:6px 8px;border:1px solid #dde1ea;">${esc(d.resp_entrega||vacio)}</td>
         <td style="padding:6px 8px;border:1px solid #dde1ea;font-weight:700;">${esc(d.hora_entrega||vacio)}</td>
         <td style="padding:6px 8px;border:1px solid #dde1ea;">${esc(d.resp_recibe||vacio)}</td>
@@ -1854,7 +1898,7 @@ function imprimirCuadrante() {
 </body>
 </html>`;
 
-  const win = window.open('', '_blank', 'width=1100,height=700');
+  win.document.open();
   win.document.write(html);
   win.document.close();
   win.onload = () => win.print();

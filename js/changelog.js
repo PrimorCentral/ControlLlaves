@@ -10,6 +10,21 @@
 // ---------------------------------------------------------------
 const CHANGELOG_FLOTA = [
   {
+    version: '3.14.0',
+    fecha: '2026-12-15',
+    cambios: [
+      { tipo: 'nuevo',  texto: 'Orden de traslado al taller: en los vehículos bloqueados, nuevo botón "🔧 Traslado" en el cuadrante (y en "Ver motivo del bloqueo") que imprime la hoja para llevarlo al taller, conduciendo o en grúa. Al sacarla, la avería pasa sola a "En taller" con el nombre del taller' },
+      { tipo: 'nuevo',  texto: 'Orden de recogida del taller: si el vehículo ya está en un taller, el botón pasa a "🔧 Recogida" e imprime la hoja para ir a buscarlo, con un cuadro grande para que el taller escriba sus observaciones a mano' },
+      { tipo: 'nuevo',  texto: 'Talleres (Panel Admin): nueva sección para dar de alta, modificar y dar de baja talleres, que muestra cuáles tienen ahora un vehículo' },
+      { tipo: 'nuevo',  texto: 'Nueva ventana de actualización, igual que en SALIDAS, con la opción "Actualizar dentro de 10 segundos". Si hay una ventana abierta, el aviso espera a que se cierre' },
+      { tipo: 'mejora', texto: 'En averías y mantenimientos, el taller se elige de la lista de talleres en vez de escribirlo a mano' },
+      { tipo: 'mejora', texto: 'Las órdenes de traslado y de recogida quedan apuntadas en el historial de la ficha del vehículo' },
+      { tipo: 'correccion', texto: 'La sesión caduca a los 10 minutos sin uso también con la app minimizada o el equipo suspendido. Al volver, el login avisa de que se ha cerrado por inactividad' },
+      { tipo: 'correccion', texto: 'Imprimir cuadrante: los vehículos reasignados que se quedaban sin conductor nuevo no salían en la hoja. Ahora salen con el último conductor que los llevó' },
+      { tipo: 'correccion', texto: 'Imprimir cuadrante: salen también las reasignaciones hechas desde otro equipo, sin tener que recargar antes' }
+    ]
+  },
+  {
     version: '3.13.0',
     fecha: '2026-11-28',
     cambios: [

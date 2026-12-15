@@ -17,11 +17,15 @@
 }
 
 /* Botón «Traslado» en la fila de un vehículo bloqueado */
-@media (min-width: 769px) { .btn-print-row.traslado { padding-left: 4px; padding-right: 4px; } }
+@media (min-width: 769px) { .btn-print-row.traslado { padding-left: 4px; padding-right: 4px; } .btn-print-row.recogida { padding-left: 2px; padding-right: 2px; } }
 .btn-print-row.traslado { background: #b45309; border-color: #b45309; color: #fff; white-space: nowrap; }
 .btn-print-row.traslado:hover { background: #92400e !important; border-color: #92400e !important; color: #fff !important; }
 
-/* ── Ventana de la orden de traslado ── */
+/* Ya está en el taller: orden de recogida */
+.btn-print-row.recogida { background: #0f766e; border-color: #0f766e; }
+.btn-print-row.recogida:hover { background: #115e59 !important; border-color: #115e59 !important; }
+
+/* ── Ventana de la orden de traslado / recogida ── */
 #modal-traslado { z-index: 5000; padding: 16px; box-sizing: border-box; }
 .tras-box {
   width: 100%; max-width: 860px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column;
@@ -39,6 +43,11 @@
 .tras-lbl { display: block; font-size: 11px; font-weight: 800; color: #4a5366; letter-spacing: .8px; text-transform: uppercase; margin-bottom: 7px; }
 .tras-motivo { background: #fff5f5; border: 1px solid #fecaca; border-left: 4px solid #e84545; border-radius: 9px; padding: 11px 15px; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 .tras-talleres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.tras-fijo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border: 2px solid #1a1a2e; border-radius: 11px; padding: 11px 15px; }
+.tras-fijo b { display: block; font-size: 15px; font-weight: 800; }
+.tras-fijo span { font-size: 13px; font-weight: 600; color: #5b6475; }
+.tras-link { border: none; background: none; padding: 6px 0; cursor: pointer; text-align: left; font: 700 13px 'Barlow', sans-serif; color: #1d3fa8; }
+.tras-link:hover { text-decoration: underline; }
 .tras-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .tras-ops { display: flex; gap: 8px; }
 .tras-op { flex: 1; min-width: 0; }
@@ -93,6 +102,7 @@
   .tras-talleres { grid-template-columns: 1fr 1fr; }
   .tras-taller b { font-size: 13px; }
   .tras-dos { grid-template-columns: 1fr; gap: 14px; }
+  .tras-naves { display: grid; grid-template-columns: 1fr 1fr; }
   .tras-cuerpo input[type=text], .tras-cuerpo textarea { font-size: 16px; }
   .tras-pie { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
   .tras-btn { flex: 1; min-height: 46px; }

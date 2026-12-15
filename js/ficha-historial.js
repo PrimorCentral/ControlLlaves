@@ -168,6 +168,7 @@ function _fhMontarEventos(mat, r) {
       }
       case 'Incidencia pasada a avería': return add('averia', ts, 'aviso', 'averia', 'Incidencia pasada a avería', esc(resto), quien);
       case 'Avería en taller': return add('averia', ts, 'llave', 'averia', 'Avería llevada a taller', resto ? `Taller ${esc(resto)}` : '', quien);
+      case 'Orden de recogida': return add('averia', ts, 'llave', 'averia', 'Orden de recogida del taller', esc(resto), quien);
       case 'Orden de traslado': return add('averia', ts, 'llave', 'averia', 'Orden de traslado al taller', esc(resto), quien);
       case 'Mantenimiento registrado': {
         const rev = / · revisión completada$/.test(resto);

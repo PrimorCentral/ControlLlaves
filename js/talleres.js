@@ -7,6 +7,9 @@
 //   imprimir la hoja para llevarlo al taller (botón «Traslado» de su fila o en
 //   «Ver motivo del bloqueo»). Al sacarla, su avería pasa a «En taller» con el
 //   nombre del taller. El vehículo sigue bloqueado.
+// · Orden de recogida: si el vehículo bloqueado ya está en un taller, el mismo
+//   botón pasa a «Recogida» y saca la hoja para ir a buscarlo. No cambia la
+//   avería ni el bloqueo: eso se hace al marcarla reparada o desbloquear.
 // · En averías y mantenimientos el taller se elige de esta misma lista.
 // ════════════════════════════════════════════════════════════════════════════
 
@@ -30,6 +33,12 @@ function tallerClave(nombre) {
   return String(nombre || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .split(' - ')[0].replace(/\bS\.?\s?L\.?(?=\s|$)/g, '').replace(/\bTALLER(ES)?\b/g, '')
     .replace(/[^A-Z0-9]+/g, ' ').trim();
+}
+
+/** De las averías sin reparar de un vehículo, la que lo tiene ahora en un taller (o null). */
+function averiaEnTaller(averias) {
+  const inm = (averias || []).filter(a => a.inmoviliza);
+  return (inm.length ? inm : (averias || [])).find(a => a.estado === 'en_taller') || null;
 }
 
 /** Desplegable de talleres para los formularios (name="taller"). Llamar antes a cargarTalleres(). */
@@ -257,11 +266,12 @@ async function _tallCambiarEstado(t) {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// ORDEN DE TRASLADO AL TALLER (vehículo bloqueado · cualquier responsable)
+// ORDEN DE TRASLADO AL TALLER / RECOGIDA DEL TALLER (vehículo bloqueado · cualquier responsable)
 // ════════════════════════════════════════════════════════════════════════════
 let _trasAbriendo = false;
 
-async function abrirOrdenTraslado(matricula) {
+/** Traslado o recogida según esté o no en un taller. forzarTraslado: llevarlo a otro o repetir la hoja. */
+async function abrirOrdenTraslado(matricula, forzarTraslado) {
   if (!usuarioActual || _trasAbriendo || document.getElementById('modal-traslado')) return;
   const v = _getVehiculo(matricula);
   if (!v || !v.bloqueado) { mostrarToast('Este vehículo ya no está bloqueado', 'info'); return; }
@@ -276,8 +286,12 @@ async function abrirOrdenTraslado(matricula) {
   } finally { _trasAbriendo = false; }
 
   const activos = TALLERES.filter(t => t.activo);
-  const yaEn = averias.find(a => a.estado === 'en_taller' && a.taller);
-  const marcado = yaEn ? activos.find(t => tallerClave(t.nombre) === tallerClave(yaEn.taller)) : null;
+  const yaEn = averiaEnTaller(averias);
+  const recogida = !!yaEn && !forzarTraslado;
+  const marcado = yaEn && yaEn.taller ? activos.find(t => tallerClave(t.nombre) === tallerClave(yaEn.taller)) : null;
+  // Recogida: el taller ya se sabe (aunque no esté en la lista o esté de baja); si la avería no lo dice, se elige
+  const tallerFijo = recogida && yaEn.taller
+    ? (marcado || TALLERES.find(t => tallerClave(t.nombre) === tallerClave(yaEn.taller)) || { nombre: yaEn.taller }) : null;
   // Empresa: la sociedad del vehículo, si es una de las de las órdenes de trabajo
   const norm = s => String(s || '').toUpperCase().replace(/&AMP;/g, '&').replace(/[^A-Z0-9]/g, '');
   const soc = norm(v.sociedad);
@@ -293,35 +307,41 @@ async function abrirOrdenTraslado(matricula) {
     <form class="tras-box" role="dialog" aria-modal="true" aria-labelledby="tras-tit" novalidate>
       <div class="tras-cab">
         <div class="tras-ico" aria-hidden="true">🔧</div>
-        <div class="tras-cab-txt"><strong id="tras-tit">ORDEN DE TRASLADO AL TALLER</strong>
+        <div class="tras-cab-txt"><strong id="tras-tit">${recogida ? 'ORDEN DE RECOGIDA DEL TALLER' : 'ORDEN DE TRASLADO AL TALLER'}</strong>
           <span>${esc([matricula, v.tipo, nave].filter(Boolean).join(' · '))}</span></div>
         <button type="button" class="tras-x" data-cerrar aria-label="Cerrar">✕</button>
       </div>
       <div class="tras-cuerpo">
         <div><span class="tras-lbl">Motivo del bloqueo</span><div class="tras-motivo">${esc(v.motivo_bloqueo || 'Sin especificar')}</div></div>
-        <div><span class="tras-lbl">¿A qué taller va?</span>
-          ${activos.length ? `<div class="tras-talleres">${activos.map(t => `<label class="tras-taller"><input type="radio" name="taller" value="${esc(t.id)}"${t === marcado ? ' checked' : ''}>
+        <div><span class="tras-lbl">${recogida ? 'Se recoge en' : '¿A qué taller va?'}</span>
+          ${tallerFijo ? `<div class="tras-fijo"><div><b>${esc(tallerFijo.nombre)}</b>
+            <span>${esc([tallerFijo.direccion, tallerFijo.poblacion, tallerFijo.telefono].filter(Boolean).join(' · ') || 'Sin dirección puesta: saldrá en blanco en la hoja')}</span></div>
+            <button type="button" class="tras-link" data-traslado>Llevarlo a otro taller o repetir la orden de traslado</button></div>`
+          : activos.length ? `<div class="tras-talleres">${activos.map(t => `<label class="tras-taller"><input type="radio" name="taller" value="${esc(t.id)}"${t === marcado ? ' checked' : ''}>
             <span><b>${esc(t.nombre)}</b>${esc(t.especialidad || t.poblacion || '')}</span></label>`).join('')}</div>
           <div class="tras-aviso" data-sin-dir hidden>Este taller no tiene la dirección puesta y saldrá en blanco en la hoja. Un administrador puede completarla en Panel Admin → Talleres.</div>`
           : '<div class="tras-aviso">No hay talleres activos. Un administrador tiene que darlos de alta en Panel Admin → Talleres.</div>'}
         </div>
+        ${recogida ? `<div><span class="tras-lbl">¿A qué nave vuelve?</span><div class="tras-ops tras-naves">${GRUPOS.map(g => opcion('nave', g.nombre, esc(g.nombre), g.nombre === nave)).join('')}</div></div>` : ''}
         <div class="tras-dos">
           <div><span class="tras-lbl">Empresa</span><div class="tras-ops">${empKeys.map(k => opcion('empresa', k, EMPRESAS[k].label, k === empIni)).join('')}</div></div>
-          <div><span class="tras-lbl">¿Cómo va?</span><div class="tras-ops">${opcion('modo', 'CONDUCIENDO', '🚛 Conduciendo', true)}${opcion('modo', 'EN GRÚA', '<svg class="tras-grua" viewBox="0 0 32 24" aria-hidden="true"><path d="M19 17V7h5l5 5v5z" fill="#e84545"/><path d="M22 9h1.6l3 3H22z" fill="#fff"/><path d="M2 14h17v3H2z" fill="#f5a623"/><path d="M16 14 5 4v5" fill="none" stroke="#f5a623" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 9c0 2.6-3 2.4-3 .4" fill="none" stroke="#8790a3" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="19" r="3" fill="#4a5366"/><circle cx="24" cy="19" r="3" fill="#4a5366"/><circle cx="8" cy="19" r="1.1" fill="#fff"/><circle cx="24" cy="19" r="1.1" fill="#fff"/></svg>En grúa', false)}</div></div>
+          <div><span class="tras-lbl">${recogida ? '¿Cómo vuelve?' : '¿Cómo va?'}</span><div class="tras-ops">${opcion('modo', 'CONDUCIENDO', '🚛 Conduciendo', true)}${opcion('modo', 'EN GRÚA', '<svg class="tras-grua" viewBox="0 0 32 24" aria-hidden="true"><path d="M19 17V7h5l5 5v5z" fill="#e84545"/><path d="M22 9h1.6l3 3H22z" fill="#fff"/><path d="M2 14h17v3H2z" fill="#f5a623"/><path d="M16 14 5 4v5" fill="none" stroke="#f5a623" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 9c0 2.6-3 2.4-3 .4" fill="none" stroke="#8790a3" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="19" r="3" fill="#4a5366"/><circle cx="24" cy="19" r="3" fill="#4a5366"/><circle cx="8" cy="19" r="1.1" fill="#fff"/><circle cx="24" cy="19" r="1.1" fill="#fff"/></svg>En grúa', false)}</div></div>
         </div>
-        <label data-campo-chofer><span class="tras-lbl">Chofer que lo lleva</span>
+        <label data-campo-chofer><span class="tras-lbl">${recogida ? 'Chofer que lo recoge' : 'Chofer que lo lleva'}</span>
           <span class="operario-search-wrap tras-buscador">
             <input type="text" name="chofer" class="operario-search-input" data-mat="${esc(matricula)}" placeholder="Buscar nombre, DNI…" autocomplete="off">
             <span class="operario-search-icon">🔍</span></span></label>
         <label data-campo-grua hidden><span class="tras-lbl">Empresa de grúa (opcional)</span>
           <input type="text" name="grua" autocomplete="off"></label>
-        <label><span class="tras-lbl">Observaciones para el taller (opcional)</span>
+        <label><span class="tras-lbl">Observaciones (opcional)</span>
           <textarea name="obs" rows="2" maxlength="400"></textarea></label>
-        <div class="tras-info">Al imprimir, la avería quedará <strong>en taller</strong> con el taller elegido. El vehículo sigue bloqueado hasta que se repare.</div>
+        <div class="tras-info">${recogida
+          ? 'El vehículo sigue <strong>bloqueado</strong>. Cuando vuelva, marca su avería como reparada o desbloquéalo para poder asignarlo.'
+          : 'Al imprimir, la avería quedará <strong>en taller</strong> con el taller elegido. El vehículo sigue bloqueado hasta que se repare.'}</div>
         <div class="tras-error" role="alert" hidden></div>
       </div>
       <div class="tras-pie"><button type="button" class="tras-btn" data-cerrar>Cancelar</button>
-        <button type="submit" class="tras-btn ok"${activos.length ? '' : ' disabled'}>🖨️ Imprimir orden</button></div>
+        <button type="submit" class="tras-btn ok"${activos.length || tallerFijo ? '' : ' disabled'}>🖨️ Imprimir orden</button></div>
     </form>`;
   document.body.appendChild(ov);
   const form = ov.querySelector('form');
@@ -334,6 +354,8 @@ async function abrirOrdenTraslado(matricula) {
   };
   document.addEventListener('keydown', teclas, true);
   ov.querySelectorAll('[data-cerrar]').forEach(b => { b.onclick = cerrar; });
+  const bTraslado = ov.querySelector('[data-traslado]');
+  if (bTraslado) bTraslado.onclick = () => { cerrar(); abrirOrdenTraslado(matricula, true); };
   forzarMayusculas(form.elements.grua);
   // Mismo buscador que al asignar chofer en el cuadrante (habituales primero, nombre, DNI o Nº)
   const inpChofer = form.elements.chofer;
@@ -352,7 +374,7 @@ async function abrirOrdenTraslado(matricula) {
   });
   forzarMayusculas(form.elements.obs);
 
-  const tallerSel = () => activos.find(t => t.id === (form.querySelector('[name=taller]:checked') || {}).value);
+  const tallerSel = () => tallerFijo || activos.find(t => t.id === (form.querySelector('[name=taller]:checked') || {}).value);
   const refrescar = () => {
     const t = tallerSel();
     const sinDir = ov.querySelector('[data-sin-dir]');
@@ -374,23 +396,25 @@ async function abrirOrdenTraslado(matricula) {
     const emp = (form.querySelector('[name=empresa]:checked') || {}).value;
     const modo = form.querySelector('[name=modo]:checked').value;
     const quien = (modo === 'CONDUCIENDO' ? inpChofer.dataset.elegido || '' : form.elements.grua.value).trim().replace(/\s+/g, ' ').toUpperCase();
-    if (!t) return fallo('Elige a qué taller va.');
+    if (!t) return fallo(recogida ? 'Elige en qué taller está.' : 'Elige a qué taller va.');
+    const naveVuelve = recogida ? (form.querySelector('[name=nave]:checked') || {}).value : '';
+    if (recogida && !naveVuelve) return fallo('Elige a qué nave vuelve.');
     if (!emp) return fallo('Elige la empresa.');
-    if (modo === 'CONDUCIENDO' && !quien) return fallo('Elige en la lista el chofer que lo lleva.');
+    if (modo === 'CONDUCIENDO' && !quien) return fallo('Elige en la lista el chofer que lo ' + (recogida ? 'recoge' : 'lleva') + '.');
     const btn = form.querySelector('.tras-btn.ok');
     btn.disabled = true; btn.textContent = 'Preparando…';
     const obs = form.elements.obs.value.trim().toUpperCase();
     let error = null;
-    try { await _trasMarcarEnTaller(matricula, v, t.nombre); }
+    try { if (!recogida) await _trasMarcarEnTaller(matricula, v, t.nombre); }
     catch (e) { error = e.message || 'error de conexión'; }
     if (error) {
       btn.disabled = false; btn.textContent = '🖨️ Imprimir orden';
       return fallo('No se pudo marcar la avería en taller, así que no se ha sacado la orden: ' + error);
     }
-    registrarAccion('MANTENIMIENTO', 'Orden de traslado', `${matricula} · ${t.nombre} · ${modo}${quien ? ' · ' + quien : ''}`);
+    registrarAccion('MANTENIMIENTO', recogida ? 'Orden de recogida' : 'Orden de traslado', `${matricula} · ${t.nombre}${recogida ? ' → ' + naveVuelve : ''} · ${modo}${quien ? ' · ' + quien : ''}`);
     cerrar();
-    _trasImprimir({ matricula, v, taller: t, empKey: emp, nave, modo, quien, obs });
-    mostrarToast(`✓ ${matricula}: en taller (${t.nombre})`, 'success');
+    _trasImprimir({ matricula, v, taller: t, empKey: emp, nave: recogida ? naveVuelve : nave, modo, quien, obs, recogida });
+    mostrarToast(recogida ? `✓ ${matricula}: orden de recogida` : `✓ ${matricula}: en taller (${t.nombre})`, 'success');
   };
 }
 
@@ -436,7 +460,7 @@ async function _trasMarcarEnTaller(matricula, v, taller) {
   if (modalInc && modalInc.classList.contains('open')) cargarIncidenciasPendientesModal();
 }
 
-function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, obs }) {
+function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, obs, recogida }) {
   const e = _otEsc;
   const emp = EMPRESAS[empKey];
   const orig = UBIC[nave] || {};
@@ -448,7 +472,12 @@ function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, obs })
   const dato = (lbl, val) => `${lbl}: ${e(val || '—')}<br>`;
   const bloqueado = _fmtFechaHoraBloqueo(v.fecha_bloqueo);
 
-  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Orden de traslado · ${e(matricula)}</title>
+  const cajaNave = `<div class="caja${recogida ? ' roja' : ''}"><span class="tag">${recogida ? 'Destino' : 'Sale de'}${nave ? ' ' + e(nave) : ''}</span><div class="nom">EMPRESA: ${e(emp.razon)}</div>
+          ${dato('DIRECCIÓN', orig.dir)}${dato('POBLACIÓN', orig.pob)}${dato('COD. POSTAL', orig.cp)}${dato('TELÉFONO', orig.tel)}${dato('N.I.F.', emp.nif)}</div>`;
+  const cajaTaller = `<div class="caja${recogida ? '' : ' roja'}"><span class="tag">${recogida ? 'Se recoge en' : 'Taller'}</span><div class="nom">${e(taller.nombre)}</div>
+          ${dato('DIRECCIÓN', taller.direccion)}${dato('POBLACIÓN', taller.poblacion)}${dato('COD. POSTAL', taller.cp)}${dato('TELÉFONO', taller.telefono)}${taller.contacto ? dato('CONTACTO', taller.contacto) : ''}${taller.horario ? dato('HORARIO', taller.horario) : ''}${dato('C.I.F.', taller.cif)}</div>`;
+
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Orden de ${recogida ? 'recogida' : 'traslado'} · ${e(matricula)}</title>
     <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     <style>
       @page { size: A4 portrait; margin: 4mm; }
@@ -475,22 +504,19 @@ function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, obs })
       .firma { border-top:2px solid #ccc; padding-top:8px; min-height:90px; display:flex; align-items:flex-end; justify-content:center; text-align:center; font-size:10px; font-weight:700; color:#777; letter-spacing:1px; text-transform:uppercase; }
       .firma img { max-height:70px; max-width:160px; object-fit:contain; }
     </style></head><body><div class="hoja">
-      <div class="cab"><h1>ORDEN DE TRASLADO A TALLER</h1><div class="fecha"><div class="lbl">Fecha</div>${fecha}</div></div>
+      <div class="cab"><h1>${recogida ? 'ORDEN DE RECOGIDA DEL TALLER' : 'ORDEN DE TRASLADO A TALLER'}</h1><div class="fecha"><div class="lbl">Fecha</div>${fecha}</div></div>
       <div class="dos">
-        <div class="caja"><span class="tag">Sale de${nave ? ' ' + e(nave) : ''}</span><div class="nom">EMPRESA: ${e(emp.razon)}</div>
-          ${dato('DIRECCIÓN', orig.dir)}${dato('POBLACIÓN', orig.pob)}${dato('COD. POSTAL', orig.cp)}${dato('TELÉFONO', orig.tel)}${dato('N.I.F.', emp.nif)}</div>
-        <div class="caja roja"><span class="tag">Taller</span><div class="nom">${e(taller.nombre)}</div>
-          ${dato('DIRECCIÓN', taller.direccion)}${dato('POBLACIÓN', taller.poblacion)}${dato('COD. POSTAL', taller.cp)}${dato('TELÉFONO', taller.telefono)}${taller.contacto ? dato('CONTACTO', taller.contacto) : ''}${taller.horario ? dato('HORARIO', taller.horario) : ''}${dato('C.I.F.', taller.cif)}</div>
+        ${recogida ? cajaTaller + cajaNave : cajaNave + cajaTaller}
       </div>
-      <div class="datos"><h2>Datos del vehículo y traslado</h2><div class="grid">
+      <div class="datos"><h2>Datos del vehículo y ${recogida ? 'recogida' : 'traslado'}</h2><div class="grid">
         ${campo('Matrícula vehículo', matricula)}${campo('Tipo', v.tipo || '—')}
-        ${modo === 'CONDUCIENDO' ? campo('Chofer que lo lleva', quien) + campo('DNI / NIE', cond ? cond.dni : '') : campo('Empresa de grúa', quien) + campo('Matrícula de la grúa', '')}
-        ${campo('Traslado', modo)}${campo('Kilómetros', '')}
+        ${modo === 'CONDUCIENDO' ? campo(recogida ? 'Chofer que lo recoge' : 'Chofer que lo lleva', quien) + campo('DNI / NIE', cond ? cond.dni : '') : campo('Empresa de grúa', quien) + campo('Matrícula de la grúa', '')}
+        ${campo(recogida ? 'Vuelve' : 'Traslado', modo)}${campo('Kilómetros', '')}
       </div></div>
       <div class="caja roja"><span class="tag">Avería / motivo</span><div class="motivo">${e(v.motivo_bloqueo || 'Sin especificar')}</div>
         ${bloqueado ? `Bloqueado el ${e(bloqueado)}${v.bloqueado_por ? ` por ${e(v.bloqueado_por)}` : ''}` : ''}</div>
       <div class="obs"><div class="lbl">Observaciones</div>${e(obs)}</div>
-      <div class="firmas"><div class="firma">${modo === 'CONDUCIENDO' ? 'Firma conductor' : 'Firma gruista'}</div><div class="firma">Recibido por el taller</div>
+      <div class="firmas"><div class="firma">${modo === 'CONDUCIENDO' ? 'Firma conductor' : 'Firma gruista'}</div><div class="firma">${recogida ? 'Entregado por el taller' : 'Recibido por el taller'}</div>
         <div class="firma">${sello ? `<img src="${sello}" alt="">` : e(emp.razon)}</div></div>
     </div></body></html>`;
 

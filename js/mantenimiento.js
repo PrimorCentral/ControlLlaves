@@ -106,7 +106,7 @@ function _mantEstadoRevision(r, kmActual) {
 async function mantCargarResumen() {
   try {
     const [av, rev, inc, enl] = await Promise.all([
-      sb.from('averias').select('matricula, inmoviliza').neq('estado', 'reparada'),
+      sb.from('averias').select('matricula, inmoviliza, estado, taller').neq('estado', 'reparada'),
       sb.from('revisiones_programadas').select('matricula, fecha_limite, km_limite').eq('activa', true),
       sb.from('incidencias').select('id, matricula, tipo').neq('estado', 'COMPLETADO'),
       sb.from('averias').select('incidencia_id').not('incidencia_id', 'is', null)
@@ -114,7 +114,9 @@ async function mantCargarResumen() {
     if (av.error || rev.error) return;
     const res = {};
     const obtener = m => (res[m] = res[m] || { averias: 0, inmoviliza: false, revVencida: false, revProxima: false, incid: 0, incidTipos: [] });
-    (av.data || []).forEach(a => { const r = obtener(a.matricula); r.averias++; if (a.inmoviliza) r.inmoviliza = true; });
+    (av.data || []).forEach(a => { const r = obtener(a.matricula); r.averias++; if (a.inmoviliza) r.inmoviliza = true; (r.lista = r.lista || []).push(a); });
+    // Está en el taller (en el cuadrante sale «Recogida» en vez de «Traslado»)
+    Object.values(res).forEach(r => { r.enTaller = averiaEnTaller(r.lista); delete r.lista; });
     // Incidencias pendientes que no tienen avería (las que sí, ya cuentan como avería)
     const conAveria = new Set(((enl && enl.data) || []).map(x => x.incidencia_id));
     ((inc && !inc.error && inc.data) || []).filter(i => !conAveria.has(i.id)).forEach(i => {

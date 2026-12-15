@@ -481,6 +481,7 @@ function mostrarInfoBloqueo(mat, motivo, bloqueado_por, fecha_bloqueo, hastaHist
   const fechaLabel = _fmtFechaHoraBloqueo(fecha_bloqueo);
   const historico = !!hastaHist;   // viene de un cuadrante pasado
   const hastaLabel = historico ? (hastaHist === 'ABIERTO' ? 'Sigue bloqueado' : _fmtFechaHoraBloqueo(hastaHist)) : '';
+  const enTaller = historico ? null : (mantResumen[mat] || {}).enTaller;
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:4000;display:flex;align-items:center;justify-content:center;';
   overlay.innerHTML = `
@@ -493,11 +494,12 @@ function mostrarInfoBloqueo(mat, motivo, bloqueado_por, fecha_bloqueo, hastaHist
         <div style="font-size:13px;color:#1a1a2e;line-height:1.6;">${esc(motivo || 'Sin especificar')}</div>
       </div>
       <div style="text-align:left;display:flex;flex-direction:column;gap:4px;margin-bottom:18px;font-size:11px;color:#8899aa;">
+        ${enTaller ? `<div>Ahora en el taller: <strong style="color:#556">${esc(enTaller.taller || 'sin indicar')}</strong></div>` : ''}
         ${bloqueado_por ? `<div>Bloqueado por <strong style="color:#556">${esc(bloqueado_por)}</strong></div>` : ''}
         ${fechaLabel ? `<div>Fecha de bloqueo: <strong style="color:#556">${esc(fechaLabel)}</strong></div>` : ''}
         ${hastaLabel ? `<div>Desbloqueado: <strong style="color:#556">${esc(hastaLabel)}</strong></div>` : ''}
       </div>
-      ${historico ? '' : `<button id="btn-info-bloqueo-traslado" style="width:100%;padding:13px;margin-bottom:8px;background:#1a1a2e;color:white;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">🔧 Orden de traslado al taller</button>`}
+      ${historico ? '' : `<button id="btn-info-bloqueo-traslado" style="width:100%;padding:13px;margin-bottom:8px;background:#1a1a2e;color:white;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">🔧 ${enTaller ? 'Orden de recogida del taller' : 'Orden de traslado al taller'}</button>`}
       <div style="display:flex;gap:8px;">
         <button id="btn-info-bloqueo-cerrar" style="flex:1;padding:12px;background:#f0f2f5;color:#556;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">Cerrar</button>
         <button id="btn-info-bloqueo-desbloquear" style="${historico ? 'display:none;' : ''}flex:1;padding:12px;background:#2ecc71;color:white;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">✓ Desbloquear</button>
@@ -1105,8 +1107,9 @@ function renderTabla() {
 
       // Botón imprimir orden (solo si es hoy). Bloqueado: orden de traslado al taller
       if (esHoy && esBloqueado) {
-        html += `<td><button class="btn-print-row traslado" type="button" onclick="abrirOrdenTraslado('${esc(v.matricula)}')"
-          title="Imprimir la orden de traslado al taller">🔧 Traslado</button></td>`;
+        const enTaller = (mantResumen[v.matricula] || {}).enTaller;
+        html += `<td><button class="btn-print-row traslado${enTaller ? ' recogida' : ''}" type="button" onclick="abrirOrdenTraslado('${esc(v.matricula)}')"
+          title="${enTaller ? `Está en el taller${enTaller.taller ? ' ' + esc(enTaller.taller) : ''}: imprimir la orden de recogida` : 'Imprimir la orden de traslado al taller'}">🔧 ${enTaller ? 'Recogida' : 'Traslado'}</button></td>`;
       } else if (esHoy) {
         const disabled = (asignado && !cuadranteBloqueado) ? '' : 'disabled';
         const yaImpresa = _ordenesImpresas.has(`${(v.matricula||'').trim().toUpperCase()}|${turnoActual.toUpperCase()}|${fechaActual}`);

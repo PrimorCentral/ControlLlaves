@@ -790,8 +790,10 @@ async function manejarPeticionSupabase(urlStr, options) {
 
       // Validación de kilometraje: no puede ser menor que el último registrado
       // para este vehículo, ni superar el salto máximo permitido respecto al
-      // anterior. El salto permitido depende de los días transcurridos:
-      // KM_POR_DIA por cada día (mínimo 1 día), con un tope de KM_SALTO_MAX.
+      // anterior. El salto permitido depende de los días de trabajo que caben
+      // entre los dos repostajes, contando el del anterior y el de hoy
+      // (mismo día = 1, de ayer a hoy = 2…): KM_POR_DIA por cada uno, con un
+      // tope de KM_SALTO_MAX.
       // Referencia (oct-2026): el máximo histórico entre repostajes era 1.298 km
       // y el máximo por día 399 km.
       if (r.kilometraje !== '' && r.kilometraje !== undefined && r.kilometraje !== null) {
@@ -816,7 +818,7 @@ async function manejarPeticionSupabase(urlStr, options) {
               const KM_SALTO_MAX = 1800;
               const fNueva    = new Date((r.fecha || new Date().toISOString().slice(0, 10)) + 'T00:00:00');
               const fAnterior = new Date(String(ultimos[0].fecha || '').slice(0, 10) + 'T00:00:00');
-              let dias = Math.round((fNueva - fAnterior) / 86400000);
+              let dias = Math.round((fNueva - fAnterior) / 86400000) + 1;
               if (isNaN(dias) || dias < 1) dias = 1;
               const saltoPermitido = Math.min(dias * KM_POR_DIA, KM_SALTO_MAX);
               if (kmNuevo - kmAnterior > saltoPermitido) {

@@ -671,6 +671,7 @@ function toggleIncidenciasResueltasModal() {
 }
 
 let incidPendModalFilas = [];
+let incidPendModalAverias = {};
 
 function buscarVehiculoPorMatricula(matricula) {
   if (!matricula || typeof GRUPOS === 'undefined') return null;
@@ -723,6 +724,74 @@ async function cargarIncidenciasPendientesModal() {
   }
 }
 
+/** «PROPIEDAD», «ALQUILER · COVEY»… según la ficha del vehículo ('' si no consta). */
+function _incidPropiedad(v) {
+  const nota = String((v && v.nota) || '').trim().toUpperCase();
+  if (!nota || nota === 'PROPIEDAD') return nota;
+  return nota === 'OTRO ALQUILER' ? 'ALQUILER' : `ALQUILER · ${nota}`;
+}
+
+/** Imprime el listado de incidencias activas que se está viendo (con el filtro puesto, si lo hay). */
+function imprimirIncidenciasActivas() {
+  const filas = incidPendModalFilas;
+  if (incidPendModalState.verResueltas || !filas.length) return;
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const tipos = (typeof MANT_TIPOS_INCID !== 'undefined') ? MANT_TIPOS_INCID : {};
+  const fmt = iso => iso ? String(iso).substring(0, 10).split('-').reverse().join('/') : '—';
+  const enTaller = f => (incidPendModalAverias[f.id] || {}).estado === 'en_taller';
+  const tabla = (titulo, cls, lista) => {
+    const taller = cls === 'taller';
+    return `<section class="${cls}"><h2>${titulo} <b>${lista.length}</b></h2>${!lista.length ? '<p class="nada">Ninguna</p>' : `
+      <table><colgroup><col style="width:15%"><col style="width:9%"><col style="width:13%"><col style="width:10%"><col style="width:9%"><col>${taller ? '<col style="width:16%">' : ''}<col style="width:14%"></colgroup>
+      <thead><tr><th>Vehículo</th><th>Nave</th><th>Propiedad</th><th>Fecha</th><th>Tipo</th><th>Descripción</th>${taller ? '<th>Taller asignado</th>' : ''}<th>Registrada por</th></tr></thead>
+      <tbody>${lista.map(f => {
+        const v = buscarVehiculoPorMatricula(f.matricula);
+        const dias = Math.round((hoy - new Date(f.fecha + 'T00:00:00')) / 86400000);
+        const tipo = f.tipo && tipos[f.tipo] ? tipos[f.tipo].txt : incidPendModalAverias[f.id] ? 'Avería' : 'Incidencia';
+        return `<tr><td><strong>${esc(f.matricula || '—')}</strong>${v && v.tipo ? `<small>${esc(v.tipo)}</small>` : ''}</td>
+          <td>${esc((v && _registroGrupoActual(f.matricula)) || '—')}</td><td>${esc(_incidPropiedad(v) || '—')}</td>
+          <td><strong>${fmt(f.fecha)}</strong>${isNaN(dias) ? '' : `<small>${dias <= 0 ? 'Hoy' : `Hace ${dias} día${dias === 1 ? '' : 's'}`}</small>`}</td>
+          <td>${esc(tipo)}</td><td>${esc(f.descripcion || '—')}</td>
+          ${taller ? `<td><strong>${esc(incidPendModalAverias[f.id].taller || 'Sin indicar')}</strong></td>` : ''}<td>${esc(f.responsable || '—')}</td></tr>`;
+      }).join('')}</tbody></table>`}</section>`;
+  };
+  const val = id => ((document.getElementById(id) || {}).value || '').trim();
+  const filtro = [val('incid-pend-filtro-matricula') && `matrícula «${val('incid-pend-filtro-matricula')}»`,
+    val('incid-pend-filtro-desde') && `desde ${fmt(val('incid-pend-filtro-desde'))}`,
+    val('incid-pend-filtro-hasta') && `hasta ${fmt(val('incid-pend-filtro-hasta'))}`].filter(Boolean).join(' · ');
+  const n = new Date();
+  const ahora = `${n.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })} · ${n.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Incidencias activas</title>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+      @page { size: A4 landscape; margin: 10mm; }
+      * { box-sizing:border-box; margin:0; padding:0; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+      body { font-family:'Barlow',sans-serif; color:#1a1a2e; font-size:12px; }
+      .cab { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:3px solid #1a1a2e; padding-bottom:10px; margin-bottom:16px; }
+      h1 { font-size:21px; font-weight:900; letter-spacing:1.5px; } .cab p { font-size:12px; color:#555; margin-top:3px; font-weight:600; }
+      .fecha { text-align:right; font-size:14px; font-weight:700; white-space:nowrap; } .fecha span { display:block; font-size:9px; font-weight:800; color:#777; letter-spacing:1px; text-transform:uppercase; }
+      section { margin-bottom:20px; } h2 { font-size:13px; font-weight:900; letter-spacing:.8px; margin-bottom:7px; break-after:avoid; }
+      h2 b { border-radius:9px; padding:1px 9px; font-size:12px; }
+      .sin h2 { color:#b91c1c; } .sin h2 b { background:#fde2e2; } .taller h2 { color:#92580a; } .taller h2 b { background:#fdecc8; }
+      table { width:100%; border-collapse:collapse; table-layout:fixed; } thead { display:table-header-group; } tr { break-inside:avoid; }
+      th { background:#1a1a2e; color:#fff; text-align:left; font-size:10px; font-weight:800; letter-spacing:.4px; padding:7px 8px; text-transform:uppercase; }
+      td { border-bottom:1px solid #cfd4dd; padding:7px 8px; vertical-align:top; line-height:1.35; overflow-wrap:anywhere; }
+      td strong { font-weight:800; } small { display:block; font-size:10.5px; color:#666; font-weight:600; } .nada { color:#777; padding:4px 0; }
+    </style></head><body>
+      <div class="cab"><div><h1>INCIDENCIAS ACTIVAS</h1><p>${filas.length} incidencia${filas.length === 1 ? '' : 's'}${filtro ? ` · Filtro: ${esc(filtro)}` : ''}</p></div><div class="fecha"><span>Impreso</span>${ahora}</div></div>
+      ${tabla('SIN GESTIONAR', 'sin', filas.filter(f => !enTaller(f)))}${tabla('EN REPARACIÓN', 'taller', filas.filter(enTaller))}
+    </body></html>`;
+  // Iframe oculto, como las demás hojas (evita el bloqueo de ventanas)
+  const viejo = document.getElementById('print-incid-frame');
+  if (viejo) viejo.remove();
+  const frame = document.createElement('iframe');
+  frame.id = 'print-incid-frame';
+  frame.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:none;visibility:hidden;';
+  frame.onload = () => { frame.contentWindow.focus(); frame.contentWindow.print(); };
+  frame.srcdoc = html;
+  document.body.appendChild(frame);
+}
+
 function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, fotosMap, ordenesMap) {
   ordenesMap = ordenesMap || {};
   averiasMap = averiasMap || {};
@@ -732,6 +801,9 @@ function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, foto
 
   filas.sort((a, b) => (b.timestamp||'').localeCompare(a.timestamp||''));
   incidPendModalFilas = filas;
+  incidPendModalAverias = averiasMap;
+  const btnImpr = document.getElementById('btn-imprimir-incid');
+  if (btnImpr) btnImpr.style.display = modoResueltas || !filas.length ? 'none' : '';
   lista.style.overflowY = 'auto'; // en modo activas cada columna lleva su propio scroll
 
   if (subt) {
@@ -766,6 +838,13 @@ function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, foto
       ? `<span style="background:#eef0f5;color:#556;border-radius:6px;padding:2px 9px;font-size:10.5px;font-weight:700;white-space:nowrap;">${esc(vehiculo.tipo)}</span>`
       : '';
 
+    // Nave y propiedad, de la ficha del vehículo
+    const nave = vehiculo ? _registroGrupoActual(f.matricula) : '';
+    const prop = _incidPropiedad(vehiculo);
+    const origenHtml = nave || prop ? `
+          ${nave ? `<span style="background:#34445C;color:#fff;border-radius:6px;padding:2px 7px;font-size:10.5px;font-weight:800;white-space:nowrap;">NAVE ${esc(nave)}</span>` : ''}
+          ${prop ? `<span style="${prop === 'PROPIEDAD' ? 'background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe' : 'background:#f5f3ff;color:#7c3aed;border:1px solid #ddd6fe'};border-radius:6px;padding:1px 7px;font-size:10.5px;font-weight:800;white-space:nowrap;">${esc(prop)}</span>` : ''}` : '';
+
     let badgeAntig = '', cardBorder = '#e8eaf0', cardBg = '#ffffff';
     if (!modoResueltas) {
       let dias = null;
@@ -780,7 +859,8 @@ function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, foto
 
     // Tipo de incidencia (solo se muestra; no se puede cambiar desde aquí)
     const tiposIncid = (typeof MANT_TIPOS_INCID !== 'undefined') ? MANT_TIPOS_INCID : {};
-    const tipoIncidHtml = (f.tipo && tiposIncid[f.tipo])
+    // Con avería enlazada ya sale «Avería · Abierta / En taller»: no se repite «Avería»
+    const tipoIncidHtml = (f.tipo && tiposIncid[f.tipo] && !(f.tipo === 'averia' && averiasMap[f.id]))
       ? `<span class="incid-tipo-pill">${tiposIncid[f.tipo].emoji} ${tiposIncid[f.tipo].txt}</span>` : '';
     const av = averiasMap[f.id];
     const estadosAv = { abierta: 'Abierta', en_taller: 'En taller', reparada: 'Reparada' };
@@ -853,19 +933,22 @@ function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, foto
 
     const html = `
       <div style="border:1.5px solid ${cardBorder};background:${cardBg};border-radius:13px;padding:14px 16px;">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div style="flex:1;min-width:0;">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
             <span style="background:#1a1a2e;color:#fff;border-radius:7px;padding:3px 11px;font-size:12.5px;font-weight:900;letter-spacing:0.3px;">${esc(f.matricula||'—')}</span>
             ${tipoPill}
+            ${origenHtml}
             ${tipoIncidHtml}
             ${averiaHtml}
           </div>
-          <div style="display:flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap;">
-            ${badgeAntig}
+          <div style="margin-top:10px;font-size:13px;color:#334;line-height:1.55;word-break:break-word;">${esc(f.descripcion||'—')}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;white-space:nowrap;">
             <span style="font-size:15px;color:#1a1a2e;font-weight:800;">${esc(fechaLabel)}</span>
+            ${badgeAntig}
           </div>
         </div>
-        <div style="margin-top:10px;font-size:13px;color:#334;line-height:1.55;word-break:break-word;">${esc(f.descripcion||'—')}</div>
         ${(fotosMap[f.id] || []).length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">${fotosMap[f.id].map(ft => `
           <button type="button" onclick="abrirVisorDoc('${esc(ft.ref)}','${esc(ft.nombre || '')}','imagen')" aria-label="Ver foto del accidente"
             style="all:unset;width:66px;height:50px;border-radius:7px;overflow:hidden;background:#eef1f5;box-shadow:0 0 0 1px #d5dbe4;cursor:zoom-in;flex-shrink:0;">

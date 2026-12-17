@@ -361,6 +361,7 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
   const inpChofer = form.elements.chofer;
   inpChofer._alElegir = c => {
     inpChofer.value = inpChofer.dataset.elegido = c.nombre;
+    inpChofer._conductor = c;
     form.querySelector('.tras-error').hidden = true;
     inpChofer.blur();
   };
@@ -413,7 +414,7 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
     }
     registrarAccion('MANTENIMIENTO', recogida ? 'Orden de recogida' : 'Orden de traslado', `${matricula} · ${t.nombre}${recogida ? ' → ' + naveVuelve : ''} · ${modo}${quien ? ' · ' + quien : ''}`);
     cerrar();
-    _trasImprimir({ matricula, v, taller: t, empKey: emp, nave: recogida ? naveVuelve : nave, modo, quien, obs, recogida });
+    _trasImprimir({ matricula, v, taller: t, empKey: emp, nave: recogida ? naveVuelve : nave, modo, quien, cond: modo === 'CONDUCIENDO' ? inpChofer._conductor : null, obs, recogida });
     mostrarToast(recogida ? `✓ ${matricula}: orden de recogida` : `✓ ${matricula}: en taller (${t.nombre})`, 'success');
   };
 }
@@ -460,11 +461,12 @@ async function _trasMarcarEnTaller(matricula, v, taller) {
   if (modalInc && modalInc.classList.contains('open')) cargarIncidenciasPendientesModal();
 }
 
-function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, obs, recogida }) {
+function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, cond, obs, recogida }) {
   const e = _otEsc;
   const emp = EMPRESAS[empKey];
   const orig = UBIC[nave] || {};
-  const cond = modo === 'CONDUCIENDO' ? CONDUCTORES.find(c => c.nombre.trim().toUpperCase() === quien) : null;
+  // En estas hojas el chofer sale solo con su Nº de usuario, sin nombre ni DNI (la Orden de Trabajo sí lleva el nombre)
+  const numChofer = cond && cond.numUsuario ? cond.numUsuario : quien;
   const sello = SELLOS[empKey];
   const n = new Date();
   const fecha = `${n.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })} · ${n.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
@@ -515,8 +517,8 @@ function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, obs, r
       </div>
       <div class="datos"><h2>Datos del vehículo y ${recogida ? 'recogida' : 'traslado'}</h2><div class="grid">
         ${campo('Matrícula vehículo', matricula)}${campo('Tipo', v.tipo || '—')}
-        ${modo === 'CONDUCIENDO' ? campo(recogida ? 'Chofer que lo recoge' : 'Chofer que lo lleva', quien) + campo('DNI / NIE', cond ? cond.dni : '') : campo('Empresa de grúa', quien) + campo('Matrícula de la grúa', '')}
-        ${campo(recogida ? 'Vuelve' : 'Traslado', modo)}${campo('Kilómetros', '')}
+        ${modo === 'CONDUCIENDO' ? campo(recogida ? 'Chofer que lo recoge' : 'Chofer que lo lleva', numChofer) : campo('Empresa de grúa', quien) + campo('Matrícula de la grúa', '')}
+        ${campo(recogida ? 'Vuelve' : 'Traslado', modo)}${modo === 'CONDUCIENDO' ? `<div style="grid-column:1/-1">${campo('Kilómetros', '')}</div>` : campo('Kilómetros', '')}
       </div></div>
       <div class="caja roja"><span class="tag">Avería / motivo</span><div class="motivo">${e(v.motivo_bloqueo || 'Sin especificar')}</div>
         ${bloqueado ? `Bloqueado el ${e(bloqueado)}${v.bloqueado_por ? ` por ${e(v.bloqueado_por)}` : ''}` : ''}

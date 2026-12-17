@@ -1066,7 +1066,7 @@ async function mantAveriasPorIncidencia(ids) {
   const res = {};
   ids = (ids || []).filter(Boolean);
   if (!ids.length) return res;
-  const { data, error } = await sb.from('averias').select('id, incidencia_id, estado').in('incidencia_id', ids);
+  const { data, error } = await sb.from('averias').select('id, incidencia_id, estado, taller').in('incidencia_id', ids);
   if (!error) (data || []).forEach(a => { res[a.incidencia_id] = a; });
   return res;
 }

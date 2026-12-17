@@ -797,8 +797,10 @@ function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, foto
           <strong style="color:#556">Comentario de resolución:</strong> ${esc(f.comentario_resolucion)}
         </div>` : ''}`;
     } else {
-      footer = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px;flex-wrap:wrap;">
+      const tallerHtml = av && av.estado === 'en_taller'
+        ? `<div style="font-size:11px;color:#8899aa;margin-top:10px;">Taller asignado: <strong style="color:#8a5a00">${esc(av.taller || 'Sin indicar')}</strong></div>` : '';
+      footer = `${tallerHtml}
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:${tallerHtml ? 4 : 10}px;gap:10px;flex-wrap:wrap;">
           <div style="font-size:11px;color:#8899aa;">Registrada por: <strong style="color:#556">${esc(f.responsable||'—')}</strong></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${!av && f.id && typeof mantPasarIncidenciaAAveria === 'function' ? `<button type="button" class="incid-btn-averia" onclick="mantPasarIncidenciaAAveria(incidPendModalFilas[${idx}])">🔧 Pasar a avería</button>` : ''}

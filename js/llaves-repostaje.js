@@ -797,11 +797,17 @@ function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, foto
     } else {
       const tallerHtml = av && av.estado === 'en_taller'
         ? `<div style="font-size:11px;color:#8899aa;margin-top:10px;">Taller asignado: <strong style="color:#8a5a00">${esc(av.taller || 'Sin indicar')}</strong></div>` : '';
+      // Imprimir o reimprimir las hojas del taller (js/talleres.js): solo con el vehículo bloqueado
+      const btnOrden = (txt, color, traslado) => `<button type="button" onclick="abrirOrdenTraslado('${esc(f.matricula)}',${traslado})"
+              style="padding:7px 12px;background:${color};color:#fff;border:1.5px solid ${color};border-radius:8px;font-family:Barlow,sans-serif;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">🖨️ ${txt}</button>`;
+      const ordenesHtml = av && av.estado !== 'reparada' && vehiculo && vehiculo.bloqueado && typeof abrirOrdenTraslado === 'function'
+        ? btnOrden('Traslado', '#b45309', true) + (av.estado === 'en_taller' ? btnOrden('Recogida', '#0f766e', false) : '') : '';
       footer = `${tallerHtml}
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:${tallerHtml ? 4 : 10}px;gap:10px;flex-wrap:wrap;">
           <div style="font-size:11px;color:#8899aa;">Registrada por: <strong style="color:#556">${esc(f.responsable||'—')}</strong></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${!av && f.id && typeof mantPasarIncidenciaAAveria === 'function' ? `<button type="button" class="incid-btn-averia" onclick="mantPasarIncidenciaAAveria(incidPendModalFilas[${idx}])">🔧 Pasar a avería</button>` : ''}
+            ${ordenesHtml}
             <button id="btn-resolver-${idx}" onclick="mostrarFormResolverModal(${idx})"
               style="padding:7px 16px;background:#eafaf1;color:#1a6635;border:1.5px solid #a9dfbf;border-radius:8px;font-family:Barlow,sans-serif;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">✓ Resolver</button>
           </div>

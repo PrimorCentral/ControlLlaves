@@ -10,6 +10,8 @@
 // · Orden de recogida: si el vehículo bloqueado ya está en un taller, el mismo
 //   botón pasa a «Recogida» y saca la hoja para ir a buscarlo. No cambia la
 //   avería ni el bloqueo: eso se hace al marcarla reparada o desbloquear.
+// · Incidencias activas: botones para imprimir o reimprimir las dos hojas. Si ya se
+//   sacó la orden, la ventana sale rellena con los datos de la última.
 // · En averías y mantenimientos el taller se elige de esta misma lista.
 // ════════════════════════════════════════════════════════════════════════════
 
@@ -276,18 +278,18 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
   const v = _getVehiculo(matricula);
   if (!v || !v.bloqueado) { mostrarToast('Este vehículo ya no está bloqueado', 'info'); return; }
   _trasAbriendo = true;
-  let averias = [];
+  let yaEn, recogida, previa;
   try {
     const [ok, av] = await Promise.all([cargarTalleres(), _trasAverias(matricula)]);
     if (!ok) { mostrarToast('No se pudieron cargar los talleres. Comprueba la conexión.', 'error'); return; }
-    averias = av;
+    yaEn = averiaEnTaller(av);
+    recogida = !!yaEn && !forzarTraslado;
+    previa = yaEn ? await _trasUltimaOrden(matricula, recogida ? 'Orden de recogida' : 'Orden de traslado', yaEn) : null;
   } catch (e) {
     mostrarToast('No se pudo abrir la orden: ' + (e.message || 'error de conexión'), 'error'); return;
   } finally { _trasAbriendo = false; }
 
   const activos = TALLERES.filter(t => t.activo);
-  const yaEn = averiaEnTaller(averias);
-  const recogida = !!yaEn && !forzarTraslado;
   const marcado = yaEn && yaEn.taller ? activos.find(t => tallerClave(t.nombre) === tallerClave(yaEn.taller)) : null;
   // Recogida: el taller ya se sabe (aunque no esté en la lista o esté de baja); si la avería no lo dice, se elige
   const tallerFijo = recogida && yaEn.taller
@@ -298,6 +300,9 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
   const empKeys = Object.keys(EMPRESAS);
   const empIni = soc ? empKeys.find(k => norm(EMPRESAS[k].label).startsWith(soc) || norm(EMPRESAS[k].razon).startsWith(soc)) : null;
   const nave = _registroGrupoActual(matricula);
+  const empSel = (previa && empKeys.find(k => EMPRESAS[k].label === previa.empresa)) || empIni;
+  const naveSel = (previa && previa.nave) || nave;
+  const enGrua = !!previa && previa.modo !== 'CONDUCIENDO';
   const opcion = (name, val, txt, on) => `<label class="tras-op"><input type="radio" name="${name}" value="${esc(val)}"${on ? ' checked' : ''}><span>${txt}</span></label>`;
 
   const ov = document.createElement('div');
@@ -312,6 +317,7 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
         <button type="button" class="tras-x" data-cerrar aria-label="Cerrar">✕</button>
       </div>
       <div class="tras-cuerpo">
+        ${previa ? `<div class="tras-info">Rellena con la última orden, del <strong>${esc(previa.cuando)}</strong>${previa.por ? ` (${esc(previa.por)})` : ''}. Revísala y pulsa imprimir.</div>` : ''}
         <div><span class="tras-lbl">Motivo del bloqueo</span><div class="tras-motivo">${esc(v.motivo_bloqueo || 'Sin especificar')}</div></div>
         <div><span class="tras-lbl">${recogida ? 'Se recoge en' : '¿A qué taller va?'}</span>
           ${tallerFijo ? `<div class="tras-fijo"><div><b>${esc(tallerFijo.nombre)}</b>
@@ -322,10 +328,10 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
           <div class="tras-aviso" data-sin-dir hidden>Este taller no tiene la dirección puesta y saldrá en blanco en la hoja. Un administrador puede completarla en Panel Admin → Talleres.</div>`
           : '<div class="tras-aviso">No hay talleres activos. Un administrador tiene que darlos de alta en Panel Admin → Talleres.</div>'}
         </div>
-        ${recogida ? `<div><span class="tras-lbl">¿A qué nave vuelve?</span><div class="tras-ops tras-naves">${GRUPOS.map(g => opcion('nave', g.nombre, esc(g.nombre), g.nombre === nave)).join('')}</div></div>` : ''}
+        ${recogida ? `<div><span class="tras-lbl">¿A qué nave vuelve?</span><div class="tras-ops tras-naves">${GRUPOS.map(g => opcion('nave', g.nombre, esc(g.nombre), g.nombre === naveSel)).join('')}</div></div>` : ''}
         <div class="tras-dos">
-          <div><span class="tras-lbl">Empresa</span><div class="tras-ops">${empKeys.map(k => opcion('empresa', k, EMPRESAS[k].label, k === empIni)).join('')}</div></div>
-          <div><span class="tras-lbl">${recogida ? '¿Cómo vuelve?' : '¿Cómo va?'}</span><div class="tras-ops">${opcion('modo', 'CONDUCIENDO', '🚛 Conduciendo', true)}${opcion('modo', 'EN GRÚA', '<svg class="tras-grua" viewBox="0 0 32 24" aria-hidden="true"><path d="M19 17V7h5l5 5v5z" fill="#e84545"/><path d="M22 9h1.6l3 3H22z" fill="#fff"/><path d="M2 14h17v3H2z" fill="#f5a623"/><path d="M16 14 5 4v5" fill="none" stroke="#f5a623" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 9c0 2.6-3 2.4-3 .4" fill="none" stroke="#8790a3" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="19" r="3" fill="#4a5366"/><circle cx="24" cy="19" r="3" fill="#4a5366"/><circle cx="8" cy="19" r="1.1" fill="#fff"/><circle cx="24" cy="19" r="1.1" fill="#fff"/></svg>En grúa', false)}</div></div>
+          <div><span class="tras-lbl">Empresa</span><div class="tras-ops">${empKeys.map(k => opcion('empresa', k, EMPRESAS[k].label, k === empSel)).join('')}</div></div>
+          <div><span class="tras-lbl">${recogida ? '¿Cómo vuelve?' : '¿Cómo va?'}</span><div class="tras-ops">${opcion('modo', 'CONDUCIENDO', '🚛 Conduciendo', !enGrua)}${opcion('modo', 'EN GRÚA', '<svg class="tras-grua" viewBox="0 0 32 24" aria-hidden="true"><path d="M19 17V7h5l5 5v5z" fill="#e84545"/><path d="M22 9h1.6l3 3H22z" fill="#fff"/><path d="M2 14h17v3H2z" fill="#f5a623"/><path d="M16 14 5 4v5" fill="none" stroke="#f5a623" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 9c0 2.6-3 2.4-3 .4" fill="none" stroke="#8790a3" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="19" r="3" fill="#4a5366"/><circle cx="24" cy="19" r="3" fill="#4a5366"/><circle cx="8" cy="19" r="1.1" fill="#fff"/><circle cx="24" cy="19" r="1.1" fill="#fff"/></svg>En grúa', enGrua)}</div></div>
         </div>
         <label data-campo-chofer><span class="tras-lbl">${recogida ? 'Chofer que lo recoge' : 'Chofer que lo lleva'}</span>
           <span class="operario-search-wrap tras-buscador">
@@ -374,6 +380,14 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
     if (_ddResultados.length === 1) { const c = _ddResultados[0]; _cerrarDd(); inpChofer._alElegir(c); }
   });
   forzarMayusculas(form.elements.obs);
+  if (previa) {
+    if (enGrua) form.elements.grua.value = previa.quien;
+    else {
+      const c = CONDUCTORES.find(x => x.nombre.trim().toUpperCase() === previa.quien);
+      if (c) { inpChofer.value = inpChofer.dataset.elegido = c.nombre; inpChofer._conductor = c; }
+    }
+    form.elements.obs.value = previa.obs;
+  }
 
   const tallerSel = () => tallerFijo || activos.find(t => t.id === (form.querySelector('[name=taller]:checked') || {}).value);
   const refrescar = () => {
@@ -412,7 +426,9 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
       btn.disabled = false; btn.textContent = '🖨️ Imprimir orden';
       return fallo('No se pudo marcar la avería en taller, así que no se ha sacado la orden: ' + error);
     }
-    registrarAccion('MANTENIMIENTO', recogida ? 'Orden de recogida' : 'Orden de traslado', `${matricula} · ${t.nombre}${recogida ? ' → ' + naveVuelve : ''} · ${modo}${quien ? ' · ' + quien : ''}`);
+    // De aquí salen los datos al reimprimir (_trasUltimaOrden). Una reimpresión igual no se apunta otra vez
+    const detalle = `${matricula} · ${t.nombre}${recogida ? ' → ' + naveVuelve : ''} · ${modo}${quien ? ' · ' + quien : ''} · Empresa: ${EMPRESAS[emp].label}${obs ? ' · Obs: ' + obs.replace(/\s+/g, ' ') : ''}`;
+    if (!previa || previa.detalle !== detalle) registrarAccion('MANTENIMIENTO', recogida ? 'Orden de recogida' : 'Orden de traslado', detalle);
     cerrar();
     _trasImprimir({ matricula, v, taller: t, empKey: emp, nave: recogida ? naveVuelve : nave, modo, quien, cond: modo === 'CONDUCIENDO' ? inpChofer._conductor : null, obs, recogida });
     mostrarToast(recogida ? `✓ ${matricula}: orden de recogida` : `✓ ${matricula}: en taller (${t.nombre})`, 'success');
@@ -420,10 +436,32 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
 }
 
 async function _trasAverias(matricula) {
-  const { data, error } = await sb.from('averias').select('id, descripcion, estado, taller, inmoviliza, incidencia_id')
+  const { data, error } = await sb.from('averias').select('id, descripcion, estado, taller, inmoviliza, incidencia_id, created_at')
     .eq('matricula', matricula).neq('estado', 'reparada');
   if (error) throw error;
   return data || [];
+}
+
+/** Última orden (traslado o recogida) de esta avería en su taller actual, para reimprimirla; null si no hay. */
+async function _trasUltimaOrden(matricula, accion, averia) {
+  try {
+    // 10 min de margen: la hora de la orden la pone el PC y la de la avería, el servidor
+    const desde = new Date(new Date(averia.created_at).getTime() - 600000).toISOString();
+    const { data } = await sb.from('log_acciones').select('timestamp, nombre, detalle')
+      .eq('accion', accion).like('detalle', `${matricula} · %`).gte('timestamp', desde)
+      .order('timestamp', { ascending: false }).limit(1);
+    const reg = data && data[0];
+    // MATRÍCULA · TALLER[ → NAVE] · MODO[ · QUIÉN][ · Empresa: X][ · Obs: Y]
+    const m = reg && reg.detalle.slice(matricula.length + 3)
+      .match(/^(.*?)(?: → (.*?))? · (CONDUCIENDO|EN GRÚA)(?: · (?!Empresa: |Obs: )(.*?))?(?: · Empresa: (.*?))?(?: · Obs: (.*))?$/);
+    if (!m || (averia.taller && tallerClave(m[1]) !== tallerClave(averia.taller))) return null;
+    const f = new Date(reg.timestamp);
+    return {
+      nave: m[2] || '', modo: m[3], quien: (m[4] || '').trim().toUpperCase(), empresa: m[5] || '', obs: m[6] || '',
+      detalle: reg.detalle, por: reg.nombre || '',
+      cuando: `${f.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })} a las ${f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`
+    };
+  } catch (e) { return null; }   // sin la anterior, la ventana se abre sin rellenar
 }
 
 /** Deja en taller la avería que tiene bloqueado el vehículo. Si el bloqueo no tenía avería, la crea. */

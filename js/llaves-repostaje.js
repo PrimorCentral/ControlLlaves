@@ -711,13 +711,20 @@ async function cargarIncidenciasPendientesModal() {
     try {
       if (typeof mantFotosPorIncidencia === 'function') fotosMap = await mantFotosPorIncidencia(filtradas.filter(f => f.tipo === 'accidente').map(f => f.id));
     } catch (e) { /* sin fotos: la lista se muestra igual */ }
-    renderListaIncidenciasPendientes(filtradas, incidPendModalState.verResueltas, averiasMap, fotosMap);
+    // Órdenes de traslado / recogida ya sacadas de los que están en taller (js/talleres.js)
+    let ordenesMap = {};
+    try {
+      if (!incidPendModalState.verResueltas && typeof trasOrdenesSacadas === 'function')
+        ordenesMap = await trasOrdenesSacadas(filtradas.filter(f => averiasMap[f.id] && averiasMap[f.id].estado === 'en_taller').map(f => f.matricula));
+    } catch (e) { /* sin las órdenes: la lista se muestra igual */ }
+    renderListaIncidenciasPendientes(filtradas, incidPendModalState.verResueltas, averiasMap, fotosMap, ordenesMap);
   } catch (e) {
     lista.innerHTML = `<div style="text-align:center;padding:40px;color:#e84545;font-size:13px">⚠️ Error al cargar las incidencias</div>`;
   }
 }
 
-function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, fotosMap) {
+function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, fotosMap, ordenesMap) {
+  ordenesMap = ordenesMap || {};
   averiasMap = averiasMap || {};
   fotosMap = fotosMap || {};
   const lista = document.getElementById('incidencias-pendientes-lista');
@@ -797,15 +804,16 @@ function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, foto
     } else {
       const tallerHtml = av && av.estado === 'en_taller'
         ? `<div style="font-size:11px;color:#8899aa;margin-top:10px;">Taller asignado: <strong style="color:#8a5a00">${esc(av.taller || 'Sin indicar')}</strong></div>` : '';
-      // Imprimir o reimprimir las hojas del taller (js/talleres.js): solo con el vehículo bloqueado
-      const btnOrden = (txt, color, traslado) => `<button type="button" onclick="abrirOrdenTraslado('${esc(f.matricula)}',${traslado})"
+      // Reimprimir las hojas del taller que ya se han sacado (js/talleres.js)
+      const ord = av && av.estado === 'en_taller' ? ordenesMap[f.matricula] : null;
+      const btnOrden = (txt, color, recogida) => `<button type="button" onclick="reimprimirOrdenTaller('${esc(f.matricula)}',${recogida},this)"
               style="padding:7px 12px;background:${color};color:#fff;border:1.5px solid ${color};border-radius:8px;font-family:Barlow,sans-serif;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">🖨️ ${txt}</button>`;
-      const ordenesHtml = av && av.estado !== 'reparada' && vehiculo && vehiculo.bloqueado && typeof abrirOrdenTraslado === 'function'
-        ? btnOrden('Traslado', '#b45309', true) + (av.estado === 'en_taller' ? btnOrden('Recogida', '#0f766e', false) : '') : '';
+      const ordenesHtml = !ord ? '' :
+        (ord.traslado ? btnOrden('Reimprimir traslado', '#b45309', false) : '') + (ord.recogida ? btnOrden('Reimprimir recogida', '#0f766e', true) : '');
       footer = `${tallerHtml}
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:${tallerHtml ? 4 : 10}px;gap:10px;flex-wrap:wrap;">
           <div style="font-size:11px;color:#8899aa;">Registrada por: <strong style="color:#556">${esc(f.responsable||'—')}</strong></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto;">
             ${!av && f.id && typeof mantPasarIncidenciaAAveria === 'function' ? `<button type="button" class="incid-btn-averia" onclick="mantPasarIncidenciaAAveria(incidPendModalFilas[${idx}])">🔧 Pasar a avería</button>` : ''}
             ${ordenesHtml}
             <button id="btn-resolver-${idx}" onclick="mostrarFormResolverModal(${idx})"

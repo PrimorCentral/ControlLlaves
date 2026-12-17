@@ -10,8 +10,8 @@
 // · Orden de recogida: si el vehículo bloqueado ya está en un taller, el mismo
 //   botón pasa a «Recogida» y saca la hoja para ir a buscarlo. No cambia la
 //   avería ni el bloqueo: eso se hace al marcarla reparada o desbloquear.
-// · Incidencias activas: botones para imprimir o reimprimir las dos hojas. Si ya se
-//   sacó la orden, la ventana sale rellena con los datos de la última.
+// · Incidencias activas: «Reimprimir traslado / recogida», solo si esa orden ya se sacó.
+//   Imprime directamente la última, sin abrir la ventana ni cambiar nada.
 // · En averías y mantenimientos el taller se elige de esta misma lista.
 // ════════════════════════════════════════════════════════════════════════════
 
@@ -294,13 +294,9 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
   // Recogida: el taller ya se sabe (aunque no esté en la lista o esté de baja); si la avería no lo dice, se elige
   const tallerFijo = recogida && yaEn.taller
     ? (marcado || TALLERES.find(t => tallerClave(t.nombre) === tallerClave(yaEn.taller)) || { nombre: yaEn.taller }) : null;
-  // Empresa: la sociedad del vehículo, si es una de las de las órdenes de trabajo
-  const norm = s => String(s || '').toUpperCase().replace(/&AMP;/g, '&').replace(/[^A-Z0-9]/g, '');
-  const soc = norm(v.sociedad);
   const empKeys = Object.keys(EMPRESAS);
-  const empIni = soc ? empKeys.find(k => norm(EMPRESAS[k].label).startsWith(soc) || norm(EMPRESAS[k].razon).startsWith(soc)) : null;
+  const empSel = _trasEmpresa(v, previa);
   const nave = _registroGrupoActual(matricula);
-  const empSel = (previa && empKeys.find(k => EMPRESAS[k].label === previa.empresa)) || empIni;
   const naveSel = (previa && previa.nave) || nave;
   const enGrua = !!previa && previa.modo !== 'CONDUCIENDO';
   const opcion = (name, val, txt, on) => `<label class="tras-op"><input type="radio" name="${name}" value="${esc(val)}"${on ? ' checked' : ''}><span>${txt}</span></label>`;
@@ -457,11 +453,59 @@ async function _trasUltimaOrden(matricula, accion, averia) {
     if (!m || (averia.taller && tallerClave(m[1]) !== tallerClave(averia.taller))) return null;
     const f = new Date(reg.timestamp);
     return {
-      nave: m[2] || '', modo: m[3], quien: (m[4] || '').trim().toUpperCase(), empresa: m[5] || '', obs: m[6] || '',
+      taller: m[1], nave: m[2] || '', modo: m[3], quien: (m[4] || '').trim().toUpperCase(), empresa: m[5] || '', obs: m[6] || '',
       detalle: reg.detalle, por: reg.nombre || '',
       cuando: `${f.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })} a las ${f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`
     };
   } catch (e) { return null; }   // sin la anterior, la ventana se abre sin rellenar
+}
+
+/** Empresa de la hoja: la de la última orden o, si no, la sociedad del vehículo (si es una de las de las órdenes). */
+function _trasEmpresa(v, previa) {
+  const norm = s => String(s || '').toUpperCase().replace(/&AMP;/g, '&').replace(/[^A-Z0-9]/g, '');
+  const soc = norm(v.sociedad);
+  const claves = Object.keys(EMPRESAS);
+  return (previa && claves.find(k => EMPRESAS[k].label === previa.empresa)) ||
+    (soc ? claves.find(k => norm(EMPRESAS[k].label).startsWith(soc) || norm(EMPRESAS[k].razon).startsWith(soc)) : null) || null;
+}
+
+/** Órdenes ya sacadas de los vehículos que están en taller: { matrícula: { traslado, recogida, averia } }. */
+async function trasOrdenesSacadas(matriculas) {
+  const res = {};
+  await Promise.all([...new Set(matriculas)].map(async m => {
+    try {
+      const averia = averiaEnTaller(await _trasAverias(m));
+      if (!averia) return;
+      const [traslado, recogida] = await Promise.all([
+        _trasUltimaOrden(m, 'Orden de traslado', averia), _trasUltimaOrden(m, 'Orden de recogida', averia)]);
+      res[m] = { traslado, recogida, averia };
+    } catch (e) { /* sin conexión: esa tarjeta sale sin los botones */ }
+  }));
+  return res;
+}
+
+/** Imprime otra vez la última orden, con los mismos datos. No cambia la avería ni se apunta en el historial. */
+async function reimprimirOrdenTaller(matricula, recogida, btn) {
+  const v = _getVehiculo(matricula);
+  if (!usuarioActual || !v) return;
+  if (btn) btn.disabled = true;
+  try {
+    const [ok, ordenes] = await Promise.all([cargarTalleres(), trasOrdenesSacadas([matricula])]);
+    const o = ordenes[matricula];
+    const previa = o && (recogida ? o.recogida : o.traslado);
+    if (!ok || !previa) { mostrarToast('No se pudo reimprimir: no se encuentra la orden. Recarga e inténtalo de nuevo.', 'error'); return; }
+    const taller = TALLERES.find(t => tallerClave(t.nombre) === tallerClave(previa.taller)) || { nombre: previa.taller };
+    const empKey = _trasEmpresa(v, previa);
+    const cond = previa.modo === 'CONDUCIENDO' ? CONDUCTORES.find(c => c.nombre.trim().toUpperCase() === previa.quien) : null;
+    if (!empKey || (previa.modo === 'CONDUCIENDO' && !cond)) {
+      // Falta un dato (p. ej. el chofer ya no está en Conductores): se abre la ventana para completarlo
+      mostrarToast(!empKey ? 'Elige la empresa para reimprimir la orden' : 'Ese chofer ya no está en Conductores: elige otro', 'info');
+      abrirOrdenTraslado(matricula, !recogida);
+      return;
+    }
+    _trasImprimir({ matricula, v: { ...v, motivo_bloqueo: v.motivo_bloqueo || o.averia.descripcion }, taller, empKey,
+      nave: (recogida && previa.nave) || _registroGrupoActual(matricula), modo: previa.modo, quien: previa.quien, cond, obs: previa.obs, recogida });
+  } finally { if (btn) btn.disabled = false; }
 }
 
 /** Deja en taller la avería que tiene bloqueado el vehículo. Si el bloqueo no tenía avería, la crea. */

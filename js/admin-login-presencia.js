@@ -148,7 +148,7 @@ async function cargarUsuariosActivos() {
   try {
     const url  = `${API_URL}?accion=cargarPresencia&_t=${Date.now()}`;
     const data = await fetch(url, { redirect: 'follow' }).then(r => r.json());
-    const usuarios = data.usuarios || [];
+    const usuarios = (data.usuarios || []).filter(u => enNaveVisible(u.rol));
 
     // ── Resumen ──
     if (resumen) {

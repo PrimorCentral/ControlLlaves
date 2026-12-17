@@ -64,12 +64,18 @@ function tienePermiso(...claves) {
 
 // ── Naves que ve cada usuario ────────────────────────────────────────────────
 // Se guardan con sus permisos (permisos.naves = ['PTA', 'LIBIAO']). Sin lista, las ve todas;
-// un administrador, siempre todas. Afecta al cuadrante, su impresión, las llaves, los
-// repostajes y las incidencias activas. El Panel Admin enseña siempre toda la flota.
-function navesVisibles() {
+// un administrador, siempre todas. De las que puede ver, en la cabecera elige una o todas
+// (js/nave.js) y la siguen el cuadrante, su impresión y todas las listas.
+/** Naves que tiene permitidas, o null si son todas. */
+function navesPermitidas() {
   const n = !usuarioActual || usuarioEsAdmin() ? null : (usuarioActual.permisos || {}).naves;
   return Array.isArray(n) && n.length ? n.map(x => String(x).toUpperCase()) : null;
 }
+function vehiculoPermitido(matricula) { const n = _registroGrupoActual(matricula), p = navesPermitidas(); return !n || !p || p.includes(n.toUpperCase()); }
+/** Naves que está viendo ahora: la elegida en la cabecera o, si ha puesto todas, las permitidas. null = toda la flota. */
+function navesVisibles() { const n = typeof naveElegida === 'function' ? naveElegida() : ''; return n ? [n] : navesPermitidas(); }
+/** Para listas de personas: quien no tiene nave puesta no se esconde. */
+function enNaveVisible(nombre) { return !String(nombre || '').trim() || puedeVerNave(String(nombre).trim()); }
 function puedeVerNave(nombre) { const n = navesVisibles(); return !n || n.includes(String(nombre || '').toUpperCase()); }
 function gruposVisibles() { return navesVisibles() ? GRUPOS.filter(g => puedeVerNave(g.nombre)) : GRUPOS; }
 /** De un vehículo que ya no está en la flota no se sabe la nave: no se esconde. */

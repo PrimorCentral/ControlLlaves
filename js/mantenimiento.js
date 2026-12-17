@@ -1203,8 +1203,8 @@ function mantMenuAnadir(boton, matricula) {
   // los botones no se muevan cuando llegue el detalle
   const res = mantResumen[matricula];
   const nPrevistas = res ? res.averias + res.incid : 0;
-  // Abierta desde «Otra nave» (js/otra-nave.js): puede añadir, pero no entrar en su ficha
-  const deOtraNave = !puedeVerVehiculo(matricula);
+  // De una nave que no tiene permitida (js/otra-nave.js): puede añadir, pero no entrar en su ficha
+  const deOtraNave = !vehiculoPermitido(matricula);
 
   const ov = document.createElement('div');
   ov.className = 'mant-anadir-ov';

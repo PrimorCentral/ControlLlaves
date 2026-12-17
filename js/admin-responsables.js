@@ -36,20 +36,23 @@ function _usuNavesDe(r) { const n = r && (r.permisos || {}).naves; return Array.
 function renderAdminResponsables() {
   const lista = document.getElementById('admin-lista-responsables');
   if (!lista) return;
+  // Los de la nave elegida en la cabecera
+  const deLaNave = responsablesCache.filter(r => enNaveVisible(r.rol)), naves = _usuNaves().filter(puedeVerNave);
   const v = id => document.getElementById(id).value;
   const selNave = document.getElementById('usu-filtro-nave'), naveAntes = selNave.value;
-  selNave.innerHTML = '<option value="">Todas las naves</option>' + _usuNaves().map(n => `<option${n === naveAntes ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  selNave.innerHTML = '<option value="">Todas las naves</option>' + naves.map(n => `<option${n === naveAntes ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  selNave.style.display = naves.length > 1 ? '' : 'none';
   const filtro = _usuSinAcentos(v('resp-filtro')).trim(), nave = selNave.value, rol = v('usu-filtro-rol'), estado = v('usu-filtro-estado');
-  const admins = responsablesCache.filter(_usuAdmin).length, inactivos = responsablesCache.filter(r => r.activo === false).length;
+  const admins = deLaNave.filter(_usuAdmin).length, inactivos = deLaNave.filter(r => r.activo === false).length;
   document.getElementById('usu-resumen').textContent =
-    `${responsablesCache.length} usuarios · ${admins} administradores · ${responsablesCache.length - admins} responsables${inactivos ? ` · ${inactivos} inactivos` : ''}`;
+    `${deLaNave.length} usuarios · ${admins} administradores · ${deLaNave.length - admins} responsables${inactivos ? ` · ${inactivos} inactivos` : ''}`;
 
-  const visible = responsablesCache.filter(r =>
+  const visible = deLaNave.filter(r =>
     (!filtro || _usuSinAcentos(r.nombre + ' ' + r.numUsuario).includes(filtro)) &&
     (!nave || String(r.rol || '').toUpperCase() === nave) &&
     (!rol || (rol === 'admin') === _usuAdmin(r)) &&
     (!estado || (estado === 'activos') === (r.activo !== false)));
-  document.getElementById('usu-pie').textContent = visible.length ? `${visible.length} de ${responsablesCache.length} usuarios · pulsa una fila para abrir su ficha` : '';
+  document.getElementById('usu-pie').textContent = visible.length ? `${visible.length} de ${deLaNave.length} usuarios · pulsa una fila para abrir su ficha` : '';
   if (!visible.length) {
     lista.innerHTML = '<div class="cond-vacio"><strong>Sin resultados</strong><span>No hay usuarios que coincidan con el filtro.</span></div>';
     return;

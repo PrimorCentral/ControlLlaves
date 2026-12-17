@@ -15,7 +15,8 @@ async function cargarHistorial() {
     const url = `${API_URL}?accion=historial&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&turno=${encodeURIComponent(turno)}&matricula=${encodeURIComponent(mat)}`;
     const resp = await fetch(url, { redirect:'follow' });
     const json = await resp.json();
-    historialTodos = json.filas || [];
+    // Por la nave que tenía el vehículo ese día, que se guarda en cada registro
+    historialTodos = (json.filas || []).filter(f => f.grupo ? puedeVerNave(f.grupo) : puedeVerVehiculo(f.matricula));
     tbody.dataset.buscado = '1';
     _histRellenarListas();
     aplicarFiltrosHistorial();
@@ -129,7 +130,7 @@ function exportarCSV() {
 function poblarSelectsMatricula() {
   const ids = ['hist-matricula','reasig-filtro-matricula','incid-filtro-matricula','repo-tab-filtro-matricula'];
   const matriculas = [];
-  GRUPOS.forEach(g => g.vehiculos.forEach(v => { if (v.matricula) matriculas.push(v.matricula); }));
+  gruposVisibles().forEach(g => g.vehiculos.forEach(v => { if (v.matricula) matriculas.push(v.matricula); }));
   matriculas.sort();
   ids.forEach(id => {
     const sel = document.getElementById(id);

@@ -30,32 +30,34 @@ function renderAdminConductores() {
   const filtroTurno = document.getElementById('cond-filtro-turno')?.value ?? '';
 
   // Poblar select de naves
-  const navesLista = [...new Set(CONDUCTORES.map(c => (c.nave || '').toUpperCase()).filter(Boolean))].sort();
+  const deLaNave = CONDUCTORES.filter(c => enNaveVisible(c.nave));   // la elegida en la cabecera
+  const navesLista = [...new Set(deLaNave.map(c => (c.nave || '').toUpperCase()).filter(Boolean))].sort();
   const naveSelect = document.getElementById('cond-filtro-nave');
   if (naveSelect) {
     const valActual = naveSelect.value;
     naveSelect.innerHTML = '<option value="">Todas las naves</option>' +
       navesLista.map(n => `<option value="${esc(n)}" ${n === valActual ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    naveSelect.style.display = navesLista.length > 1 ? '' : 'none';
   }
 
   // Resumen bajo el título
-  const total = CONDUCTORES.length;
-  const sociedades = new Set(CONDUCTORES.map(c => c.sociedad || '').filter(Boolean));
-  const sinTurno = CONDUCTORES.filter(c => !c.turno).length;
+  const total = deLaNave.length;
+  const sociedades = new Set(deLaNave.map(c => c.sociedad || '').filter(Boolean));
+  const sinTurno = deLaNave.filter(c => !c.turno).length;
   const resumen = document.getElementById('cond-resumen');
   if (resumen) {
-    resumen.textContent = `${total} conductores · ${navesLista.length} naves · ${sociedades.size} sociedades · ${sinTurno} sin turno`;
+    resumen.textContent = `${total} conductores · ${navesLista.length} nave${navesLista.length === 1 ? '' : 's'} · ${sociedades.size} sociedades · ${sinTurno} sin turno`;
   }
 
   // Filtrado
-  const visible = CONDUCTORES.filter(c => {
+  const visible = deLaNave.filter(c => {
     const matchFiltro = !filtro ||
       (c.nombre || '').toUpperCase().includes(filtro) ||
       (c.dni || '').toUpperCase().includes(filtro) ||
       String(c.numUsuario).includes(filtro) ||
       (c.sociedad || '').toUpperCase().includes(filtro) ||
       (c.nave || '').toUpperCase().includes(filtro);
-    const matchNave  = !filtroNave || (c.nave || '').toUpperCase() === filtroNave;
+    const matchNave  = !filtroNave || !navesLista.includes(filtroNave) || (c.nave || '').toUpperCase() === filtroNave;
     const matchTurno = filtroTurno === '' || String(c.turno || 0) === filtroTurno;
     return matchFiltro && matchNave && matchTurno;
   }).sort((a, b) =>
@@ -286,9 +288,10 @@ function exportarConductoresPDF() {
   y = 36;
 
   // ── Stats ─────────────────────────────────────────────────────────────────
-  const totalCond  = CONDUCTORES.length;
-  const navesSet   = [...new Set(CONDUCTORES.map(c => c.nave || 'Sin nave').filter(Boolean))].sort();
-  const sociedades = [...new Set(CONDUCTORES.map(c => c.sociedad || '').filter(Boolean))];
+  const listaCond  = CONDUCTORES.filter(c => enNaveVisible(c.nave));
+  const totalCond  = listaCond.length;
+  const navesSet   = [...new Set(listaCond.map(c => c.nave || 'Sin nave').filter(Boolean))].sort();
+  const sociedades = [...new Set(listaCond.map(c => c.sociedad || '').filter(Boolean))];
 
   const statW = (CW - 8) / 3;
   const statsData = [
@@ -336,7 +339,7 @@ function exportarConductoresPDF() {
 
   // ── Datos por nave ────────────────────────────────────────────────────────
   const porNave = {};
-  CONDUCTORES.forEach(c => {
+  listaCond.forEach(c => {
     const nave = c.nave || 'Sin nave';
     if (!porNave[nave]) porNave[nave] = [];
     porNave[nave].push(c);
@@ -456,7 +459,7 @@ function exportarFlotaPDF() {
 
   // ── Stats (igual que el panel de administración en pantalla) ───────────────
   let total = 0, restringidos = 0, alquiler = 0, bloqueados = 0, itvAlerta = 0;
-  GRUPOS.forEach(g => g.vehiculos.forEach(v => {
+  gruposVisibles().forEach(g => g.vehiculos.forEach(v => {
     if (v.archivado) return;
     total++;
     if (v.restringido) restringidos++;
@@ -517,7 +520,7 @@ function exportarFlotaPDF() {
   }
 
   // ── Datos por nave (solo vehículos activos, sin dar de baja) ────────────────
-  GRUPOS.forEach(grupo => {
+  gruposVisibles().forEach(grupo => {
     const activos = grupo.vehiculos.filter(v => !v.archivado);
     if (!activos.length) return;
 

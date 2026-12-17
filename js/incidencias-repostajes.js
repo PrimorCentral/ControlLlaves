@@ -402,6 +402,7 @@ async function cargarTabRepostajes() {
     if (!json.ok) throw new Error(json.error || 'Error en Sheets');
     // Filtrar por estado y por referencia de ticket en cliente 
     repostajesCache = (json.filas || [])
+      .filter(f => puedeVerVehiculo(f.matricula))
       .filter(f => {
         const est = (f.estado||'').toUpperCase();
         if (!estado) return true;
@@ -540,7 +541,7 @@ function cerrarModalResumenMensual() {
 function _vehiculosActivosEnMes(anioMes /* 'YYYY-MM' */) {
   const lista = [];
   const vistos = new Set();
-  GRUPOS.forEach(g => {
+  gruposVisibles().forEach(g => {
     g.vehiculos.forEach(v => {
       if (vistos.has(v.matricula)) return;
       // Si no está archivado, siempre cuenta.
@@ -1475,7 +1476,7 @@ async function cargarTabIncidencias() {
     const json = await resp.json();
     if (!json.ok) throw new Error(json.error || 'Error en Sheets');
     // Filtrar por estado en cliente 
-    incidenciasCache = (json.filas || []).filter(f => !estado || (f.estado||'').toUpperCase() === estado);
+    incidenciasCache = (json.filas || []).filter(f => puedeVerVehiculo(f.matricula)).filter(f => !estado || (f.estado||'').toUpperCase() === estado);
     renderTabIncidencias();
   } catch(e) {
     tbody.innerHTML = `<tr><td colspan="6" class="hist-empty">Error al cargar: ${e.message}</td></tr>`;

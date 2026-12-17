@@ -4,7 +4,7 @@
 // · A la izquierda, una barra de iconos: Cuadrante e Incidencias se abren
 //   directamente (y «Otra nave», para quien no ve toda la flota); Flota, Personal, Registros y Admin abren un submenú al pasar el ratón
 //   (o al pulsar, en pantallas táctiles y con el teclado).
-// · Arriba, una cabecera con el turno, la fecha, los asignados, la hora y el usuario.
+// · Arriba, una cabecera con el turno, la fecha, los asignados, la hora, el usuario y su nave (js/nave.js).
 // · Cada uno ve solo lo que sus permisos le dejan (js/permisos.js). Si en un grupo
 //   solo puede abrir una cosa, el botón la abre sin submenú.
 // · Las secciones son las pestañas de siempre (#modal-admin), que en el ordenador
@@ -65,7 +65,7 @@
     </div>
     <span class="mc-hora" data-hora></span>
     <div class="mc-usu">
-      <div><strong data-usu></strong><small><span data-nave></span><span data-sesion></span></small></div>
+      <div><strong data-usu></strong><small><span data-sesion></span></small></div>
       <button type="button" data-clave title="Cambiar mi clave" aria-label="Cambiar mi clave">${icono('clave', 18)}</button>
       <button type="button" data-salir title="Cerrar sesión" aria-label="Cerrar sesión">${icono('salir', 19)}</button>
     </div>`;
@@ -261,9 +261,8 @@
     poner('[data-asig]', texto('stat-asignados')); poner('[data-total]', texto('stat-total'));
     poner('[data-hora]', texto('sb-clock-time').slice(0, 5));
     poner('[data-usu]', usuarioActual ? usuarioActual.nombre || '' : '');
-    poner('[data-nave]', usuarioActual ? usuarioActual.rol || '' : '');
     const s = $('session-countdown');
-    poner('[data-sesion]', s && s.textContent ? ' · ' + s.textContent : '');
+    poner('[data-sesion]', s && s.textContent ? s.textContent : '');
     c('[data-sesion]').className = s ? s.className.replace('session-countdown', '').trim() : '';
   }
   cab.querySelectorAll('[data-turno-cab]').forEach(b => {

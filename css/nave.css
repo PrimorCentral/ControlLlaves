@@ -1,0 +1,26 @@
+/* FLOTA PRIMOR · css/nave.css — Selector de nave de la cabecera (js/nave.js) */
+#nave-vent { display: none; }
+#nave-movil { width: 100%; min-height: 40px; padding: 7px 9px; border: 1.5px solid #3a3a5a; border-radius: 7px; background: #242440; color: #f5f5f5; font: 700 14px 'Barlow', sans-serif; }
+#nave-movil:disabled { opacity: 1; appearance: none; }
+@media (min-width: 769px) {
+  #menu-cab #nave-boton { display: flex; align-items: center; gap: 8px; height: 36px; margin: 0 4px; padding: 0 10px 0 12px; border: 1px solid rgba(255,255,255,.24); border-radius: 8px; background: rgba(255,255,255,.1); color: #fff; font: 800 13.5px 'Barlow', sans-serif; text-transform: uppercase; }
+  #menu-cab #nave-boton[hidden] { display: none; }
+  #nave-boton s { text-decoration: none; white-space: pre; }
+  #menu-cab #nave-boton:hover { background: rgba(255,255,255,.18); }
+  #menu-cab #nave-boton:disabled { padding-right: 12px; border-color: transparent; background: none; cursor: default; }
+  #menu-cab #nave-boton.ab { background: #fff; color: #1a1a2e; }
+  #nave-vent { display: block; visibility: hidden; position: fixed; top: 58px; right: 8px; z-index: 1800; width: 310px; padding-bottom: 8px; background: #fff; border-radius: 14px; box-shadow: 0 18px 50px rgba(10,14,30,.4); font-family: 'Barlow', sans-serif; overflow: hidden; }
+  #nave-vent.ver { visibility: visible; }
+  #nave-vent h2 { display: flex; align-items: baseline; justify-content: space-between; margin: 0; padding: 14px 18px 10px; font-size: 15px; font-weight: 800; color: #0E1726; }
+  #nave-vent button { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 11px 18px; border: none; background: none; font: 800 14.5px 'Barlow', sans-serif; color: #0E1726; text-align: left; cursor: pointer; outline: none; }
+  #nave-vent button:hover, #nave-vent button:focus-visible { background: #F1F4F8; }
+  #nave-vent button.on { background: #FDF0F0; }
+  #nave-vent button.on:focus-visible { box-shadow: inset 3px 0 0 #e84545; }
+  #nave-vent button.todas { margin-top: 6px; padding-top: 13px; border-top: 1px solid #E3E7EE; }
+  #nave-vent i { width: 14px; font-style: normal; font-weight: 900; color: #C92A2A; }
+  #nave-vent b { flex: 1; font-weight: 800; }
+  #nave-vent small { font-size: 12.5px; font-weight: 600; color: #5B6576; }
+  #nave-vent em { margin-left: 8px; padding: 2px 7px; border-radius: 6px; background: #E9EDF3; color: #3A4456; font: 800 11px 'Barlow', sans-serif; }
+}
+@media (min-width: 769px) and (max-width: 1180px) { #nave-boton s, #nave-boton svg:first-child { display: none; } }
+@media print { #nave-vent { display: none !important; } }

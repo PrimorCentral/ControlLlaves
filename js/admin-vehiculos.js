@@ -68,7 +68,7 @@ function renderAdminVehiculos() {
   // ── Aviso de ITV (caducadas, ≤60 días o sin fecha) ─────────────────────────
   const itvAlertas = [];
   GRUPOS.forEach((grupo, gi) => grupo.vehiculos.forEach((v, vi) => {
-    if (v.archivado) return;
+    if (v.archivado || !puedeVerNave(grupo.nombre)) return;
     const info = _admItvInfo(v, hoy);
     if (info.cls !== 'ok') itvAlertas.push({ v, gi, vi, info });
   }));
@@ -95,11 +95,12 @@ function renderAdminVehiculos() {
 
   // ── Barra de filtros ──────────────────────────────────────────────────────
   const activosDe = g => g.vehiculos.filter(v => !v.archivado).length;
-  const totalActivos = GRUPOS.reduce((s, g) => s + activosDe(g), 0);
-  const totalBajas = GRUPOS.reduce((s, g) => s + g.vehiculos.filter(v => v.archivado).length, 0);
-  if (_admVehNave && !GRUPOS.some(g => g.nombre === _admVehNave)) _admVehNave = '';
-  const seg = [`<button type="button" class="${_admVehNave===''?'on':''}" onclick="filtrarNaveVehiculos('')">Todas · ${totalActivos}</button>`]
-    .concat(GRUPOS.map((g, gi) => !g.vehiculos.length ? '' :
+  const grupos = gruposVisibles();   // los de la nave elegida en la cabecera
+  const totalActivos = grupos.reduce((s, g) => s + activosDe(g), 0);
+  const totalBajas = grupos.reduce((s, g) => s + g.vehiculos.filter(v => v.archivado).length, 0);
+  if (_admVehNave && !grupos.some(g => g.nombre === _admVehNave)) _admVehNave = '';
+  const seg = grupos.length === 1 ? `<button type="button" class="on">${esc(grupos[0].nombre)} · ${totalActivos}</button>` : [`<button type="button" class="${_admVehNave===''?'on':''}" onclick="filtrarNaveVehiculos('')">Todas · ${totalActivos}</button>`]
+    .concat(GRUPOS.map((g, gi) => !g.vehiculos.length || !puedeVerNave(g.nombre) ? '' :
       `<button type="button" class="${_admVehNave===g.nombre?'on':''}" onclick="filtrarNaveVehiculos(GRUPOS[${gi}].nombre)">${esc(g.nombre)} · ${activosDe(g)}</button>`)).join('');
 
   html += `<div class="adm-card">
@@ -133,7 +134,7 @@ function _admFilasVehiculos(hoy) {
   const q = _admVehBusqueda.trim().toUpperCase();
   let filas = '';
   GRUPOS.forEach((grupo, gi) => {
-    if (_admVehNave && grupo.nombre !== _admVehNave) return;
+    if (!puedeVerNave(grupo.nombre) || (_admVehNave && grupo.nombre !== _admVehNave)) return;
     grupo.vehiculos.forEach((v, vi) => {
       if (v.archivado && !_admVehVerBajas) return;
       if (q && ![v.matricula, v.tipo, v.nota, v.sociedad, grupo.nombre].some(x => (x||'').toUpperCase().includes(q))) return;
@@ -215,7 +216,7 @@ function renderAdminStats() {
   const hoy = new Date(); hoy.setHours(0,0,0,0);
   let total=0, restringidos=0, alquiler=0, bloqueados=0, itvAlerta=0, bajas=0;
   const proveedores = new Set();
-  GRUPOS.forEach(g => g.vehiculos.forEach(v => {
+  gruposVisibles().forEach(g => g.vehiculos.forEach(v => {
     if (v.archivado) { bajas++; return; }
     total++;
     if (v.restringido) restringidos++;

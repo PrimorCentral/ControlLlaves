@@ -679,7 +679,7 @@ async function cargarReasignaciones() {
     const url = `${API_URL}?accion=cargarReasignaciones&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&matricula=${encodeURIComponent(filtroM)}`;
     const resp = await fetch(url, { redirect:'follow' });
     const json = await resp.json();
-    reasigCache = json.filas || [];
+    reasigCache = (json.filas || []).filter(f => puedeVerVehiculo(f.matricula));
     renderReasignaciones();
   } catch(e) {
     tbody.innerHTML = `<tr><td colspan="9" class="hist-empty">Error: ${e.message}</td></tr>`;
@@ -807,7 +807,7 @@ async function cargarLog() {
     const url = `${API_URL}?accion=cargarLog&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&filtroUsuario=${encodeURIComponent(filtroU)}`;
     const resp = await fetch(url, { redirect:'follow' });
     const json = await resp.json();
-    logCache = json.filas || [];
+    logCache = (json.filas || []).filter(f => puedeVerVehiculo(f.matricula));
     renderLog();
   } catch(e) {
     tbody.innerHTML = `<tr><td colspan="9" class="hist-empty">Error: ${e.message}</td></tr>`;

@@ -213,7 +213,7 @@ async function quitarHabitual(matricula, numUsuario) {
 // ════════════════════════════════════════════════════════════════════════════
 function _asigVehiculos() {
   const lista = [];
-  GRUPOS.forEach(g => g.vehiculos.forEach(v => {
+  gruposVisibles().forEach(g => g.vehiculos.forEach(v => {
     if (!v.archivado) lista.push({ matricula: String(v.matricula).toUpperCase(), tipo: v.tipo || '', grupo: g.nombre || '', restringido: !!v.restringido, bloqueado: !!v.bloqueado });
   }));
   return lista;
@@ -237,7 +237,7 @@ function renderAdminAsignaciones() {
 
   // Indicadores
   const conHab = vehiculos.filter(v => habitualesDeMatricula(v.matricula).length > 0).length;
-  const sinTurno = CONDUCTORES.filter(c => !c.turno).length;
+  const sinTurno = CONDUCTORES.filter(c => !c.turno && enNaveVisible(c.nave)).length;
   if (statsEl) statsEl.innerHTML = `
     <div class="adm-kpi"><span class="adm-kpi-label">Matrículas</span><span class="adm-kpi-num">${vehiculos.length}</span><span class="adm-kpi-sub">activas en la flota</span></div>
     <div class="adm-kpi"><span class="adm-kpi-label">Con habituales</span><span class="adm-kpi-num">${conHab}</span><span class="adm-kpi-sub">en algún turno</span></div>

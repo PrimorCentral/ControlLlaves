@@ -1,0 +1,8 @@
+/* FLOTA PRIMOR · css/tarjetas.css — Tarjetas gasoil (js/tarjetas.js). Lo demás es el estilo de Talleres y Conductores. */
+.usu-ops.tarj-ops { grid-template-columns: repeat(5, 1fr); }
+@media (max-width: 600px) { .usu-ops.tarj-ops { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 769px) {
+  #tab-panel-tarjetas.active > .cond-card { flex: 1 1 auto; min-height: 0; }
+  #tab-panel-tarjetas .cond-toolbar, #tab-panel-tarjetas .cond-pie { flex-shrink: 0; }
+  #admin-lista-tarjetas { overflow: auto !important; }
+}

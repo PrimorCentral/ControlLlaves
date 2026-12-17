@@ -12,7 +12,7 @@
 //   se ven como una página al lado de la barra (css/menu.css). Incidencias activas, igual.
 // · En el móvil (768 px o menos) no sale nada de esto: sigue la barra lateral.
 //   Por eso la barra lateral no se quita, solo se esconde: la cabecera copia de
-//   ella los datos (turno, sesión, reloj…) y le pasa los cambios.
+//   ella los datos (turno, fecha, reloj…) y le pasa los cambios.
 // ════════════════════════════════════════════════════════════════════════════
 (function () {
   const ICONOS = {
@@ -38,7 +38,7 @@
     { id: 'personal', txt: 'Personal', sub: [['conductores', 'Conductores'], ['asignaciones', 'Choferes habituales y turnos']] },
     { id: 'registros', txt: 'Registros', sub: [['historial', 'Historial del cuadrante'], ['log', 'Órdenes de trabajo impresas'],
       ['reasignaciones', 'Reasignaciones'], ['incidencias', 'Todas las incidencias'], ['repostajes', 'Repostajes']] },
-    { id: 'admin', txt: 'Admin', titulo: 'Administración', sub: [['responsables', 'Usuarios y permisos'], ['activos', 'Usuarios conectados'], ['config', 'Configuración']] }
+    { id: 'admin', txt: 'Admin', titulo: 'Administración', sub: [['responsables', 'Usuarios y permisos'], ['activos', 'Usuarios conectados'], ['tarjetas', 'Tarjetas gasoil'], ['config', 'Configuración']] }
   ];
   const permitidas = g => g.sub.filter(([t]) => tienePermiso(...PERMISOS_PESTANAS[t]));
   const $ = id => document.getElementById(id);
@@ -58,7 +58,6 @@
       <span class="mc-asig"><b data-asig>0</b> asignados de <b data-total>0</b></span>
     </div>
     <span class="mc-hueco"></span>
-    <span data-sesion></span>
     <span class="mc-hora" data-hora></span>
     <div class="mc-usu">
       <span class="mc-num"><strong data-usu></strong>${icono('personal', 15)}</span>
@@ -277,9 +276,6 @@
     poner('[data-usu]', usuarioActual ? usuarioActual.numUsuario || usuarioActual.nombre || '' : '');
     const n = c('.mc-num'), nombre = usuarioActual ? usuarioActual.nombre || '' : '';
     if (n.title !== nombre) n.title = nombre;
-    const s = $('session-countdown');
-    poner('[data-sesion]', s && s.textContent ? s.textContent : '');
-    c('[data-sesion]').className = s ? s.className.replace('session-countdown', '').trim() : '';
   }
   cab.querySelectorAll('[data-turno-cab]').forEach(b => {
     b.onclick = () => { document.querySelector(`.sidebar .turno-btn[data-turno="${b.dataset.turnoCab}"]`).click(); pintarCabecera(); };

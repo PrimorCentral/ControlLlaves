@@ -47,6 +47,7 @@ const CATALOGO_PERMISOS = [
     ['panel_historial',    'Historial, log y reasignaciones', 'Consultar, exportar y eliminar'],
     ['panel_incidencias',  'Incidencias y repostajes', 'Listados completos y eliminar'],
     ['panel_usuarios',     'Usuarios y permisos', 'Crear, editar y dar permisos'],
+    ['panel_tarjetas',     'Tarjetas gasoil', 'Ver y cambiar el número, la ubicación y la caducidad'],
     ['panel_config',       'Configuración', 'Correos, rutas y contraseñas'] ] }
 ];
 const PERMISOS_CLAVES = CATALOGO_PERMISOS.flatMap(g => g.items.map(i => i[0]));
@@ -79,7 +80,7 @@ const PERMISOS_PESTANAS = {
   vehiculos: ['panel_vehiculos'], conductores: ['panel_conductores'], asignaciones: ['panel_asignaciones'], talleres: ['panel_talleres'],
   historial: ['panel_historial'], log: ['panel_historial'], reasignaciones: ['panel_historial'],
   incidencias: ['panel_incidencias'], repostajes: ['panel_incidencias', 'gasoil_manual'],
-  responsables: ['panel_usuarios'], activos: ['panel_usuarios'], config: ['panel_config']
+  responsables: ['panel_usuarios'], activos: ['panel_usuarios'], tarjetas: ['panel_tarjetas'], config: ['panel_config']
 };
 function puedeAbrirPanel() { return Object.values(PERMISOS_PESTANAS).some(p => tienePermiso(...p)); }
 
@@ -136,6 +137,7 @@ function avisoSinPermiso() { mostrarToast('No tienes permiso para hacer esto. P�
     panel_vehiculos:    ['toggleRestringido', 'eliminarVehiculo', 'desarchivarVehiculo', 'abrirModalNuevoVehiculo', 'confirmarNuevoVehiculo', 'moverVehiculoOrden'],
     panel_talleres:     ['abrirFichaTaller'],
     panel_usuarios:     ['abrirFichaUsuario'],
+    panel_tarjetas:     ['abrirFichaTarjeta'],
     panel_config:       ['abrirLoginConfig']
   };
   Object.entries(reglas).forEach(([permiso, fns]) => fns.forEach(fn => {

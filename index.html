@@ -518,6 +518,7 @@
       <div class="admin-nav-grupo">Sistema</div>
       <button class="admin-tab" id="tab-btn-responsables" onclick="cambiarTab('responsables')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3"/></svg><span>Usuarios y permisos</span></button>
       <button class="admin-tab" id="tab-btn-activos" onclick="cambiarTab('activos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Usuarios activos</span></button>
+      <button class="admin-tab" id="tab-btn-tarjetas" onclick="cambiarTab('tarjetas')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M7 15h4"/></svg><span>Tarjetas gasoil</span></button>
       <button class="admin-tab" id="tab-btn-config" onclick="abrirLoginConfig()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4"/></svg><span>Configuración</span></button>
       </nav>
       <button class="btn-cerrar-admin" onclick="cerrarAdmin()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Cerrar panel</span></button>
@@ -615,6 +616,38 @@
         </div>
         <div class="adm-table-wrap" id="admin-lista-talleres"></div>
         <div class="cond-pie" id="tall-pie"></div>
+      </div>
+    </div>
+
+    <!-- TAB: TARJETAS GASOIL (js/tarjetas.js) -->
+    <div class="admin-tab-panel" id="tab-panel-tarjetas">
+      <div class="adm-page-head">
+        <div>
+          <h1>Tarjetas gasoil</h1>
+          <p id="tarj-resumen">—</p>
+        </div>
+        <div class="adm-page-actions">
+          <button class="adm-btn adm-btn-primary" onclick="abrirFichaTarjeta()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Añadir tarjeta</button>
+        </div>
+      </div>
+      <div class="adm-card cond-card">
+        <div class="adm-toolbar cond-toolbar">
+          <label class="adm-search cond-search">
+            <svg class="adm-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span class="adm-sr">Buscar tarjeta</span>
+            <input type="text" id="tarj-filtro" placeholder="Buscar por tarjeta, ubicación o últimas cifras…" oninput="renderAdminTarjetas()" autocomplete="off">
+          </label>
+          <div class="adm-toolbar-right">
+            <label class="adm-sr" for="tarj-filtro-estado">Filtrar por estado</label>
+            <select id="tarj-filtro-estado" class="cond-select" onchange="renderAdminTarjetas()">
+              <option value="">Activas y de baja</option>
+              <option value="activas">Solo activas</option>
+              <option value="baja">Solo de baja</option>
+            </select>
+          </div>
+        </div>
+        <div class="adm-table-wrap" id="admin-lista-tarjetas"></div>
+        <div class="cond-pie" id="tarj-pie"></div>
       </div>
     </div>
 
@@ -2407,6 +2440,8 @@
 <script src="js/mantenimiento.js"></script>
 <link rel="stylesheet" href="css/talleres.css">
 <script src="js/talleres.js"></script>
+<link rel="stylesheet" href="css/tarjetas.css">
+<script src="js/tarjetas.js"></script>
 <link rel="stylesheet" href="css/permisos.css">
 <script src="js/permisos.js"></script>
 <!-- Ajustes para móvil: debe ser la última hoja de estilos -->

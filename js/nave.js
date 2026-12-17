@@ -49,6 +49,7 @@ function naveElegida() {
     renderAdminVehiculos();
     renderAdminConductores();
     renderAdminAsignaciones();
+    renderAdminTarjetas();
     if (responsablesCache.length) renderAdminResponsables();
     if (document.getElementById('tab-btn-activos').classList.contains('active')) cargarUsuariosActivos();
     buscadas.forEach(f => window[f]());

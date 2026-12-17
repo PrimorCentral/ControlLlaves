@@ -19,7 +19,7 @@ function renderListaRecibirLlaves() {
 
   // Vehículos con operario asignado y sin resp_recibe aún
   const pendientes = [];
-  GRUPOS.forEach(g => g.vehiculos.forEach(v => {
+  gruposVisibles().forEach(g => g.vehiculos.forEach(v => {
     const d = getDato(v.matricula);
     if (d.operario && d.operario.trim() && !(d.resp_recibe && d.resp_recibe.trim())) {
       pendientes.push({ v, d });
@@ -115,7 +115,7 @@ async function confirmarRecibirLlave(matricula) {
 // Devuelve una lista plana { matricula, tipo } de todos los vehículos de la flota
 function listaMatriculasRepostaje() {
   const lista = [];
-  GRUPOS.forEach(g => g.vehiculos.forEach(v => lista.push({ matricula: v.matricula, tipo: v.tipo })));
+  gruposVisibles().forEach(g => g.vehiculos.forEach(v => lista.push({ matricula: v.matricula, tipo: v.tipo })));
   return lista;
 }
 
@@ -521,7 +521,7 @@ async function cargarRepostajesPendientes() {
   try {
     const resp = await fetch(API_URL + '?accion=cargarRepostajesPendientes&_t=' + Date.now(), { redirect: 'follow', cache: 'no-store' });
     const json = await resp.json();
-    renderListaRepostajesPendientes(json.ok ? (json.filas||[]) : []);
+    renderListaRepostajesPendientes((json.ok ? (json.filas||[]) : []).filter(f => puedeVerVehiculo(f.matricula)));
   } catch (e) {
     lista.innerHTML = `<div style="text-align:center;padding:40px;color:#e84545;font-size:13px">⚠️ Error al cargar los repostajes pendientes</div>`;
   }
@@ -599,7 +599,7 @@ async function actualizarBotonIncidenciasPendientes() {
   try {
     const resp = await fetch(`${API_URL}?accion=cargarIncidencias&_t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' });
     const json = await resp.json();
-    const pendientes = (json.ok ? (json.filas||[]) : []).filter(f => (f.estado||'').toUpperCase() !== 'COMPLETADO');
+    const pendientes = (json.ok ? (json.filas||[]) : []).filter(f => (f.estado||'').toUpperCase() !== 'COMPLETADO' && puedeVerVehiculo(f.matricula));
     if (pendientes.length > 0) {
       btn.classList.add('btn-incidencias-alerta');
       btn.textContent = `⚠️ ${pendientes.length} incidencia${pendientes.length === 1 ? '' : 's'} activa${pendientes.length === 1 ? '' : 's'}`;
@@ -698,7 +698,7 @@ async function cargarIncidenciasPendientesModal() {
 
     const resp = await fetch(url, { redirect: 'follow', cache: 'no-store' });
     const json = await resp.json();
-    const todas = json.ok ? (json.filas||[]) : [];
+    const todas = (json.ok ? (json.filas||[]) : []).filter(f => puedeVerVehiculo(f.matricula));
     const filtradas = incidPendModalState.verResueltas
       ? todas.filter(f => (f.estado||'').toUpperCase() === 'COMPLETADO')
       : todas.filter(f => (f.estado||'').toUpperCase() !== 'COMPLETADO');

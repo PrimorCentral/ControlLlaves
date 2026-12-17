@@ -62,6 +62,19 @@ function tienePermiso(...claves) {
   return claves.some(k => p[k] === true);
 }
 
+// ── Naves que ve cada usuario ────────────────────────────────────────────────
+// Se guardan con sus permisos (permisos.naves = ['PTA', 'LIBIAO']). Sin lista, las ve todas;
+// un administrador, siempre todas. Afecta al cuadrante, su impresión, las llaves, los
+// repostajes y las incidencias activas. El Panel Admin enseña siempre toda la flota.
+function navesVisibles() {
+  const n = !usuarioActual || usuarioEsAdmin() ? null : (usuarioActual.permisos || {}).naves;
+  return Array.isArray(n) && n.length ? n.map(x => String(x).toUpperCase()) : null;
+}
+function puedeVerNave(nombre) { const n = navesVisibles(); return !n || n.includes(String(nombre || '').toUpperCase()); }
+function gruposVisibles() { return navesVisibles() ? GRUPOS.filter(g => puedeVerNave(g.nombre)) : GRUPOS; }
+/** De un vehículo que ya no está en la flota no se sabe la nave: no se esconde. */
+function puedeVerVehiculo(matricula) { const n = _registroGrupoActual(matricula); return !n || puedeVerNave(n); }
+
 // Pestañas del panel y el permiso que abre cada una
 const PERMISOS_PESTANAS = {
   vehiculos: ['panel_vehiculos'], conductores: ['panel_conductores'], asignaciones: ['panel_asignaciones'], talleres: ['panel_talleres'],

@@ -30,6 +30,9 @@ function _usuNaves() {
   return [...n].filter(Boolean);
 }
 
+/** Naves que ve (lista vacía = todas). */
+function _usuNavesDe(r) { const n = r && (r.permisos || {}).naves; return Array.isArray(n) ? n.map(x => String(x).toUpperCase()) : []; }
+
 function renderAdminResponsables() {
   const lista = document.getElementById('admin-lista-responsables');
   if (!lista) return;
@@ -59,7 +62,7 @@ function renderAdminResponsables() {
         <td><button type="button" class="cond-nombre">${esc(r.nombre || '—')}</button></td>
         <td class="adm-mat cond-dni">${esc(r.numUsuario)}</td>
         <td><span class="usu-rol${adm ? ' admin' : ''}">${adm ? 'Administrador' : 'Responsable'}</span></td>
-        <td>${esc(r.rol || '—')}</td>
+        <td>${esc(r.rol || '—')}${adm ? '' : `<span class="usu-ve">${_usuNavesDe(r).length ? 'Ve: ' + esc(_usuNavesDe(r).join(', ')) : 'Ve todas'}</span>`}</td>
         <td>${adm ? 'Acceso a todo' : `${n} de ${PERMISOS_CLAVES.length}`}</td>
         <td>${r.externo ? '🌍 También desde fuera' : 'Solo en el trabajo'}</td>
         <td><span class="adm-pill ${r.activo === false ? 'na' : 'ok'}">${r.activo === false ? 'Inactivo' : 'Activo'}</span></td>
@@ -104,6 +107,9 @@ function abrirFichaUsuario(num) {
             ${r ? '' : '<label class="cond-campo"><span>Contraseña *</span><input type="text" class="inp-clave" name="clave" placeholder="Mínimo 4 caracteres" autocomplete="off" data-lpignore="true" data-1p-ignore="true"></label>'}
             <div><span class="cond-ficha-lbl">Rol</span><div class="usu-ops">${op('rol', 'admin', 'Administrador', adm, !usuarioEsAdmin())}${op('rol', 'resp', 'Responsable', !adm)}</div></div>
             <div><span class="cond-ficha-lbl">Nave *</span><div class="usu-ops">${_usuNaves().map(n => op('nave', n, n, n === nave)).join('')}</div></div>
+            <div data-naves><span class="cond-ficha-lbl">Naves que ve</span><div class="usu-ops">
+              <label class="ancho"><input type="checkbox" name="veTodas"${_usuNavesDe(r).length ? '' : ' checked'}><span>Todas</span></label>
+              ${_usuNaves().map(n => `<label><input type="checkbox" data-ve="${esc(n)}"${_usuNavesDe(r).includes(n) ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('')}</div></div>
             ${check(`name="activo"${!r || r.activo !== false ? ' checked' : ''}${soyYo ? ' disabled' : ''}`, 'Activo', 'Puede entrar en la app')}
             ${check(`name="externo"${r && r.externo ? ' checked' : ''}`, 'Usuario externo', 'Puede entrar también desde fuera del trabajo')}
             ${r ? '<button type="button" class="adm-btn" data-clave>Cambiar contraseña</button>' : ''}
@@ -136,6 +142,7 @@ function abrirFichaUsuario(num) {
     const esAdm = form.elements.rol.value === 'admin';
     ov.querySelector('[data-admin]').hidden = !esAdm;
     ov.querySelector('[data-resp]').hidden = esAdm;
+    ov.querySelector('[data-naves]').hidden = esAdm;
     ov.querySelectorAll('.usu-grupo').forEach(s => { s.querySelector('[data-todo]').textContent = marcas(s).every(c => c.checked) ? 'Quitar todo' : 'Marcar todo'; });
     form.querySelector('.tall-error').hidden = true;
   };
@@ -150,6 +157,10 @@ function abrirFichaUsuario(num) {
     refrescar();
     mostrarToast(`Copiados los permisos de ${de.nombre}. Falta guardar.`, 'info');
   };
+  // Naves: o «Todas» o las que se marquen; sin ninguna, vuelve a «Todas»
+  const ve = [...form.querySelectorAll('[data-ve]')], todas = form.elements.veTodas;
+  todas.onchange = () => { ve.forEach(c => { c.checked = false; }); todas.checked = true; };
+  ve.forEach(c => { c.onchange = () => { todas.checked = !ve.some(x => x.checked); }; });
   form.addEventListener('change', refrescar);
   form.addEventListener('input', () => { form.querySelector('.tall-error').hidden = true; });
   refrescar();
@@ -187,6 +198,8 @@ async function _usuGuardar(form) {
     admin: el.rol.value === 'admin', activo: el.activo.checked, externo: el.externo.checked,
     permisos: Object.fromEntries([...form.querySelectorAll('[data-perm]:checked')].map(c => [c.dataset.perm, true]))
   };
+  const naves = [...form.querySelectorAll('[data-ve]:checked')].map(c => c.dataset.ve);
+  if (naves.length && !u.admin) u.permisos.naves = naves;
   if (!u.nombre) { el.nombre.focus(); return fallo('El nombre es obligatorio.'); }
   if (!u.numUsuario) { el.num.focus(); return fallo('El Nº de usuario es obligatorio.'); }
   if (!u.rol) return fallo('Elige la nave.');
@@ -223,6 +236,8 @@ function _usuResumenCambios(antes, u) {
   if ((antes.activo !== false) !== u.activo) c.push(u.activo ? 'activado' : 'desactivado');
   if (!!antes.externo !== u.externo) c.push(u.externo ? 'puede entrar desde fuera' : 'ya no entra desde fuera');
   if (String(antes.rol || '') !== u.rol) c.push('nave ' + u.rol);
+  const ve = p => _usuNavesDe({ permisos: p }).join(', ') || 'todas las naves';
+  if (ve(antes.permisos) !== ve(u.permisos)) c.push('ve ' + ve(u.permisos));
   const mas = PERMISOS_CLAVES.filter(k => tiene(k) && !tenia(k)).map(tit), menos = PERMISOS_CLAVES.filter(k => !tiene(k) && tenia(k)).map(tit);
   if (mas.length) c.push('da: ' + mas.join(', '));
   if (menos.length) c.push('quita: ' + menos.join(', '));

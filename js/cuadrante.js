@@ -787,7 +787,7 @@ function renderTabla() {
   const cuadranteBloqueado = !esFechaHoy() && !cuadranteDesbloqueadoPorAdmin;
 
   let asignados = 0, total = 0;
-  GRUPOS.forEach(g => g.vehiculos.forEach(v => {
+  gruposVisibles().forEach(g => g.vehiculos.forEach(v => {
     total++;
     const d = getDato(v.matricula);
     if (d.operario && d.operario.trim()) asignados++;
@@ -1168,7 +1168,7 @@ function _naveEnFecha(matricula, fecha, naveActual) {
 function _gruposParaCuadrante() {
   const n = new Date();
   const hoyStr = `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
-  if (fechaActual >= hoyStr) return GRUPOS;
+  if (fechaActual >= hoyStr) return gruposVisibles();
   const res = GRUPOS.map(g => ({ nombre: g.nombre, vehiculos: [] }));
   GRUPOS.forEach(g => g.vehiculos.forEach(v => {
     const nave = getDato(v.matricula)._grupo || _naveEnFecha(v.matricula, fechaActual, g.nombre);
@@ -1176,7 +1176,7 @@ function _gruposParaCuadrante() {
     if (!destino) { destino = { nombre: nave, vehiculos: [] }; res.push(destino); }
     destino.vehiculos.push(v);
   }));
-  return res.filter(g => g.vehiculos.length);
+  return res.filter(g => g.vehiculos.length && puedeVerNave(g.nombre));
 }
 
 function getDato(matricula) {
@@ -1655,7 +1655,7 @@ function onCellBlur(input) {
 
 function actualizarStats() {
   let asignados = 0;
-  GRUPOS.forEach(g => g.vehiculos.forEach(v => {
+  gruposVisibles().forEach(g => g.vehiculos.forEach(v => {
     const d = getDato(v.matricula);
     if (d.operario && d.operario.trim()) asignados++;
   }));

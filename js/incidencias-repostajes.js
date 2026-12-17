@@ -1778,7 +1778,7 @@ async function imprimirCuadrante() {
     : fechaActual;
 
   const filas = [];
-  GRUPOS.forEach(g => {
+  gruposVisibles().forEach(g => {
     g.vehiculos.forEach(v => {
       if (v.archivado) return;
       const d = getDato(v.matricula);

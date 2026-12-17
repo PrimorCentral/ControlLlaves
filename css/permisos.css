@@ -42,9 +42,12 @@
 .usu-ficha form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .usu-cuerpo { display: flex; min-height: 0; flex: 1; }
 .usu-izq { width: 270px; flex-shrink: 0; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 15px; border-right: 1px solid #d3d8e0; overflow-y: auto; }
+.usu-izq > * { flex-shrink: 0; }
 .usu-der { flex: 1; min-width: 0; padding: 16px 20px; overflow-y: auto; background: #f8f9fb; }
 .usu-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .usu-ops label { position: relative; }
+.usu-ops .ancho { grid-column: 1 / -1; }
+.usu-ve { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: #5b6577; }
 .usu-ops input { position: absolute; opacity: 0; }
 .usu-ops span { display: block; text-align: center; border: 1px solid #c9cfd9; background: #fff; border-radius: 8px; padding: 9px 4px; font-size: 13px; font-weight: 600; color: #34445c; cursor: pointer; }
 .usu-ops span:hover { border-color: #1a1a2e; }

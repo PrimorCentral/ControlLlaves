@@ -101,6 +101,7 @@ async function enviarHeartbeat() {
       Object.assign(usuarioActual, j.sesion);
       aplicarPermisosUI();
       renderTabla();
+      actualizarBotonIncidenciasPendientes();
     }
   } catch(e) {
     // silencioso — no interrumpir la app si falla

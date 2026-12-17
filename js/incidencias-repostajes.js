@@ -962,7 +962,7 @@ async function guardarRegistroManual() {
     cerrarModalRegistroManual();
     await sincronizarRepostajesPendientes();
     await sincronizarRepostajesFecha();
-    if (typeof cargarTabRepostajes === 'function') cargarTabRepostajes();
+    if (LISTAS.repostajes.buscado) cargarTabRepostajes();
     registrarAccion('REPOSTAJE', 'Registro manual de repostaje (ticket antiguo)', `${matricula} · ${fecha} · ${importe}€`);
     mostrarToast(`✓ Registro manual guardado para ${matricula} (${fecha})`, 'success');
   } catch(e) {

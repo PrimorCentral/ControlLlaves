@@ -39,6 +39,7 @@
     ],
     datos: () => historialCache,
     buscar: () => cargarHistorial(),
+    vaciar: () => { historialTodos = historialCache = []; },
     vacio: 'No hay registros con estos filtros.',
     menu: f => [ficha(f), ultimos('historial', 'hist', 'hist-matricula', f, 'Este vehículo, los últimos 30 días')]
   });
@@ -50,6 +51,7 @@
     ],
     datos: () => logCache,
     buscar: () => cargarLog(),
+    vaciar: () => { logCache = []; },
     vacio: 'No hay órdenes impresas con estos filtros.',
     menu: (f, i) => [{ txt: 'Ver la orden de trabajo', hacer: () => verLogOrden(i) }, ficha(f), { txt: 'Eliminar el registro', peligro: 1, hacer: () => eliminarLog(i) }]
   });
@@ -61,6 +63,7 @@
     ],
     datos: () => reasigCache,
     buscar: () => cargarReasignaciones(),
+    vaciar: () => { reasigCache = []; },
     vacio: 'No hay reasignaciones con estos filtros.',
     menu: (f, i) => [ficha(f), { txt: 'Eliminar el registro', peligro: 1, hacer: () => eliminarReasignacion(i) }]
   });
@@ -74,6 +77,7 @@
     ],
     datos: () => incidenciasCache,
     buscar: () => cargarTabIncidencias(),
+    vaciar: () => { incidenciasCache = []; },
     vacio: 'No hay incidencias con estos filtros.',
     menu: (f, i) => [
       resuelta(f) ? { txt: 'Ver cómo se resolvió', hacer: () => verResolucionIncidencia(i) } : { txt: 'Marcar como resuelta', hacer: () => resolverIncidencia(i) },
@@ -98,6 +102,7 @@
     ],
     datos: () => repostajesCache,
     buscar: () => cargarTabRepostajes(),
+    vaciar: () => { repostajesCache = []; repostajesResumen(); },
     vacio: 'No hay repostajes con estos filtros.',
     menu: (f, i) => [
       !resuelta(f) && tienePermiso('gasoil_devolver') && { txt: 'Devolver la tarjeta', hacer: () => abrirDevolucionDirecta(f) },
@@ -121,7 +126,7 @@
   window.confirmarDevolucionDirecta = async function () {
     const r = await orig.apply(this, arguments);
     const activa = id => document.getElementById('tab-btn-' + id).classList.contains('active') && document.getElementById('modal-admin').classList.contains('open');
-    if (activa('repostajes')) cargarTabRepostajes();
+    if (activa('repostajes') && LISTAS.repostajes.buscado) cargarTabRepostajes();
     if (activa('tarjetas')) abrirAdminTarjetas();
     return r;
   };

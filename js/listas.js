@@ -12,6 +12,7 @@
 //   datos:  () => filas ya filtradas      menu: (f, i) => [{ txt, hacer, peligro }]  (lo falso se ignora)
 //   buscar: () => {}  la búsqueda en el servidor, al pulsar «Buscar»   o bien
 //   filtrar: () => {} si ya están todos cargados: los filtros actúan al momento
+//   vaciar: () => {}  olvida lo buscado (solo con buscar): hasta pulsar «Buscar» la tabla está vacía
 //   vacio:  texto cuando no hay filas     defecto: { idDelFiltro: valor } al pulsar «Limpiar»
 // }) y se pinta con listaPintar(id). La i de cada fila es su posición en datos().
 // ════════════════════════════════════════════════════════════════════════════
@@ -41,6 +42,7 @@ function listaPintar(id) {
   const d = LISTAS[id];
   if (!d) return;
   cerrarMenuLista();
+  if (d.buscar && !d.buscado) { listaEnBlanco(id); return; }
   const datos = d.datos(), palabras = _lstNorm(d.q.value).split(/\s+/).filter(Boolean);
   let n = 0;
   const html = datos.map((f, i) => {
@@ -60,7 +62,16 @@ function listaPintar(id) {
 /** Mientras se busca o si falla. */
 function listaAviso(id, txt) {
   const d = LISTAS[id];
+  d.buscado = true;
   d.tbody.innerHTML = `<tr><td colspan="${d.cols.length + 1}" class="lst-vacio">${esc(txt)}</td></tr>`;
+  d.total.textContent = '';
+}
+
+/** Las de Registros no buscan solas: hasta que se pulsa «Buscar» solo se ve esta indicación. */
+function listaEnBlanco(id) {
+  const d = LISTAS[id];
+  if (!d || !d.buscar || d.buscado) return;
+  d.tbody.innerHTML = `<tr><td colspan="${d.cols.length + 1}" class="lst-vacio">Elige los filtros y pulsa «Buscar».</td></tr>`;
   d.total.textContent = '';
 }
 
@@ -73,13 +84,7 @@ function listaLimpiar(id) {
     else el.value = '';
   });
   d.q.value = '';
-  if (d.buscar) d.buscar(); else d.filtrar();
-}
-
-/** Al abrir la sección se busca solo (lo de hoy), sin tener que pulsar «Buscar». */
-function listaAlAbrir(id) {
-  const d = LISTAS[id];
-  if (d && d.buscar && !d.buscado) { d.buscado = true; d.buscar(); }
+  if (d.buscar) { cerrarMenuLista(); d.buscado = false; d.vaciar(); listaEnBlanco(id); } else d.filtrar();
 }
 
 /** Al cerrar sesión: el siguiente usuario empieza de cero. */
@@ -87,6 +92,7 @@ function listasReiniciar() {
   cerrarMenuLista();
   Object.values(LISTAS).forEach(d => {
     d.buscado = false;
+    if (d.vaciar) d.vaciar();
     d.q.value = '';
     d.tbody.innerHTML = '';
     d.total.textContent = '';

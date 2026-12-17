@@ -28,14 +28,6 @@ function naveElegida() {
   const svg = d => `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const TODAS = 'Todas las naves';
 
-  // ── Listas del panel que se rellenan al pulsar «Buscar»: si ya se buscó, se repite con la nave nueva ──
-  const LISTAS = ['cargarHistorial', 'cargarLog', 'cargarReasignaciones', 'cargarTabIncidencias', 'cargarTabRepostajes'];
-  const buscadas = new Set();
-  LISTAS.forEach(f => {
-    const orig = window[f];
-    window[f] = function () { buscadas.add(f); return orig.apply(this, arguments); };
-  });
-
   function elegir(n) {
     cerrar(true);
     if (n === naveElegida()) return;
@@ -52,7 +44,7 @@ function naveElegida() {
     renderAdminTarjetas();
     if (responsablesCache.length) renderAdminResponsables();
     if (document.getElementById('tab-btn-activos').classList.contains('active')) cargarUsuariosActivos();
-    buscadas.forEach(f => window[f]());
+    Object.values(LISTAS).forEach(d => { if (d.buscar && d.buscado) d.buscar(); });   // lo ya buscado se repite con la nave nueva
   }
 
   // ── Ordenador: botón en la cabecera y ventanita ────────────────────────────

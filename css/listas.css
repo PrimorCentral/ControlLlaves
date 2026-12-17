@@ -48,7 +48,7 @@
 .lst-tabla .lst-nom { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 .lst-tabla .lst-largo { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .lst-tabla td.lst-texto { min-width: 280px; padding-top: 8px; padding-bottom: 8px; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
-.lst-tabla td.lst-vacio { height: auto; padding: 26px 16px; background: #fff !important; text-align: left; font-size: 14px; color: #5b6577; white-space: normal; border: none; }
+.lst-tabla tbody tr td.lst-vacio, .lst-tabla tbody tr:hover td.lst-vacio { height: auto; padding: 26px 16px; background: #fff !important; text-align: left; font-size: 14px; color: #5b6577; white-space: normal; border: none; }
 .lst-menu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 26px; height: 26px; padding: 0; border: none; border-radius: 50%; background: #2f5fa8; cursor: pointer; }
 .lst-menu i { width: 11px; height: 1.6px; border-radius: 1px; background: #fff; }
 .lst-menu:hover, .lst-menu[aria-expanded] { background: #1a1a2e; }

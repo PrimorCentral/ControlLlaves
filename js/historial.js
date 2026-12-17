@@ -23,9 +23,9 @@ async function cargarHistorial() {
   }
 }
 
-// ── Filtros de conductor, responsable que entrega y responsable que recibe ──
-// Desplegables como los demás filtros. Se aplican al pulsar «Buscar», sobre lo
-// que devuelve la búsqueda (igual que fecha, turno y matrícula).
+// ── Filtros de chofer, responsable que entrega y responsable que recibe ──
+// Se aplican al pulsar «Buscar», sobre lo que devuelve la búsqueda (igual que
+// fecha, turno y matrícula). A los responsables basta con poner parte del nombre.
 function _histNorm(t) {
   return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
 }
@@ -36,27 +36,18 @@ function aplicarFiltrosHistorial() {
   const fRec  = _histNorm(document.getElementById('hist-f-recibe')?.value);
   historialCache = historialTodos.filter(f =>
     (!fCond || _histNorm(f.operario) === fCond) &&
-    (!fEnt  || _histNorm(f.resp_entrega) === fEnt) &&
-    (!fRec  || _histNorm(f.resp_recibe) === fRec));
+    (!fEnt  || _histNorm(f.resp_entrega).includes(fEnt)) &&
+    (!fRec  || _histNorm(f.resp_recibe).includes(fRec)));
   renderHistorial();
 }
 
-// Opciones de los desplegables: las personas que salen en la búsqueda,
-// ordenadas. Se mantiene lo elegido si sigue estando en la lista nueva.
+// Opciones de «Chofer»: los conductores y, por si ya no está alguno, los que salen en la búsqueda.
 function _histRellenarListas() {
-  const rellenar = (id, textoTodos, nombres) => {
-    const sel = document.getElementById(id);
-    if (!sel) return;
-    const elegido = sel.value;
-    const lista = [...new Set(nombres.map(n => String(n || '').trim()).filter(Boolean))]
-      .sort((a, b) => a.localeCompare(b, 'es'));
-    sel.innerHTML = `<option value="">${textoTodos}</option>` +
-      lista.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-    sel.value = lista.includes(elegido) ? elegido : '';
-  };
-  rellenar('hist-f-conductor', 'Todos',    historialTodos.map(f => f.operario));
-  rellenar('hist-f-entrega',   'Todos',  historialTodos.map(f => f.resp_entrega));
-  rellenar('hist-f-recibe',    'Todos',   historialTodos.map(f => f.resp_recibe));
+  const sel = document.getElementById('hist-f-conductor'), elegido = sel.value;
+  const lista = [...new Set([...CONDUCTORES.map(c => c.nombre), ...historialTodos.map(f => f.operario)].map(n => String(n || '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'es'));
+  sel.innerHTML = '<option value="">Todos</option>' + lista.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  sel.value = lista.includes(elegido) ? elegido : '';
 }
 
 function renderHistorial() { listaPintar('historial'); }   // js/registros.js

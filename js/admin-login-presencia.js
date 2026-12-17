@@ -241,7 +241,8 @@ function cambiarTab(tab) {
       document.getElementById('repo-tab-fecha-hasta').value = fechaActual;
     }
   }
-  listaAlAbrir(tab);   // las de Registros buscan solas lo de hoy (js/listas.js)
+  if (tab === 'historial') _histRellenarListas();
+  listaEnBlanco(tab);   // las de Registros no buscan hasta pulsar «Buscar» (js/listas.js)
   if (tab === 'responsables') cargarResponsables();
   if (tab === 'conductores') renderAdminConductores();
   if (tab === 'asignaciones') abrirAdminAsignaciones();

@@ -55,7 +55,6 @@ function naveElegida() {
     if (responsablesCache.length) renderAdminResponsables();
     if (document.getElementById('tab-btn-activos').classList.contains('active')) cargarUsuariosActivos();
     buscadas.forEach(f => window[f]());
-    aplicarPermisosUI();        // «Otra nave» sale si no está viendo todas
   }
 
   // ── Ordenador: botón en la cabecera y ventanita ────────────────────────────

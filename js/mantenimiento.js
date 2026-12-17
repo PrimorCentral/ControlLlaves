@@ -1159,11 +1159,11 @@ async function _mantActivasDe(matricula) {
   return [...filas, ...sueltas].sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
 }
 
-function _mantHtmlActivas(filas, sinVer) {
+function _mantHtmlActivas(filas) {
   const n = filas.length, MAX = 3;
   return `
     <div class="mant-act-cab"><span>⚠️ Ya tiene ${n} incidencia${n === 1 ? '' : 's'} activa${n === 1 ? '' : 's'}</span>
-      ${sinVer ? '' : `<button type="button" data-accion="${filas.some(f => !f.suelta) ? 'activas' : 'averias'}">Ver</button>`}</div>
+      <button type="button" data-accion="${filas.some(f => !f.suelta) ? 'activas' : 'averias'}">Ver</button></div>
     ${filas.slice(0, MAX).map(f => {
       const dias = f.fecha ? -_mantDias(f.fecha) : null;
       const hace = _mfHace(f.fecha).txt;
@@ -1203,8 +1203,6 @@ function mantMenuAnadir(boton, matricula) {
   // los botones no se muevan cuando llegue el detalle
   const res = mantResumen[matricula];
   const nPrevistas = res ? res.averias + res.incid : 0;
-  // De una nave que no tiene permitida (js/otra-nave.js): puede añadir, pero no entrar en su ficha
-  const deOtraNave = !vehiculoPermitido(matricula);
 
   const ov = document.createElement('div');
   ov.className = 'mant-anadir-ov';
@@ -1229,7 +1227,7 @@ function mantMenuAnadir(boton, matricula) {
         </div>
       </div>
       <div class="mant-anadir-pie">
-        ${deOtraNave ? '<span></span>' : '<button type="button" class="mant-anadir-link" data-accion="ficha">🗂️ Ver mantenimiento del vehículo</button>'}
+        <button type="button" class="mant-anadir-link" data-accion="ficha">🗂️ Ver mantenimiento del vehículo</button>
         <button type="button" class="mant-anadir-cancel" data-accion="cerrar">Cancelar</button>
       </div>
     </div>`;
@@ -1256,7 +1254,7 @@ function mantMenuAnadir(boton, matricula) {
   const act = ov.querySelector('.mant-act');
   _mantActivasDe(matricula).then(filas => {
     act.hidden = !filas.length;
-    if (filas.length) act.innerHTML = _mantHtmlActivas(filas, deOtraNave);
+    if (filas.length) act.innerHTML = _mantHtmlActivas(filas);
   }).catch(() => {
     act.hidden = false;
     act.innerHTML = '<div class="mant-act-cab"><span>⚠️ No se ha podido comprobar si tiene incidencias activas</span></div>';

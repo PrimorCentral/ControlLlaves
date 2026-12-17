@@ -1144,6 +1144,40 @@ function _mantCerrarMenu(devolverFoco) {
   if (devolverFoco && b && document.body.contains(b)) b.focus();
 }
 
+/** Incidencias sin resolver del vehículo, con el estado de su avería (y las averías sueltas), la más reciente primero. */
+async function _mantActivasDe(matricula) {
+  const [inc, av] = await Promise.all([
+    sb.from('incidencias').select('id, fecha, descripcion, tipo, estado').eq('matricula', matricula),
+    sb.from('averias').select('id, incidencia_id, fecha, descripcion, estado, taller').eq('matricula', matricula)
+  ]);
+  if (inc.error || av.error) throw (inc.error || av.error);
+  const incids = inc.data || [], averias = av.data || [];
+  const filas = incids.filter(i => String(i.estado || '').toUpperCase() !== 'COMPLETADO')
+    .map(i => ({ ...i, av: averias.find(a => a.incidencia_id === i.id) }));
+  const sueltas = averias.filter(a => a.estado !== 'reparada' && !incids.some(i => i.id === a.incidencia_id))
+    .map(a => ({ fecha: a.fecha, descripcion: a.descripcion, tipo: 'averia', av: a, suelta: true }));
+  return [...filas, ...sueltas].sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+}
+
+function _mantHtmlActivas(filas) {
+  const n = filas.length, MAX = 3;
+  return `
+    <div class="mant-act-cab"><span>⚠️ Ya tiene ${n} incidencia${n === 1 ? '' : 's'} activa${n === 1 ? '' : 's'}</span>
+      <button type="button" data-accion="${filas.some(f => !f.suelta) ? 'activas' : 'averias'}">Ver</button></div>
+    ${filas.slice(0, MAX).map(f => {
+      const dias = f.fecha ? -_mantDias(f.fecha) : null;
+      const hace = _mfHace(f.fecha).txt;
+      const tipo = MANT_TIPOS_INCID[f.tipo] || (f.av ? MANT_TIPOS_INCID.averia : { emoji: '⚠️', txt: 'Incidencia' });
+      const estado = !f.av || f.av.estado === 'abierta' ? 'Sin gestionar'
+        : f.av.estado === 'en_taller' ? 'En taller' + (f.av.taller ? ': ' + f.av.taller : '') : 'Reparada, sin cerrar';
+      return `<div class="mant-act-fila">
+        <div><b>${esc(f.descripcion || 'Sin descripción')}</b><span${dias > 3 ? ' class="tarde"' : ''}>${hace.charAt(0).toUpperCase() + hace.slice(1)}</span></div>
+        <small>${tipo.emoji} ${tipo.txt} · <strong>${esc(estado)}</strong></small>
+      </div>`;
+    }).join('')}
+    ${n > MAX ? `<div class="mant-act-mas">Y ${n - MAX} más</div>` : ''}`;
+}
+
 function mantMenuAnadir(boton, matricula) {
   _mantCerrarMenu();
   if (!usuarioActual) { mostrarToast('Inicia sesión para añadir', 'error'); return; }
@@ -1165,6 +1199,11 @@ function mantMenuAnadir(boton, matricula) {
       <span class="mant-tile-sub">${sub}</span>
     </button>`;
 
+  // Las que ya se sabe que tiene (por el icono del cuadrante): se les guarda el sitio para que
+  // los botones no se muevan cuando llegue el detalle
+  const res = mantResumen[matricula];
+  const nPrevistas = res ? res.averias + res.incid : 0;
+
   const ov = document.createElement('div');
   ov.className = 'mant-anadir-ov';
   ov.innerHTML = `
@@ -1177,6 +1216,10 @@ function mantMenuAnadir(boton, matricula) {
         <button type="button" class="mant-anadir-x" data-accion="cerrar" aria-label="Cerrar">✕</button>
       </div>
       <div class="mant-anadir-body">
+        <div class="mant-act" role="status"${nPrevistas ? '' : ' hidden'}>
+          <div class="mant-act-cab"><span>⚠️ Comprobando incidencias activas…</span></div>
+          ${'<div class="mant-act-fila"><div><b>&nbsp;</b></div><small>&nbsp;</small></div>'.repeat(Math.min(3, nPrevistas))}
+        </div>
         <div class="mant-tiles tres">
           ${tile('incidencia', '⚠️', 'Incidencia', motivoIncid || 'Del turno de hoy', !!motivoIncid)}
           ${tile('averia', '🔧', 'Avería', 'Dar parte')}
@@ -1203,8 +1246,20 @@ function mantMenuAnadir(boton, matricula) {
       case 'averia':     mantAbrirFormAveria(matricula); break;
       case 'accidente':  abrirModalIncidencia(matricula, { tipo: 'accidente' }); break;
       case 'ficha':      abrirFichaVehiculo(matricula); fichaTabSwitch(mantPestanaFicha(matricula)); break;
+      case 'activas':    mantVerIncidenciasDe(matricula); break;
+      case 'averias':    abrirFichaVehiculo(matricula); fichaTabSwitch('averias'); break;
     }
   });
+
+  const act = ov.querySelector('.mant-act');
+  _mantActivasDe(matricula).then(filas => {
+    act.hidden = !filas.length;
+    if (filas.length) act.innerHTML = _mantHtmlActivas(filas);
+  }).catch(() => {
+    act.hidden = false;
+    act.innerHTML = '<div class="mant-act-cab"><span>⚠️ No se ha podido comprobar si tiene incidencias activas</span></div>';
+  });
+
   const primero = ov.querySelector('.mant-tile:not([disabled])');
   if (primero) primero.focus();
 }

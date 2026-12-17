@@ -142,7 +142,7 @@
   display: flex; align-items: center; justify-content: center; padding: 16px;
 }
 .mant-anadir {
-  width: 540px; max-width: 100%; background: #fff; border-radius: 18px; overflow: hidden;
+  width: 540px; max-width: 100%; max-height: 100%; background: #fff; border-radius: 18px; overflow: hidden auto;
   box-shadow: 0 40px 100px rgba(0,0,0,.45); font-family: 'Barlow', sans-serif;
   animation: nv-in .25s cubic-bezier(.34,1.56,.64,1);
 }
@@ -162,6 +162,21 @@
 }
 .mant-anadir-x:hover { background: rgba(255,255,255,.16); }
 .mant-anadir-body { padding: 20px 22px 6px; }
+/* Aviso «ya tiene incidencias activas» */
+.mant-act { margin-bottom: 16px; border: 1.5px solid #F3C98B; border-radius: 12px; background: #FFF8EC; overflow: hidden; }
+.mant-act[hidden] { display: none; }
+.mant-act-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: #FDEBCB; color: #7A4300; font-size: 14px; font-weight: 800; }
+.mant-act-cab button { flex-shrink: 0; margin: -6px -8px; padding: 6px 8px; border: none; background: none; color: #7A4300; font: 800 13px 'Barlow', sans-serif; text-decoration: underline; cursor: pointer; }
+.mant-act-cab button:hover { color: #0E1726; }
+.mant-act-fila { padding: 10px 14px; }
+.mant-act-fila + .mant-act-fila { border-top: 1px solid #F6DFB8; }
+.mant-act-fila > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.mant-act-fila b { font-size: 14.5px; font-weight: 800; color: #0E1726; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mant-act-fila span { flex-shrink: 0; font-size: 12.5px; font-weight: 700; color: #5B6576; }
+.mant-act-fila span.tarde { color: #B42318; }
+.mant-act-fila small { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 600; color: #5B6576; }
+.mant-act-fila small strong { font-weight: 800; color: #7A4300; }
+.mant-act-mas { padding: 8px 14px; border-top: 1px solid #F6DFB8; font-size: 12.5px; font-weight: 700; color: #7A4300; }
 .mant-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .mant-tiles.cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .mant-tiles.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -203,6 +218,7 @@
   .mant-tiles, .mant-tiles.cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mant-tiles.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .mant-tiles.tres .mant-tile-tit { font-size: 13px; }
+  .mant-tiles.tres .mant-tile { aspect-ratio: auto; padding: 12px 4px; }
 }
 
 /* ── Tipo de incidencia (formulario "Registrar incidencia") ── */

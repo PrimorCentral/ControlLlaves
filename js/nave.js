@@ -3,21 +3,17 @@
 //
 // · En la cabecera, al lado del usuario, la nave que se está viendo. Al pulsarla se abre
 //   una ventanita para elegir otra o todas. En el móvil, un desplegable en el menú lateral.
-// · Al entrar sale la nave que el usuario tiene en su ficha. Si la cambia, se queda la que
+// · Al entrar sale la nave por defecto del usuario (la de su ficha, en Usuarios y permisos). Si la cambia, se queda la que
 //   elija hasta que cierre sesión.
-// · Solo se ofrecen las naves que tiene permitidas («Naves que ve», js/permisos.js).
 // · Todo lo que pregunta por navesVisibles(), gruposVisibles(), puedeVerNave() o
 //   puedeVerVehiculo() la sigue: cuadrante, impresión, incidencias y listas del panel.
 // ════════════════════════════════════════════════════════════════════════════
 let _naveElegida = null;   // null = la de su ficha · '' = todas · 'GAITE'…
 
 /** Naves entre las que puede elegir. */
-function navesParaElegir() {
-  const p = navesPermitidas(), todas = GRUPOS.map(g => String(g.nombre).toUpperCase());
-  return p ? (todas.length ? todas.filter(n => p.includes(n)) : p) : todas;
-}
+function navesParaElegir() { return GRUPOS.map(g => String(g.nombre).toUpperCase()); }
 
-/** La nave que está viendo, o '' si está viendo todas las que puede. */
+/** La nave que está viendo, o '' si está viendo todas. */
 function naveElegida() {
   if (!usuarioActual) return '';
   const ops = navesParaElegir();
@@ -30,7 +26,7 @@ function naveElegida() {
 
 (function () {
   const svg = d => `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-  const textoTodas = () => navesPermitidas() ? 'Todas mis naves' : 'Todas las naves';
+  const TODAS = 'Todas las naves';
 
   // ── Listas del panel que se rellenan al pulsar «Buscar»: si ya se buscó, se repite con la nave nueva ──
   const LISTAS = ['cargarHistorial', 'cargarLog', 'cargarReasignaciones', 'cargarTabIncidencias', 'cargarTabRepostajes'];
@@ -88,7 +84,7 @@ function naveElegida() {
       <i aria-hidden="true">${n === actual ? '✓' : ''}</i><b>${esc(txt)}${n && n === suya ? '<em>La tuya</em>' : ''}</b><small>${cuenta(gs)}</small></button>`;
     const suyas = GRUPOS.filter(g => ops.includes(String(g.nombre).toUpperCase()));
     vent.innerHTML = '<h2>Elige la nave<small>asignados</small></h2>' +
-      suyas.map(g => fila(String(g.nombre).toUpperCase(), g.nombre, [g])).join('') + fila('', textoTodas(), suyas, 'todas');
+      suyas.map(g => fila(String(g.nombre).toUpperCase(), g.nombre, [g])).join('') + fila('', TODAS, suyas, 'todas');
     const r = boton.getBoundingClientRect();
     vent.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
     vent.classList.add('ver');
@@ -119,7 +115,7 @@ function naveElegida() {
 
   function pintar() {
     const n = naveElegida(), ops = usuarioActual ? navesParaElegir() : [], varias = ops.length > 1;
-    const html = `<span>${n ? `<s>Nave </s>${esc(n)}` : textoTodas().replace(/ .*/, '<s>$&</s>')}</span>` + svg('M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6') + (varias ? svg('M6 9l6 6 6-6') : '');
+    const html = `<span>${n ? `<s>Nave </s>${esc(n)}` : TODAS.replace(/ .*/, '<s>$&</s>')}</span>` + svg('M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6') + (varias ? svg('M6 9l6 6 6-6') : '');
     if (boton._html !== html) { boton._html = html; boton.innerHTML = html; }
     if (boton.disabled === varias) boton.disabled = !varias;
     const oculto = !usuarioActual || !ops.length;
@@ -128,7 +124,7 @@ function naveElegida() {
     if (boton.title !== t) boton.title = t;
     boton.classList.toggle('ab', abierta());
     boton.setAttribute('aria-expanded', abierta());
-    const op = ops.map(x => `<option value="${esc(x)}">Nave ${esc(x)}</option>`).join('') + (varias ? `<option value="">${textoTodas()}</option>` : '');
+    const op = ops.map(x => `<option value="${esc(x)}">Nave ${esc(x)}</option>`).join('') + (varias ? `<option value="">${TODAS}</option>` : '');
     if (movil._html !== op) { movil._html = op; movil.innerHTML = op; }
     if (movil.value !== n) movil.value = n;
     if (movil.disabled === varias) movil.disabled = !varias;

@@ -47,7 +47,7 @@
 .usu-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .usu-ops label { position: relative; }
 .usu-ops .ancho { grid-column: 1 / -1; }
-.usu-ve { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: #5b6577; }
+.usu-ayuda { margin: 8px 0 0; font-size: 12.5px; font-weight: 500; line-height: 1.35; color: #5b6577; }
 .usu-ops input { position: absolute; opacity: 0; }
 .usu-ops span { display: block; text-align: center; border: 1px solid #c9cfd9; background: #fff; border-radius: 8px; padding: 9px 4px; font-size: 13px; font-weight: 600; color: #34445c; cursor: pointer; }
 .usu-ops span:hover { border-color: #1a1a2e; }

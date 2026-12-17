@@ -698,9 +698,8 @@ async function cargarIncidenciasPendientesModal() {
 
     const resp = await fetch(url, { redirect: 'follow', cache: 'no-store' });
     const json = await resp.json();
-    // Si se busca una matrícula concreta de otra nave que tiene permitida, también sale
-    const todas = (json.ok ? (json.filas||[]) : []).filter(f => puedeVerVehiculo(f.matricula) ||
-      (f.matricula === matricula && vehiculoPermitido(f.matricula)));
+    // Si se busca una matrícula concreta de otra nave, también sale
+    const todas = (json.ok ? (json.filas||[]) : []).filter(f => puedeVerVehiculo(f.matricula) || f.matricula === matricula);
     const filtradas = incidPendModalState.verResueltas
       ? todas.filter(f => (f.estado||'').toUpperCase() === 'COMPLETADO')
       : todas.filter(f => (f.estado||'').toUpperCase() !== 'COMPLETADO');

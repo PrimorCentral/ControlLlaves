@@ -618,11 +618,11 @@ function renderDiagnosticoResultado(hojas, timestamp) {
 
 // Disparo silencioso: registra una acción en la hoja LogAcciones del backend
 function registrarAccion(categoria, accion, detalle) {
-  if (!API_URL || !usuarioActual) return;
+  if (!API_URL || !usuarioActual) return Promise.resolve();
   const ahora  = new Date();
   const fecha  = ahora.toISOString().substring(0, 10);
   const hora   = String(ahora.getHours()).padStart(2,'0') + ':' + String(ahora.getMinutes()).padStart(2,'0') + ':' + String(ahora.getSeconds()).padStart(2,'0');
-  fetch(API_URL, {
+  return fetch(API_URL, {
     method: 'POST', redirect: 'follow',
     body: JSON.stringify({
       accion:      'registrarAccion',

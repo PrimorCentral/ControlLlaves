@@ -10,8 +10,8 @@
 // · Orden de recogida: si el vehículo bloqueado ya está en un taller, el mismo
 //   botón pasa a «Recogida» y saca la hoja para ir a buscarlo. No cambia la
 //   avería ni el bloqueo: eso se hace al marcarla reparada o desbloquear.
-// · Incidencias activas: «Reimprimir traslado / recogida», solo si esa orden ya se sacó.
-//   Imprime directamente la última, sin abrir la ventana ni cambiar nada.
+// · Incidencias activas: «Traslado» en las que están sin gestionar y «Recogida» en las que
+//   están en taller. Si la orden ya se sacó, el botón es «Reimprimir…», que imprime directamente la última, sin abrir la ventana ni cambiar nada.
 // · En averías y mantenimientos el taller se elige de esta misma lista.
 // ════════════════════════════════════════════════════════════════════════════
 
@@ -424,7 +424,13 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
     }
     // De aquí salen los datos al reimprimir (_trasUltimaOrden). Una reimpresión igual no se apunta otra vez
     const detalle = `${matricula} · ${t.nombre}${recogida ? ' → ' + naveVuelve : ''} · ${modo}${quien ? ' · ' + quien : ''} · Empresa: ${EMPRESAS[emp].label}${obs ? ' · Obs: ' + obs.replace(/\s+/g, ' ') : ''}`;
-    if (!previa || previa.detalle !== detalle) registrarAccion('MANTENIMIENTO', recogida ? 'Orden de recogida' : 'Orden de traslado', detalle);
+    if (!previa || previa.detalle !== detalle) {
+      // Ya apuntada, en Incidencias activas el botón pasa a «Reimprimir…»
+      Promise.resolve(registrarAccion('MANTENIMIENTO', recogida ? 'Orden de recogida' : 'Orden de traslado', detalle)).then(() => {
+        const m = document.getElementById('modal-incidencias-pendientes');
+        if (m && m.classList.contains('open')) cargarIncidenciasPendientesModal();
+      });
+    }
     cerrar();
     _trasImprimir({ matricula, v, taller: t, empKey: emp, nave: recogida ? naveVuelve : nave, modo, quien, cond: modo === 'CONDUCIENDO' ? inpChofer._conductor : null, obs, recogida });
     mostrarToast(recogida ? `✓ ${matricula}: orden de recogida` : `✓ ${matricula}: en taller (${t.nombre})`, 'success');

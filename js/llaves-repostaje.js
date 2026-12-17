@@ -804,12 +804,21 @@ function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, foto
     } else {
       const tallerHtml = av && av.estado === 'en_taller'
         ? `<div style="font-size:11px;color:#8899aa;margin-top:10px;">Taller asignado: <strong style="color:#8a5a00">${esc(av.taller || 'Sin indicar')}</strong></div>` : '';
-      // Reimprimir las hojas del taller que ya se han sacado (js/talleres.js)
-      const ord = av && av.estado === 'en_taller' ? ordenesMap[f.matricula] : null;
-      const btnOrden = (txt, color, recogida) => `<button type="button" onclick="reimprimirOrdenTaller('${esc(f.matricula)}',${recogida},this)"
+      // Hojas del taller (js/talleres.js). Sin gestionar: sacar el traslado. En taller: reimprimir el
+      // traslado y sacar la recogida (o reimprimirla si ya se sacó)
+      const btnOrden = (txt, color, accion) => `<button type="button" onclick="${accion}"
               style="padding:7px 12px;background:${color};color:#fff;border:1.5px solid ${color};border-radius:8px;font-family:Barlow,sans-serif;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">🖨️ ${txt}</button>`;
-      const ordenesHtml = !ord ? '' :
-        (ord.traslado ? btnOrden('Reimprimir traslado', '#b45309', false) : '') + (ord.recogida ? btnOrden('Reimprimir recogida', '#0f766e', true) : '');
+      const mat = esc(f.matricula);
+      const bloq = !!(vehiculo && vehiculo.bloqueado) && typeof abrirOrdenTraslado === 'function';
+      const ord = ordenesMap[f.matricula] || {};
+      let ordenesHtml = '';
+      if (av && av.estado === 'en_taller') {
+        if (ord.traslado) ordenesHtml += btnOrden('Reimprimir traslado', '#b45309', `reimprimirOrdenTaller('${mat}',false,this)`);
+        if (ord.recogida) ordenesHtml += btnOrden('Reimprimir recogida', '#0f766e', `reimprimirOrdenTaller('${mat}',true,this)`);
+        else if (bloq) ordenesHtml += btnOrden('Recogida', '#0f766e', `abrirOrdenTraslado('${mat}')`);
+      } else if (av && av.estado === 'abierta' && bloq) {
+        ordenesHtml = btnOrden('Traslado', '#b45309', `abrirOrdenTraslado('${mat}',true)`);
+      }
       footer = `${tallerHtml}
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:${tallerHtml ? 4 : 10}px;gap:10px;flex-wrap:wrap;">
           <div style="font-size:11px;color:#8899aa;">Registrada por: <strong style="color:#556">${esc(f.responsable||'—')}</strong></div>

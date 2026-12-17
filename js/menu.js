@@ -2,7 +2,8 @@
 // FLOTA PRIMOR · js/menu.js — BARRA DE ICONOS Y CABECERA (ordenador)
 //
 // · A la izquierda, una barra de iconos: Cuadrante e Incidencias se abren
-//   directamente; Flota, Personal, Registros y Admin abren un submenú.
+//   directamente; Flota, Personal, Registros y Admin abren un submenú al pasar el ratón
+//   (o al pulsar, en pantallas táctiles y con el teclado).
 // · Arriba, una cabecera con el turno, la fecha, los asignados, la hora y el usuario.
 // · Cada uno ve solo lo que sus permisos le dejan (js/permisos.js). Si en un grupo
 //   solo puede abrir una cosa, el botón la abre sin submenú.
@@ -75,6 +76,7 @@
 
   // ── Barra de iconos ────────────────────────────────────────────────────────
   let abierto = null;   // { id, el } del submenú abierto
+  let reloj = 0;        // espera antes de abrir o cerrar al mover el ratón
 
   function seccionActual() {
     if (!panel.classList.contains('open')) return 'cuadrante';
@@ -89,11 +91,17 @@
     const html = `<button type="button" class="mr-logo" data-acerca title="Acerca de" aria-label="Acerca de">🚛</button>` +
       (usuarioActual ? MENU.filter(g => !g.sub || permitidas(g).length) : []).map(g => {
         const varios = g.sub && permitidas(g).length > 1;
-        return `<button type="button" class="mr-btn${grupo === g ? ' on' : ''}${abierto && abierto.id === g.id ? ' ab' : ''}" data-menu="${g.id}"${grupo === g ? ' aria-current="page"' : ''}${
-          varios ? ` aria-haspopup="true" aria-expanded="${!!abierto && abierto.id === g.id}"` : ''}>${icono(g.id, 22)}<span>${g.txt}</span>${
+        return `<button type="button" class="mr-btn${grupo === g ? ' on' : ''}" data-menu="${g.id}"${grupo === g ? ' aria-current="page"' : ''}${
+          varios ? ' aria-haspopup="true" aria-expanded="false"' : ''}>${icono(g.id, 22)}<span>${g.txt}</span>${
           g.id === 'activas' && num ? `<i title="${num} activas">${num}</i>` : ''}</button>`;
       }).join('') + '<span class="mr-hueco"></span><img src="logo-fondo.jpg" alt="Primor">';
     if (rail._html !== html) { rail._html = html; const foco = rail.contains(document.activeElement) && document.activeElement.dataset.menu; rail.innerHTML = html; if (foco) { const b = rail.querySelector(`[data-menu="${foco}"]`); if (b) b.focus(); } }
+    // El submenú abierto se marca aparte: rehacer los botones con el ratón encima podría perder un clic
+    rail.querySelectorAll('[aria-haspopup]').forEach(b => {
+      const ab = !!abierto && abierto.id === b.dataset.menu;
+      b.classList.toggle('ab', ab);
+      b.setAttribute('aria-expanded', ab);
+    });
     const esCuad = actual === 'cuadrante';
     cab.classList.toggle('en-cuadrante', esCuad);
     poner('[data-grupo]', grupo && grupo.sub ? (grupo.titulo || grupo.txt) : '');
@@ -101,6 +109,7 @@
   }
 
   function cerrarSub(devolverFoco) {
+    clearTimeout(reloj);
     if (!abierto) return;
     const id = abierto.id;
     abierto.el.remove();
@@ -109,7 +118,7 @@
     if (devolverFoco) { const b = rail.querySelector(`[data-menu="${id}"]`); if (b) b.focus(); }
   }
 
-  function abrirSub(g, boton) {
+  function abrirSub(g, boton, conTeclado) {
     const actual = seccionActual();
     const el = document.createElement('div');
     el.id = 'menu-sub';
@@ -123,8 +132,34 @@
     el.style.top = Math.max(0, Math.min(r.top, window.innerHeight - el.offsetHeight - 8)) + 'px';
     abierto = { id: g.id, el };
     pintarRail();
-    el.querySelector('button').focus({ preventScroll: true });
+    el.addEventListener('pointerenter', () => clearTimeout(reloj));
+    el.addEventListener('pointerleave', salirConRaton);
+    // Con el ratón no se mueve el foco: podría estar escribiendo en el cuadrante
+    if (conTeclado) el.querySelector('button').focus({ preventScroll: true });
   }
+
+  // ── Con el ratón: se abre al pasar por encima y se quita al salir ──────────
+  // La pequeña espera deja ir en diagonal hasta el submenú sin que se cambie por el camino
+  function salirConRaton(e) {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(reloj);
+    reloj = setTimeout(() => cerrarSub(), 250);
+  }
+  rail.addEventListener('pointerleave', salirConRaton);
+  rail.addEventListener('pointerover', e => {
+    if (e.pointerType !== 'mouse' || e.buttons) return;
+    clearTimeout(reloj);
+    const b = e.target.closest('button');
+    const g = b && MENU.find(x => x.id === b.dataset.menu);
+    if (g && abierto && abierto.id === g.id) return;
+    const abre = g && g.sub && permitidas(g).length > 1;
+    if (!abre && !abierto) return;
+    reloj = setTimeout(() => {
+      cerrarSub();
+      const boton = abre && rail.querySelector(`[data-menu="${g.id}"]`);
+      if (boton) abrirSub(g, boton);
+    }, abierto ? 160 : 70);
+  });
 
   async function ir(sec) {
     cerrarSub();
@@ -151,9 +186,10 @@
     const g = MENU.find(x => x.id === b.dataset.menu);
     if (!g.sub) { ir(g.id); return; }
     const eraEste = abierto && abierto.id === g.id, ops = permitidas(g);
+    if (eraEste && e.pointerType === 'mouse') return;   // ya lo abrió el ratón al pasar: el clic no lo quita
     cerrarSub();
     if (ops.length === 1) ir(ops[0][0]);
-    else if (!eraEste) abrirSub(g, rail.querySelector(`[data-menu="${g.id}"]`));
+    else if (!eraEste) abrirSub(g, rail.querySelector(`[data-menu="${g.id}"]`), e.detail === 0);
   });
   document.addEventListener('click', e => {
     if (!abierto || rail.contains(e.target)) return;
@@ -163,7 +199,7 @@
   document.addEventListener('keydown', e => {
     if (!abierto) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrarSub(true); return; }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (abierto.el.contains(document.activeElement) || rail.contains(document.activeElement))) {
       const ops = [...abierto.el.querySelectorAll('button')], i = ops.indexOf(document.activeElement);
       e.preventDefault();
       ops[(i + (e.key === 'ArrowDown' ? 1 : -1) + ops.length) % ops.length].focus();

@@ -442,7 +442,7 @@ function imprimirOrden(matricula, operario, emp, rutas) {
         <div class="obs-box"><div class="obs-label">Observaciones</div></div>
         <div class="firmas">
           <div class="firma-box"><div class="firma-label">Firma Conductor</div></div>
-          <div class="firma-box">${sello ? `<img src="${sello}" style="max-height:70px;max-width:160px;object-fit:contain">` : `<div style="font-size:11px;color:#aaa;padding-top:20px">${emp.razon}</div>`}</div>
+          <div class="firma-box" style="flex-direction:column;align-items:center;justify-content:flex-end;gap:6px">${sello ? `<img src="${sello}" style="height:109px;max-width:100%;object-fit:contain">` : `<div style="font-size:11px;color:#aaa;padding-top:20px">${emp.razon}</div>`}<div class="firma-label">Sello empresa</div></div>
         </div>
       </div>`;
   }).join('');

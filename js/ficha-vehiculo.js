@@ -35,12 +35,12 @@ const FICHA_SECCIONES = [
   { id: 'docs',    label: 'Documentos' },
   { id: 'averias', label: 'Averías' },
   { id: 'mant',    label: 'Mantenimiento' },
-  { id: 'hist',    label: 'Historial', admin: true }, // solo administradores (js/ficha-historial.js)
-  { id: 'gestion', label: 'Gestión', admin: true }   // solo administradores
+  { id: 'hist',    label: 'Historial', permisos: ['ficha_historial'] }, // js/ficha-historial.js
+  { id: 'gestion', label: 'Gestión', permisos: ['ficha_datos', 'panel_vehiculos'] }
 ];
 // Secciones que puede ver el usuario actual
-function _fvSecciones() { return FICHA_SECCIONES.filter(s => !s.admin || _fvEsAdmin()); }
-// Lápiz de "editar" (solo lo ven los administradores)
+function _fvSecciones() { return FICHA_SECCIONES.filter(s => !s.permisos || tienePermiso(...s.permisos)); }
+// Lápiz de "editar" (sale a quien tenga permiso)
 const _FV_LAPIZ = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>';
 
 // ── Utilidades ───────────────────────────────────────────────────────────────
@@ -88,7 +88,6 @@ function _fvFechaHora(iso) {
   } catch (e) { return ''; }
 }
 function _fvKm(n) { return n == null ? 'Sin datos' : Math.round(n).toLocaleString('es-ES') + ' km'; }
-function _fvEsAdmin() { return typeof usuarioEsAdmin === 'function' && usuarioEsAdmin(); }
 function _fvTel(t) { return String(t || '').replace(/[^\d+]/g, ''); }
 
 /** Estado de una fecha de caducidad: { cls: ok|aviso|mal|nada, txt, dias } */
@@ -262,7 +261,7 @@ function _fichaPintarCabecera(v) {
         ${col('SOCIEDAD', v.sociedad ? v.sociedad.toUpperCase() : 'Sin sociedad', !v.sociedad)}
       </div>
       <div class="fv-cab-der">
-        ${_fvEsAdmin() ? `<button type="button" class="fv-lapiz fv-lapiz-osc" onclick="fichaEditar('datos')" title="Editar matrícula, tipo, nave, propiedad y sociedad">${_FV_LAPIZ}<span>Editar</span></button>` : ''}
+        ${tienePermiso('ficha_datos') ? `<button type="button" class="fv-lapiz fv-lapiz-osc" onclick="fichaEditar('datos')" title="Editar matrícula, tipo, nave, propiedad y sociedad">${_FV_LAPIZ}<span>Editar</span></button>` : ''}
         <div class="fv-chips">${chips.join('')}</div>
         <button type="button" class="fv-cerrar" onclick="cerrarFichaVehiculo()" aria-label="Cerrar la ficha">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -313,7 +312,7 @@ function _fichaPintarPanel(tab) {
   const cont = document.querySelector(`#modal-ficha-vehiculo .fv-panel[data-tab="${tab}"]`);
   if (!v || !cont) return;
   const html = { resumen: _fichaHtmlResumen, seguro: _fichaHtmlSeguro, itv: _fichaHtmlItv, taco: _fichaHtmlTaco, docs: _fichaHtmlDocs, gestion: _fichaHtmlGestion,
-                 hist: (typeof fichaHistHtml === 'function' && _fvEsAdmin()) ? fichaHistHtml : null }[tab];
+                 hist: (typeof fichaHistHtml === 'function' && tienePermiso('ficha_historial')) ? fichaHistHtml : null }[tab];
   if (html) cont.innerHTML = html(v);
 }
 
@@ -340,7 +339,6 @@ function _fvDocFila(doc, accion) {
 function _fichaHtmlResumen(v) {
   const d = _fichaDatos || {};
   const e = _fichaEstado(v);
-  const admin = _fvEsAdmin();
   const mat = esc(_fichaMat);
   let h = '';
 
@@ -351,7 +349,7 @@ function _fichaHtmlResumen(v) {
         <strong>No disponible para asignar</strong>
         <span>Motivo: <b>${esc(v.motivo_bloqueo || 'sin indicar')}</b>${v.bloqueado_por ? ` · bloqueado por ${esc(_fvCap(v.bloqueado_por))}` : ''}${v.fecha_bloqueo ? ` el ${esc(_fvFechaHora(v.fecha_bloqueo))}` : ''}</span>
       </div>
-      ${admin ? `<button type="button" class="fv-btn fv-btn-rojo" onclick="fichaDesbloquear()">Desbloquear</button>` : ''}
+      ${tienePermiso('desbloquear') ? `<button type="button" class="fv-btn fv-btn-rojo" onclick="fichaDesbloquear()">Desbloquear</button>` : ''}
     </div>`;
   }
 
@@ -425,7 +423,7 @@ function _fichaHtmlResumen(v) {
       <div class="fv-acciones">
         <button type="button" class="fv-btn fv-btn-gr" onclick="mantAbrirFormAveria('${mat}')">Dar parte de avería</button>
         <button type="button" class="fv-btn fv-btn-gr" onclick="fichaSubirDocumento()">Subir documento</button>
-        <button type="button" class="fv-btn fv-btn-gr" onclick="abrirGestorDocumentos('${mat}','fotos',{puedeBorrar:${admin}})">Añadir fotos</button>
+        <button type="button" class="fv-btn fv-btn-gr" onclick="abrirGestorDocumentos('${mat}','fotos',{puedeBorrar:${tienePermiso('ficha_docs_borrar')}})">Añadir fotos</button>
         ${tel ? `<a class="fv-btn fv-btn-gr fv-btn-oscuro" href="tel:${esc(tel)}">Llamar asistencia</a>` : `<button type="button" class="fv-btn fv-btn-gr" disabled title="Sin teléfono de asistencia">Llamar asistencia</button>`}
       </div>
     </div>
@@ -443,7 +441,7 @@ function _fichaHtmlSeguro(v) {
   const polizas = (d.docs || []).concat(d.docsDrive || []).filter(x => x.categoria === 'poliza_seguro');
   let h = `<div class="fv-docs-cab">
       <h2 class="fv-h2">Seguro</h2><span class="fv-card-nota"></span>
-      ${_fvEsAdmin() ? `<button type="button" class="fv-lapiz" onclick="fichaEditar('seguro')">${_FV_LAPIZ}<span>Editar seguro</span></button>` : ''}
+      ${tienePermiso('ficha_seguro') ? `<button type="button" class="fv-lapiz" onclick="fichaEditar('seguro')">${_FV_LAPIZ}<span>Editar seguro</span></button>` : ''}
     </div>
     <div class="fv-card fv-campos">
       ${campo('Aseguradora', _fvCap(v.seguro_aseguradora))}
@@ -482,7 +480,7 @@ function _fichaHtmlItv(v) {
     : `Válida hasta el ${_fvFecha(v.itv_fin)}.`;
   let h = `<div class="fv-docs-cab">
       <h2 class="fv-h2">ITV</h2><span class="fv-card-nota"></span>
-      ${_fvEsAdmin() && typeof itvEdicionManualPermitida === 'function' && itvEdicionManualPermitida(_fichaMat) ? `<button type="button" class="fv-lapiz" onclick="fichaEditar('itv')" title="El informe no se pudo leer bien: pon la fecha a mano">${_FV_LAPIZ}<span>Editar fecha</span></button>` : ''}
+      ${tienePermiso('ficha_seguro') && typeof itvEdicionManualPermitida === 'function' && itvEdicionManualPermitida(_fichaMat) ? `<button type="button" class="fv-lapiz" onclick="fichaEditar('itv')" title="El informe no se pudo leer bien: pon la fecha a mano">${_FV_LAPIZ}<span>Editar fecha</span></button>` : ''}
       <label class="fv-btn fv-btn-oscuro fv-subir-itv${_fichaSubiendoItv ? ' ocupado' : ''}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
         <span>Subir nuevo informe</span>
@@ -528,7 +526,7 @@ function _fichaHtmlItv(v) {
 function _fichaHtmlTaco(v) {
   const d = _fichaDatos || {};
   const e = _fichaEstado(v);
-  const admin = _fvEsAdmin();
+  const admin = tienePermiso('ficha_seguro');
   const mat = esc(_fichaMat);
   if (!v.tacografo) {
     return `<h2 class="fv-h2">Tacógrafo</h2>
@@ -587,9 +585,8 @@ function _fichaHtmlTaco(v) {
   return h;
 }
 
-/** Marca si el vehículo lleva tacógrafo (solo admin). */
+/** Marca si el vehículo lleva tacógrafo. */
 async function fichaTacografo(lleva) {
-  if (!_fvEsAdmin()) return;
   const v = _getVehiculo(_fichaMat);
   if (!v) return;
   if (!lleva) {
@@ -607,7 +604,7 @@ async function fichaTacografo(lleva) {
 /** Añade un documento (certificado…) a una revisión de tacógrafo ya registrada. */
 function fichaTacoAdjuntar(mantId) {
   const mat = _fichaMat;
-  if (!_fvEsAdmin() || !mat) return;
+  if (!mat) return;
   const inp = document.createElement('input');
   inp.type = 'file'; inp.accept = 'application/pdf,image/*';
   inp.onchange = async () => {
@@ -633,7 +630,6 @@ function fichaTacoAdjuntar(mantId) {
 }
 
 function _fvHuecoDoc(cat, label) {
-  const admin = _fvEsAdmin();
   return `<div class="fv-doc fv-doc-falta">
     <span class="fv-doc-ico falta" aria-hidden="true">!</span>
     <div class="fv-doc-info">
@@ -668,7 +664,6 @@ function _fvDocGrande(doc, etiqueta, anteriores) {
 }
 
 function _fvDocGrandeFalta(label, cat) {
-  const admin = _fvEsAdmin();
   return `
     <div class="fv-docg falta">
       <div class="fv-docg-cab">
@@ -683,13 +678,12 @@ function _fvDocGrandeFalta(label, cat) {
 
 function _fichaHtmlDocs(v) {
   const d = _fichaDatos || {};
-  const admin = _fvEsAdmin();
   const mat = esc(_fichaMat);
   const todos = (d.docs || []).concat(d.docsDrive || []).filter(x => x.categoria !== 'informe_itv');
   let h = `<div class="fv-docs-cab">
       <h2 class="fv-h2">Documentos</h2>
       <span class="fv-card-nota">${d.cargado ? `${todos.length} archivo${todos.length === 1 ? '' : 's'}${(d.fotos || []).length ? ` · ${d.fotos.length} foto${d.fotos.length === 1 ? '' : 's'}` : ''}` : ''}</span>
-      <button type="button" class="fv-btn" onclick="abrirGestorDocumentos('${mat}','fotos',{puedeBorrar:${admin}})">Fotos</button>
+      <button type="button" class="fv-btn" onclick="abrirGestorDocumentos('${mat}','fotos',{puedeBorrar:${tienePermiso('ficha_docs_borrar')}})">Fotos</button>
       <button type="button" class="fv-btn fv-btn-oscuro" onclick="fichaSubirDocumento()">+ Subir documento</button>
     </div>`;
   if (!d.cargado) return h + _fvCargando();
@@ -788,7 +782,7 @@ async function fichaSubirInformeItv(input) {
 
 // ── Gestión (solo administradores) ──
 function _fichaHtmlGestion(v) {
-  if (!_fvEsAdmin()) return '';
+  if (!tienePermiso('ficha_datos', 'panel_vehiculos')) return '';
   const grupo = _fvGrupo(_fichaMat);
   const nota = (v.nota || '').trim();
   const prop = nota.toUpperCase() === 'PROPIEDAD' ? 'Propia' : (nota && nota.toUpperCase() !== 'OTRO ALQUILER' ? `Alquiler · ${_fvCap(nota)}` : 'Alquiler');
@@ -837,9 +831,8 @@ function _fichaHtmlGestion(v) {
 }
 
 // ── Acciones ──
-/** Abre la ventana de edición correspondiente para el vehículo de la ficha (solo admin). */
+/** Abre la ventana de edición correspondiente para el vehículo de la ficha (cada una comprueba su permiso: js/permisos.js). */
 function fichaEditar(que) {
-  if (!_fvEsAdmin()) return;
   for (let gi = 0; gi < GRUPOS.length; gi++) {
     const vi = GRUPOS[gi].vehiculos.findIndex(x => x.matricula === _fichaMat);
     if (vi < 0) continue;
@@ -854,7 +847,6 @@ function fichaEditar(que) {
 }
 
 function fichaDesbloquear() {
-  if (!_fvEsAdmin()) return;
   for (let gi = 0; gi < GRUPOS.length; gi++) {
     const vi = GRUPOS[gi].vehiculos.findIndex(x => x.matricula === _fichaMat);
     if (vi >= 0) { desbloquearVehiculoAdmin(gi, vi); return; }

@@ -1,0 +1,87 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   FLOTA PRIMOR · css/permisos.css — Botones que no salen si falta el permiso
+   Las clases «sin-<permiso>» las pone js/permisos.js en <body>.
+   Después, la pantalla Usuarios y permisos (js/admin-responsables.js).
+   ═══════════════════════════════════════════════════════════════════════════ */
+.sin-asignar #table-wrap .operario-search-wrap,
+.sin-recibir #table-wrap [onclick^="pedirConfirmacionRecibirLlave"],
+.sin-recibir #banner-devol-pendientes,
+.sin-reasignar.sin-corregir #table-wrap .btn-unlock,
+.sin-orden_trabajo #table-wrap [onclick^="abrirModalOrden"],
+.sin-imprimir_cuadrante [onclick^="imprimirCuadrante"],
+.sin-gasoil_entregar #table-wrap [onclick^="abrirModalRepostajeConMat"],
+.sin-gasoil_manual [onclick^="abrirModalRegistroManual"],
+.sin-inc_registrar #table-wrap .btn-anadir,
+.sin-inc_registrar [onclick^="mantPasarIncidenciaAAveria"],
+.sin-inc_registrar [onclick^="mantDarParteAccidente"],
+.sin-inc_registrar [onclick^="mantAbrirFormAveria"],
+.sin-inc_resolver [onclick^="mostrarFormResolverModal"],
+.sin-inc_imprimir #btn-imprimir-incid,
+.sin-bloquear #bloqueo-toggle-wrap,
+.sin-bloquear [onclick^="fichaEditar('bloquear')"],
+.sin-desbloquear #btn-info-bloqueo-desbloquear,
+.sin-desbloquear [onclick^="fichaDesbloquear"],
+.sin-desbloquear [onclick^="fichaEditar('desbloquear')"],
+.sin-orden_reimprimir [onclick^="reimprimirOrdenTaller"],
+.sin-ficha_datos [onclick^="fichaEditar('datos')"],
+.sin-ficha_docs_subir [onclick^="fichaSubirDocumento"],
+.sin-panel_vehiculos [onclick^="fichaEditar('baja')"],
+.sin-panel_vehiculos [onclick^="fichaEditar('alta')"],
+.sin-panel_vehiculos [onclick^="fichaEditar('restringir')"] { display: none !important; }
+.sin-bloquear .mant-check:has(input[name="inmoviliza"]) { display: none !important; }
+.sin-ficha_docs_subir label:has(input[onchange^="fichaSubirInformeItv"]) { display: none !important; }
+.sin-gasoil_devolver #table-wrap [onclick^="abrirDevolucionDirecta"] { pointer-events: none; animation: none !important; }
+
+/* ── Usuarios y permisos: lista ── */
+.usu-rol { display: inline-block; background: #eef1f5; color: #34445c; border-radius: 6px; padding: 3px 10px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.usu-rol.admin { background: #1a1a2e; color: #fff; }
+
+/* ── Ficha del usuario ── */
+#modal-ficha-usuario { padding-top: 3vh; }
+.cond-ficha.usu-ficha { max-width: 1240px; max-height: 94vh; display: flex; flex-direction: column; }
+.usu-ficha form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.usu-cuerpo { display: flex; min-height: 0; flex: 1; }
+.usu-izq { width: 270px; flex-shrink: 0; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 15px; border-right: 1px solid #d3d8e0; overflow-y: auto; }
+.usu-der { flex: 1; min-width: 0; padding: 16px 20px; overflow-y: auto; background: #f8f9fb; }
+.usu-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.usu-ops label { position: relative; }
+.usu-ops input { position: absolute; opacity: 0; }
+.usu-ops span { display: block; text-align: center; border: 1px solid #c9cfd9; background: #fff; border-radius: 8px; padding: 9px 4px; font-size: 13px; font-weight: 600; color: #34445c; cursor: pointer; }
+.usu-ops span:hover { border-color: #1a1a2e; }
+.usu-ops input:checked + span { background: #1a1a2e; border-color: #1a1a2e; color: #fff; font-weight: 700; }
+.usu-ops input:focus-visible + span { outline: 2px solid #e84545; outline-offset: 2px; }
+.usu-ops input:disabled + span { opacity: .5; cursor: not-allowed; }
+.usu-check { display: flex; gap: 9px; align-items: flex-start; cursor: pointer; }
+.usu-check input { width: 17px; height: 17px; margin: 1px 0 0; accent-color: #e84545; flex-shrink: 0; cursor: pointer; }
+.usu-check span { font-size: 12px; color: #5b6577; font-weight: 500; line-height: 1.3; }
+.usu-check b { display: block; font-size: 13.5px; color: #1a1a2e; font-weight: 700; }
+.usu-check:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+.usu-perm-cab { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
+.usu-perm-cab > div { flex: 1 1 300px; }
+.usu-perm-cab b { font-size: 16px; font-weight: 800; color: #1a1a2e; margin-right: 10px; }
+.usu-perm-cab span { font-size: 13px; color: #4a5366; font-weight: 600; }
+.usu-perm-cab select { max-width: 260px; }
+.usu-grupos { columns: 3; column-gap: 12px; }
+.usu-grupo { break-inside: avoid; background: #fff; border: 1px solid #d3d8e0; border-radius: 10px; padding: 11px 13px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.usu-grupo h3 { margin: 0 0 1px; padding-bottom: 7px; border-bottom: 1px solid #e3e6eb; display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: #1a1a2e; }
+.usu-grupo h3 button { border: none; background: none; padding: 2px; font: 700 12px 'Barlow', sans-serif; color: #b42318; cursor: pointer; }
+.usu-grupo h3 button:hover { text-decoration: underline; }
+.usu-nota { background: #fff; border: 1px solid #d3d8e0; border-radius: 10px; padding: 26px 18px; text-align: center; color: #4a5366; font-size: 14px; font-weight: 600; }
+.usu-ficha [hidden] { display: none !important; }
+.usu-ficha .tall-error { margin: 0 24px 14px; }
+@media (max-width: 1100px) { .usu-grupos { columns: 2; } }
+@media (max-width: 768px) {
+  #modal-ficha-usuario { padding: 0; }
+  .cond-ficha.usu-ficha { max-height: none; min-height: 100%; border-radius: 0; }
+  .usu-cuerpo { flex-direction: column; }
+  .usu-izq { width: 100%; border-right: none; border-bottom: 1px solid #d3d8e0; overflow: visible; }
+  .usu-der { overflow: visible; }
+  .usu-grupos { columns: 1; }
+  .usu-perm-cab select { max-width: none; width: 100%; }
+  .usu-table, .usu-table tbody { display: block; width: 100%; min-width: 0 !important; }
+  .usu-table thead { display: none; }
+  .usu-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; padding: 12px 14px; border-top: 1px solid #e3e6eb; }
+  .usu-table td { display: block; padding: 0 !important; border: none !important; }
+  .usu-table td:nth-child(1) { grid-column: 1; } .usu-table td:nth-child(7) { grid-column: 2; grid-row: 1; }
+  .usu-table td:nth-child(6), .usu-table td:nth-child(8) { display: none; }
+}

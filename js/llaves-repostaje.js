@@ -895,8 +895,8 @@ function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, foto
       if (av && av.estado === 'en_taller') {
         if (ord.traslado) ordenesHtml += btnOrden('Reimprimir traslado', '#b45309', `reimprimirOrdenTaller('${mat}',false,this)`);
         if (ord.recogida) ordenesHtml += btnOrden('Reimprimir recogida', '#0f766e', `reimprimirOrdenTaller('${mat}',true,this)`);
-        else if (bloq) ordenesHtml += btnOrden('Recogida', '#0f766e', `abrirOrdenTraslado('${mat}')`);
-      } else if (av && av.estado === 'abierta' && bloq) {
+        else if (bloq && tienePermiso('orden_recogida')) ordenesHtml += btnOrden('Recogida', '#0f766e', `abrirOrdenTraslado('${mat}')`);
+      } else if (av && av.estado === 'abierta' && bloq && tienePermiso('orden_traslado')) {
         ordenesHtml = btnOrden('Traslado', '#b45309', `abrirOrdenTraslado('${mat}',true)`);
       }
       footer = `${tallerHtml}

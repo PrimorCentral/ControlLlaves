@@ -65,7 +65,7 @@ async function guardarCambioClave() {
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({
         accion: 'cambiarClave',
-        numUsuario: usuarioActual.numUsuario,
+        hashActual: hashActual,
         hashNueva: hashNueva
       })
     });

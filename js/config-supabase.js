@@ -1,7 +1,6 @@
 // ════════════════════════════════════════════════════════════════════════════
 // CONFIGURACIÓN
 // ════════════════════════════════════════════════════════════════════════════
-const ADMIN_PASS_HASH_DEFAULT = '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9'; // admin123
 // Dirección interna de la API. NO sale a internet: el traductor de más abajo
 // intercepta cualquier fetch a esta dirección y lo resuelve contra Supabase.
 // (Antes era la URL de Google Apps Script; ya no se usa nada de Google.)
@@ -12,7 +11,17 @@ const API_URL = 'https://api.flota.interna/';
 // ════════════════════════════════════════════════════════════════════════════
 const SUPABASE_URL = 'https://wigmejjmavnxhteapkxy.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_CXFXXjJqtQiCWYnwIVFEJw_PcTM77gF'; // ⚠️ pendiente de completar
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Llave de la sesión: la da el servidor al entrar (login_responsable) y va en cada petición.
+// Con ella Supabase sabe quién pide las cosas y comprueba sus permisos. Solo vive en memoria.
+// Va en x-client-info porque es una cabecera que Supabase ya admite desde el navegador.
+let _flotaLlave = null;
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  global: { fetch: (url, opts) => {
+    const headers = new Headers((opts && opts.headers) || {});
+    if (_flotaLlave) headers.set('x-client-info', 'flota/' + _flotaLlave);
+    return fetch(url, { ...opts, headers });
+  } }
+});
 
 // ── Traductor de peticiones: convierte cada `accion=...` que tu código ya
 // sabe pedir en una consulta equivalente a Supabase, y devuelve el JSON con
@@ -146,10 +155,13 @@ async function manejarPeticionSupabase(urlStr, options) {
       if (error) {
         const msg = error.message || '';
         if (msg.includes('Usuario o clave incorrectos')) return { ok: false, error: 'Usuario o clave incorrectos' };
+        if (msg.includes('Usuario inactivo')) return { ok: false, error: 'Usuario inactivo. Habla con un administrador.' };
         if (msg.includes('Fuera del centro de trabajo')) return { ok: false, fueraDeRed: true, error: 'Fuera del centro de trabajo' };
         return { ok: false, error: msg };
       }
-      return { ok: true, responsable: data };
+      const { token, ...responsable } = data || {};
+      _flotaLlave = token || null;
+      return { ok: true, responsable };
     }
 
     case 'cargarFlota': {
@@ -877,32 +889,10 @@ async function manejarPeticionSupabase(urlStr, options) {
       return { ok: true };
     }
 
-    case 'cargarConfigAdmin': {
-      const { data, error } = await sb.from('app_config')
-        .select('valor').eq('clave', 'adminHash').maybeSingle();
-      if (error) return { ok: false, error: error.message };
-      return { ok: true, adminHash: data ? data.valor : null };
-    }
-
-    case 'guardarConfigAdmin': {
-      await sb.from('app_config').delete().eq('clave', 'adminHash');
-      const { error } = await sb.from('app_config').insert({ clave: 'adminHash', valor: params.adminHash });
-      if (error) return { ok: false, error: error.message };
-      return { ok: true };
-    }
-
-    case 'cargarConfigHash': {
-      const { data, error } = await sb.from('app_config')
-        .select('valor').eq('clave', 'configHash').maybeSingle();
-      if (error) return { ok: false, error: error.message };
-      return { ok: true, configHash: data ? data.valor : null };
-    }
-
-    case 'guardarConfigHash': {
-      await sb.from('app_config').delete().eq('clave', 'configHash');
-      const { error } = await sb.from('app_config').insert({ clave: 'configHash', valor: params.configHash });
-      if (error) return { ok: false, error: error.message };
-      return { ok: true };
+    // Contraseñas de administrador y de Configuración: se comprueban en el servidor y nunca salen de él
+    case 'claveApp': {
+      const { data, error } = await sb.rpc('clave_app', { p_cual: params.cual, p_accion: params.que, p_hash: params.hash || null });
+      return error ? { ok: false, error: error.message } : { ok: true, valor: !!data };
     }
 
     case 'cargarRutas': {
@@ -1036,6 +1026,12 @@ async function manejarPeticionSupabase(urlStr, options) {
     // ── PRESENCIA (usuarios activos) ────────────────────────────────────
     case 'registrarPresencia': {
       if (!params.numUsuario) return { ok: false, error: 'Falta numUsuario' };
+      if (_flotaLlave) {
+        // El servidor apunta la presencia, alarga la sesión y devuelve los permisos al día
+        const { data, error } = await sb.rpc('flota_latido', { p_version: params.version || '' });
+        if (error) return { ok: false, error: error.message };
+        return { ok: true, sesion: data || null, sesionPerdida: !data };
+      }
       await sb.from('presencia').delete().eq('num_usuario', params.numUsuario);
       const { error } = await sb.from('presencia').insert({
         num_usuario: params.numUsuario,
@@ -1050,6 +1046,15 @@ async function manejarPeticionSupabase(urlStr, options) {
 
     case 'registrarDesconexion': {
       if (!params.numUsuario) return { ok: false, error: 'Falta numUsuario' };
+      if (_flotaLlave) {
+        const llave = _flotaLlave;
+        // Primero termina de apuntarse la última acción (p. ej. «Logout»)
+        try { await window._ultimaAccion; } catch (e) { /* da igual */ }
+        if (_flotaLlave !== llave) return { ok: true };   // ya ha entrado otra persona
+        const { error } = await sb.rpc('flota_salir');
+        if (_flotaLlave === llave) _flotaLlave = null;
+        return error ? { ok: false, error: error.message } : { ok: true };
+      }
       const { error } = await sb.from('presencia').delete().eq('num_usuario', params.numUsuario);
       if (error) return { ok: false, error: error.message };
       return { ok: true };
@@ -1105,47 +1110,31 @@ async function manejarPeticionSupabase(urlStr, options) {
       return { ok: true, pendientes };
     }
 
+    // ── USUARIOS (funciones del servidor: comprueban quién lo pide) ─────
     case 'cargarResponsables': {
-      const { data, error } = await sb.from('responsables').select('*').order('nombre');
+      const { data, error } = await sb.rpc('usuarios_listar');
       if (error) return { ok: false, error: error.message };
-      const responsables = (data || []).map(r => ({
-        numUsuario: r.num_usuario,
-        nombre:     r.nombre,
-        rol:        r.rol || '',
-        admin:      r.admin ? 'SI' : '',
-        externo:    !!r.externo   // puede entrar desde fuera del trabajo (se activa en Supabase)
-      }));
-      return { ok: true, responsables };
+      return { ok: true, responsables: data || [] };
     }
 
-    case 'añadirResponsable': {
-      const r = params.responsable || {};
-      if (!r.numUsuario || !r.nombre || !r.hashClave) {
-        return { ok: false, error: 'Faltan datos obligatorios' };
-      }
-      const { error } = await sb.from('responsables').insert({
-        num_usuario: r.numUsuario,
-        nombre:      r.nombre,
-        hash_clave:  r.hashClave,
-        rol:         r.rol || '',
-        admin:       String(r.admin || '').trim().toUpperCase() === 'SI'
-      });
-      if (error) return { ok: false, error: error.message };
-      return { ok: true };
+    case 'guardarUsuario': {
+      const { error } = await sb.rpc('usuario_guardar', { p_original: params.original || null, p: params.usuario });
+      return error ? { ok: false, error: error.message } : { ok: true };
+    }
+
+    case 'claveUsuario': {
+      const { error } = await sb.rpc('usuario_clave', { p_num: String(params.numUsuario), p_hash: params.hash });
+      return error ? { ok: false, error: error.message } : { ok: true };
     }
 
     case 'eliminarResponsable': {
-      const { error } = await sb.from('responsables').delete().eq('num_usuario', params.numUsuario);
-      if (error) return { ok: false, error: error.message };
-      return { ok: true };
+      const { error } = await sb.rpc('usuario_eliminar', { p_num: String(params.numUsuario) });
+      return error ? { ok: false, error: error.message } : { ok: true };
     }
 
     case 'cambiarClave': {
-      const { error } = await sb.from('responsables')
-        .update({ hash_clave: params.hashNueva })
-        .eq('num_usuario', params.numUsuario);
-      if (error) return { ok: false, error: error.message };
-      return { ok: true };
+      const { error } = await sb.rpc('mi_clave', { p_actual: params.hashActual, p_nueva: params.hashNueva });
+      return error ? { ok: false, error: error.message } : { ok: true };
     }
 
     case 'historial': {
@@ -1175,7 +1164,6 @@ async function manejarPeticionSupabase(urlStr, options) {
         { hoja: 'registros',           nombre: 'Registros (cuadrante)' },
         { hoja: 'incidencias',         nombre: 'Incidencias' },
         { hoja: 'reasignaciones',      nombre: 'Reasignaciones' },
-        { hoja: 'responsables',        nombre: 'Responsables' },
         { hoja: 'log_ordenes',         nombre: 'Log de Órdenes' },
         { hoja: 'log_acciones',        nombre: 'Log de Acciones' },
         { hoja: 'destinatarios_email', nombre: 'Destinatarios de email' },

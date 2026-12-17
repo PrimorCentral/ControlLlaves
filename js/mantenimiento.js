@@ -45,9 +45,8 @@ function mantVerIncidenciasDe(matricula) {
 }
 
 // ── Utilidades ───────────────────────────────────────────────────────────────
-function _mantEsAdmin() {
-  return typeof usuarioEsAdmin === 'function' ? usuarioEsAdmin() : false;
-}
+// Permiso «Mantenimiento». El tacógrafo se lleva también con «Seguro, ITV y tacógrafo».
+function _mantPuede(tipo) { return tienePermiso('ficha_mant') || (tipo === 'Tacógrafo' && tienePermiso('ficha_seguro')); }
 function _mantHoyISO() {
   const h = new Date();
   return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
@@ -253,7 +252,7 @@ function _mantRenderAverias() {
   // Los accidentes tienen su propio bloque (con fotos), más abajo
   const incids = _mantFicha.incids.filter(i => i.tipo !== 'accidente' || !accidentes.some(x => x.id === i.id));
   _mantIncidsFicha = incids;
-  const admin = _mantEsAdmin();
+  const admin = _mantPuede();
   const mat = esc(matricula);
   const abiertas  = averias.filter(a => a.estado !== 'reparada');
   const inmov     = abiertas.filter(a => a.inmoviliza);
@@ -318,7 +317,7 @@ function _mantRenderAverias() {
   if (reparadas.length) resumen.push(`${reparadas.length} reparada${reparadas.length === 1 ? '' : 's'} en el historial`);
   h += `${averias.length ? `<div class="mf-pie"><span>${resumen.join(' · ')}</span></div>` : ''}</section>`;
 
-  h += _mantHtmlAccidentes(accidentes, admin) + `</div>`;
+  h += _mantHtmlAccidentes(accidentes, tienePermiso('inc_resolver')) + `</div>`;
 
   cont.innerHTML = h;
   if (typeof docsPintarMiniaturas === 'function') docsPintarMiniaturas(cont);
@@ -483,7 +482,7 @@ async function mantAccAnadirFotos(input, idx) {
  */
 function mantCerrarAccidente(idx, modo) {
   const inc = _mantFicha && _mantFicha.accidentes && _mantFicha.accidentes[idx];
-  if (!inc || !_mantEsAdmin()) return;
+  if (!inc) return;
   const revisado = modo === 'revisado';
   const av = inc.averia && inc.averia.estado !== 'reparada';
   const cuerpo =
@@ -513,7 +512,7 @@ function mantCerrarAccidente(idx, modo) {
 /** Un accidente cerrado como «Revisado» que al final se ha reparado. Solo administradores. */
 function mantAccidenteRevisadoAReparado(idx) {
   const inc = _mantFicha && _mantFicha.accidentes && _mantFicha.accidentes[idx];
-  if (!inc || !_mantEsAdmin() || inc.resolucion !== 'revisado') return;
+  if (!inc || inc.resolucion !== 'revisado') return;
   const cuerpo =
     `<div class="mant-resumen">${esc(inc.descripcion || '')}</div>` +
     `<div class="mant-item-meta" style="margin-top:-4px">Revisado el ${_mantFecha(String(inc.fecha_resolucion || '').substring(0, 10))} por ${esc(inc.resuelto_por || '—')}${inc.comentario_resolucion ? ' · ' + esc(inc.comentario_resolucion) : ''}</div>` +
@@ -571,7 +570,7 @@ function _mantRenderMantenimiento() {
   const cont = document.getElementById('ficha-mant-content');
   if (!cont || !_mantFicha) return;
   const { matricula, mants, revs, kmActual } = _mantFicha;
-  const admin = _mantEsAdmin();
+  const admin = _mantPuede();
   const mat = esc(matricula);
   const orden = { vencida: 0, proxima: 1, ok: 2 };
   const revsEst = revs.map(r => Object.assign({}, r, _mantEstadoRevision(r, kmActual)))
@@ -805,7 +804,7 @@ function mantAbrirFormAveria(matricula) {
 
 // ── Avería: pasar a taller (admin) ───────────────────────────────────────────
 async function mantAveriaEnTaller(matricula, id) {
-  if (!_mantEsAdmin()) return;
+  if (!_mantPuede()) return;
   await cargarTalleres();
   const cuerpo = _mantCampo('Taller', tallerSelectHtml());
   _mantModal('Pasar avería a taller', '🔧', cuerpo, 'Pasar a taller', async form => {
@@ -822,7 +821,7 @@ async function mantAveriaEnTaller(matricula, id) {
 
 // ── Avería: marcar como reparada (admin) ─────────────────────────────────────
 async function mantAbrirFormReparada(matricula, id) {
-  if (!_mantEsAdmin()) return;
+  if (!_mantPuede()) return;
   const [{ data: a, error }] = await Promise.all([sb.from('averias').select('*').eq('id', id).single(), cargarTalleres()]);
   if (error || !a) { mostrarToast('No se pudo abrir la avería', 'error'); return; }
   const v = _getVehiculo(matricula);
@@ -895,7 +894,7 @@ async function mantAbrirFormReparada(matricula, id) {
 
 // ── Mantenimiento realizado (admin) ──────────────────────────────────────────
 async function mantAbrirFormMantenimiento(matricula, revisionId, tipoInicial) {
-  if (!_mantEsAdmin()) return;
+  if (!_mantPuede(tipoInicial)) { avisoSinPermiso(); return; }
   let rev = null;
   if (revisionId) {
     const { data } = await sb.from('revisiones_programadas').select('*').eq('id', revisionId).maybeSingle();
@@ -977,7 +976,7 @@ async function mantAbrirFormMantenimiento(matricula, revisionId, tipoInicial) {
 }
 
 async function mantBorrarMantenimiento(matricula, id) {
-  if (!_mantEsAdmin()) return;
+  if (!_mantPuede()) return;
   const ok = await appConfirm('Se eliminará este mantenimiento del historial. Sus documentos (factura, certificados…) pasan a Documentos (Otros).', { titulo: '¿Eliminar mantenimiento?', icono: '🗑️', labelOk: 'Eliminar', peligro: true });
   if (!ok) return;
   // La factura y los adjuntos no se pierden: vuelven a Documentos como "Otros"
@@ -993,7 +992,7 @@ async function mantBorrarMantenimiento(matricula, id) {
 
 // ── Revisión programada (admin) ──────────────────────────────────────────────
 async function mantAbrirFormRevision(matricula, tipoInicial) {
-  if (!_mantEsAdmin()) return;
+  if (!_mantPuede(tipoInicial)) { avisoSinPermiso(); return; }
   const kmActual = await _mantKmActual(matricula);
   const cuerpo =
     _mantCampo('Tipo *', `<select name="tipo">${MANT_TIPOS.map(t => `<option${t === tipoInicial ? ' selected' : ''}>${t}</option>`).join('')}</select>`) +
@@ -1020,7 +1019,7 @@ async function mantAbrirFormRevision(matricula, tipoInicial) {
 }
 
 async function mantQuitarRevision(matricula, id) {
-  if (!_mantEsAdmin()) return;
+  if (!_mantPuede()) return;
   const ok = await appConfirm('La revisión dejará de avisar. Si ya se ha hecho, usa mejor "Hecha: registrar mantenimiento".', { titulo: '¿Quitar revisión programada?', icono: '📅', labelOk: 'Quitar' });
   if (!ok) return;
   const { error } = await sb.from('revisiones_programadas').update({ activa: false }).eq('id', id);
@@ -1149,7 +1148,6 @@ function mantMenuAnadir(boton, matricula) {
   _mantCerrarMenu();
   if (!usuarioActual) { mostrarToast('Inicia sesión para añadir', 'error'); return; }
 
-  const admin = _mantEsAdmin();
   const v = _getVehiculo(matricula);
   const d = (typeof getDato === 'function') ? getDato(matricula) : {};
   const esHoy = typeof esFechaHoy === 'function' ? esFechaHoy() : true;

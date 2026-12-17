@@ -139,7 +139,6 @@ const TALL_CAMPOS = [
 ];
 
 function abrirFichaTaller(id) {
-  if (!usuarioEsAdmin()) return;
   const t = id ? TALLERES.find(x => x.id === id) : null;
   if (id && !t) return;
   cerrarFichaTaller();
@@ -289,6 +288,7 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
     mostrarToast('No se pudo abrir la orden: ' + (e.message || 'error de conexión'), 'error'); return;
   } finally { _trasAbriendo = false; }
 
+  if (!tienePermiso(recogida ? 'orden_recogida' : 'orden_traslado')) { avisoSinPermiso(); return; }
   const activos = TALLERES.filter(t => t.activo);
   const marcado = yaEn && yaEn.taller ? activos.find(t => tallerClave(t.nombre) === tallerClave(yaEn.taller)) : null;
   // Recogida: el taller ya se sabe (aunque no esté en la lista o esté de baja); si la avería no lo dice, se elige
@@ -318,7 +318,7 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
         <div><span class="tras-lbl">${recogida ? 'Se recoge en' : '¿A qué taller va?'}</span>
           ${tallerFijo ? `<div class="tras-fijo"><div><b>${esc(tallerFijo.nombre)}</b>
             <span>${esc([tallerFijo.direccion, tallerFijo.poblacion, tallerFijo.telefono].filter(Boolean).join(' · ') || 'Sin dirección puesta: saldrá en blanco en la hoja')}</span></div>
-            <button type="button" class="tras-link" data-traslado>Llevarlo a otro taller o repetir la orden de traslado</button></div>`
+            ${tienePermiso('orden_traslado') ? '<button type="button" class="tras-link" data-traslado>Llevarlo a otro taller o repetir la orden de traslado</button>' : ''}</div>`
           : activos.length ? `<div class="tras-talleres">${activos.map(t => `<label class="tras-taller"><input type="radio" name="taller" value="${esc(t.id)}"${t === marcado ? ' checked' : ''}>
             <span><b>${esc(t.nombre)}</b>${esc(t.especialidad || t.poblacion || '')}</span></label>`).join('')}</div>
           <div class="tras-aviso" data-sin-dir hidden>Este taller no tiene la dirección puesta y saldrá en blanco en la hoja. Un administrador puede completarla en Panel Admin → Talleres.</div>`

@@ -245,8 +245,7 @@ async function loginResponsable() {
       document.getElementById('user-pill-sub').textContent  = loginResp.responsable.rol || 'Responsable';
 
       // Mostrar botón admin solo si el usuario tiene permiso
-      const btnAdmin = document.getElementById('btn-panel-admin');
-      if (btnAdmin) btnAdmin.style.display = String(loginResp.responsable.admin||'').trim().toUpperCase() === 'SI' ? 'block' : 'none';
+      aplicarPermisosUI();   // js/permisos.js: panel, pestañas y botones
 
       // Ocultar pantalla login con transición
       mostrarPantallaLogin(false);
@@ -407,8 +406,10 @@ function _cerrarSesionInterno() {
   const _pf = document.getElementById('login-preload-fill'); if (_pf) _pf.style.width = '0%';
   const _pm = document.getElementById('login-preload-msg'); if (_pm) _pm.textContent = '';
   document.getElementById('user-pill').style.display = 'none';
-  const btnAdmin = document.getElementById('btn-panel-admin');
-  if (btnAdmin) btnAdmin.style.display = 'none';
+  if (typeof responsablesCache !== 'undefined') responsablesCache = [];
+  cuadranteDesbloqueadoPorAdmin = false;
+  document.getElementById('modal-admin').classList.remove('open');
+  aplicarPermisosUI();
   mostrarPantallaLogin(true);
   renderTabla();
 }
@@ -565,19 +566,12 @@ function actualizarBloqueoCuadrante() {
 
 // El admin introduce su clave para desbloquear la edición de un día diferente a hoy
 function pedirClaveAdminParaDesbloquear() {
-  const inp = document.getElementById('inp-admin-password');
-  if (inp) inp.value = '';
-  const errEl = document.getElementById('admin-error-msg');
-  if (errEl) errEl.style.display = 'none';
-  // Guardamos callback en variable temporal
-  _pendingAdminCallback = async () => {
+  pedirAutorizacionAdmin(async () => {
     cuadranteDesbloqueadoPorAdmin = true;
     actualizarBloqueoCuadrante();
     renderTabla();
     mostrarToast('✓ Cuadrante desbloqueado para edición', 'success');
-  };
-  document.getElementById('modal-login-admin').classList.add('open');
-  setTimeout(() => { if (inp) inp.focus(); }, 100);
+  });
 }
 let _pendingAdminCallback = null;
 

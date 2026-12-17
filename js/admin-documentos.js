@@ -208,7 +208,7 @@ async function abrirGestorDocumentos(matricula, pestana, opciones) {
   overlay.id = 'overlay-docs';
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(5,5,20,0.72);z-index:10300;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;font-family:Barlow,sans-serif;color:#1a1a2e;';
   overlay._g = { mat: matricula, tab: pestana || 'docs', vista: 'carpetas', sel: null, docsSb: [], docsDrive: [], filas: [], sinTabla: false,
-                 cargando: true, puedeBorrar: !(opciones && opciones.puedeBorrar === false), nueva: { nombre: DOCS_CARPETA_DEFECTO, otro: false, comentario: '', files: [] }, ocupado: false };
+                 cargando: true, puedeBorrar: !(opciones && opciones.puedeBorrar === false) && tienePermiso('ficha_docs_borrar'), nueva: { nombre: DOCS_CARPETA_DEFECTO, otro: false, comentario: '', files: [] }, ocupado: false };
   overlay.innerHTML = `<section role="dialog" aria-modal="true" aria-label="Documentos y fotos de ${esc(matricula)}"
       style="width:1080px;max-width:100%;height:88vh;max-height:860px;background:#fff;border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;"></section>`;
   document.body.appendChild(overlay);

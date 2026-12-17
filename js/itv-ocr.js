@@ -118,7 +118,7 @@ function _itvModalCargando(matricula) {
  * statusEl (opcional): línea de estado de la ventana de documentos.
  */
 async function itvActualizarDesdeInforme(matricula, file, statusEl) {
-  if (typeof usuarioEsAdmin === 'function' && !usuarioEsAdmin()) return;
+  if (!tienePermiso('ficha_seguro')) return;
   const ini = _itvBuscarVehiculo(matricula);
   if (!ini) return;
   let v = ini.v;

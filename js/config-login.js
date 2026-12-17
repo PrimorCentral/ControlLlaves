@@ -1,13 +1,18 @@
 // ── Estado: si la sesión de Config está desbloqueada en esta sesión ──
 let _configDesbloqueado = false;
-let _configHashRemoto   = null; // hash cargado desde Sheets
+let _configHashRemoto   = null; // true si hay contraseña de Configuración (la contraseña no sale del servidor)
+
+/** Contraseñas de la app: cual = 'admin' | 'config'; que = 'existe' | 'verificar' | 'guardar'. Devuelve { ok, valor }. */
+async function claveApp(cual, que, hash) {
+  try { return await fetch(API_URL, { method: 'POST', body: JSON.stringify({ accion: 'claveApp', cual, que, hash }) }).then(r => r.json()); }
+  catch (e) { return { ok: false, error: e.message || 'error de conexión' }; }
+}
 
 // Carga el configHash desde Sheets (se llama al abrir el panel admin)
 async function cargarConfigHashRemoto() {
   try {
-    const resp = await fetch(`${API_URL}?accion=cargarConfigHash`, { redirect: 'follow' });
-    const json = await resp.json();
-    if (json.ok) _configHashRemoto = json.configHash || null;
+    const json = await claveApp('config', 'existe');
+    if (json.ok) _configHashRemoto = json.valor;
     // Actualizar estado del sync en la sección de Config
     actualizarEstadoConfigPassSync(!!_configHashRemoto);
   } catch(e) {}
@@ -53,8 +58,9 @@ async function verificarPasswordConfig() {
     err.style.display = 'block'; return;
   }
   const hash = await hashStr(pass);
-  if (hash !== _configHashRemoto) {
-    err.textContent = 'Contraseña incorrecta';
+  const json = await claveApp('config', 'verificar', hash);
+  if (!json.ok || !json.valor) {
+    err.textContent = json.ok ? 'Contraseña incorrecta' : 'No se pudo comprobar: ' + json.error;
     err.style.display = 'block';
     inp.value = '';
     inp.focus(); return;
@@ -114,18 +120,13 @@ async function cambiarPasswordConfig() {
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Guardando…'; }
 
   try {
-    const resp = await fetch(API_URL, {
-      method: 'POST', redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ accion: 'guardarConfigHash', configHash: hash })
-    });
-    const json = await resp.json();
+    const json = await claveApp('config', 'guardar', hash);
     if (json.ok) {
-      _configHashRemoto = hash;
+      _configHashRemoto = true;
       document.getElementById('config-pass-nueva').value = '';
       document.getElementById('config-pass-confirm').value = '';
-      registrarAccion('ADMIN', 'Cambiar contraseña de Config', 'Contraseña de Config actualizada en Sheets');
-      mostrarToast('✓ Contraseña de Config guardada en Sheets', 'success');
+      registrarAccion('ADMIN', 'Cambiar contraseña de Config', 'Contraseña de Config actualizada');
+      mostrarToast('✓ Contraseña de Config guardada', 'success');
       actualizarEstadoConfigPassSync(true);
     } else {
       mostrarToast('Error al guardar: ' + (json.error || ''), 'error');
@@ -149,7 +150,7 @@ function actualizarEstadoConfigPassSync(ok) {
   if (!icon || !text) return;
   if (ok) {
     icon.textContent = '✅';
-    text.textContent = 'Contraseña de Config activa en Google Sheets ✓';
+    text.textContent = 'Contraseña de Config activa ✓';
     text.style.color = '#2ecc71';
   } else {
     icon.textContent = '⚠️';
@@ -622,7 +623,7 @@ function registrarAccion(categoria, accion, detalle) {
   const ahora  = new Date();
   const fecha  = ahora.toISOString().substring(0, 10);
   const hora   = String(ahora.getHours()).padStart(2,'0') + ':' + String(ahora.getMinutes()).padStart(2,'0') + ':' + String(ahora.getSeconds()).padStart(2,'0');
-  return fetch(API_URL, {
+  return window._ultimaAccion = fetch(API_URL, {
     method: 'POST', redirect: 'follow',
     body: JSON.stringify({
       accion:      'registrarAccion',

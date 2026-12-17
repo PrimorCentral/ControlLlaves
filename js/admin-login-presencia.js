@@ -9,12 +9,8 @@ function usuarioEsAdmin() {
 function abrirLoginAdmin() {
   // El botón del panel solo se muestra a los usuarios con permiso de admin,
   // así que entran directamente, sin pedir contraseña.
-  if (usuarioEsAdmin()) { abrirAdmin(); return; }
-  // Seguridad: si alguien sin permiso llegara aquí, se sigue pidiendo la contraseña
-  document.getElementById('inp-admin-password').value = '';
-  document.getElementById('admin-error-msg').style.display = 'none';
-  document.getElementById('modal-login-admin').classList.add('open');
-  setTimeout(() => document.getElementById('inp-admin-password').focus(), 100);
+  if (puedeAbrirPanel()) { abrirAdmin(); return; }
+  if (usuarioActual) avisoSinPermiso();
 }
 
 async function verificarPasswordAdmin() {
@@ -38,18 +34,8 @@ async function verificarPasswordAdmin() {
 
   const hash = await hashStr(val);
 
-  // Verificar contra Sheets primero; si falla, fallback a localStorage/hardcoded
-  let hashRemoto = null;
-  if (API_URL) {
-    try {
-      const resp = await fetch(`${API_URL}?accion=cargarConfigAdmin`, { redirect: 'follow' });
-      const json = await resp.json();
-      if (json.ok && json.adminHash) hashRemoto = json.adminHash;
-    } catch(e) {
-      if (loadingMsg) loadingMsg.textContent = 'Sin conexión — usando caché local…';
-      await new Promise(r => setTimeout(r, 500));
-    }
-  }
+  // La comprueba el servidor: la contraseña no llega nunca al navegador
+  const json = await claveApp('admin', 'verificar', hash);
 
   // Restaurar UI
   btnEntrar.disabled    = false;
@@ -57,31 +43,12 @@ async function verificarPasswordAdmin() {
   inp.disabled          = false;
   if (loadingEl) loadingEl.style.display = 'none';
 
-  const hashEsperado = hashRemoto || localStorage.getItem('llaves_admin_hash') || ADMIN_PASS_HASH_DEFAULT;
-
-  if (hash === hashEsperado) {
-    localStorage.setItem('llaves_admin_hash', hashEsperado);
+  if (json.ok && json.valor) {
     document.getElementById('modal-login-admin').classList.remove('open');
     if (_pendingAdminCallback) {
       const cb = _pendingAdminCallback;
       _pendingAdminCallback = null;
       await cb();
-    } else if (!usuarioActual) {
-      // Viene del botón "Acceder como administrador" en la pantalla de login:
-      // crear sesión de admin y entrar al cuadrante
-      usuarioActual = { numUsuario: 'ADMIN', nombre: 'ADMINISTRADOR', rol: 'Admin' };
-      actualizarHeader();
-      document.getElementById('user-pill').style.display = 'flex';
-      document.getElementById('user-pill-name').textContent = 'ADMINISTRADOR';
-      document.getElementById('user-pill-sub').textContent  = 'Admin';
-      mostrarPantallaLogin(false);
-      await cargarCuadrante();
-      if (typeof mantCargarResumen === 'function') mantCargarResumen();
-      iniciarSync();
-      iniciarTemporizadorSesion();
-      abrirAdmin();
-    } else {
-      abrirAdmin();
     }
   } else {
     inp.classList.add('error');
@@ -121,7 +88,20 @@ async function enviarHeartbeat() {
       rol:         usuarioActual.rol        || 'Responsable',
       version:     _appVersion,
     });
-    await fetch(`${API_URL}?${params}`, { redirect: 'follow' });
+    const j = await fetch(`${API_URL}?${params}`, { redirect: 'follow' }).then(r => r.json());
+    if (!usuarioActual) return;
+    if (j.sesionPerdida) {
+      // La han cerrado desde Usuarios (inactivo, contraseña cambiada, eliminado) o ha caducado
+      _cerrarSesionInterno();
+      const errEl = document.getElementById('mlr-error');
+      errEl.textContent = 'Tu sesión se ha cerrado. Vuelve a entrar.';
+      errEl.style.display = 'block';
+    } else if (j.sesion && JSON.stringify([j.sesion.admin, j.sesion.permisos]) !== JSON.stringify([usuarioActual.admin, usuarioActual.permisos])) {
+      // Le han cambiado los permisos: se aplican sin tener que volver a entrar
+      Object.assign(usuarioActual, j.sesion);
+      aplicarPermisosUI();
+      renderTabla();
+    }
   } catch(e) {
     // silencioso — no interrumpir la app si falla
   }
@@ -280,30 +260,19 @@ async function cambiarPasswordAdmin() {
   const btn = document.getElementById('btn-cambiar-pass');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Guardando…'; }
 
-  let guardadoEnSheets = false;
-  try {
-    const resp = await fetch(API_URL, {
-      method: 'POST', redirect: 'follow',
-      body: JSON.stringify({ accion: 'guardarConfigAdmin', adminHash: hash })
-    });
-    const json = await resp.json();
-    guardadoEnSheets = json.ok;
-  } catch(e) { /* sin conexión */ }
-
-  // Guardar también en localStorage como caché offline
-  localStorage.setItem('llaves_admin_hash', hash);
+  const guardadoEnSheets = (await claveApp('admin', 'guardar', hash)).ok;
 
   document.getElementById('admin-pass-nueva').value = '';
   document.getElementById('admin-pass-confirm').value = '';
-  if (btn) { btn.disabled = false; btn.textContent = '🚛 Cambiar y guardar en Sheets'; }
+  if (btn) { btn.disabled = false; btn.textContent = '🚛 Cambiar y guardar'; }
 
   if (guardadoEnSheets) {
-    mostrarToast('✓ Contraseña guardada en Google Sheets', 'success');
+    mostrarToast('✓ Contraseña guardada', 'success');
     actualizarEstadoPassSync(true);
-    registrarAccion('ADMIN', 'Cambiar contraseña de administrador', 'Contraseña actualizada en Sheets');
+    registrarAccion('ADMIN', 'Cambiar contraseña de administrador', 'Contraseña actualizada');
   } else {
-    mostrarToast('⚠️ Guardado solo en local (sin conexión a Sheets)', 'error');
-    actualizarEstadoPassSync(false, 'Solo en caché local — reconecta para sincronizar');
+    mostrarToast('No se pudo guardar la contraseña', 'error');
+    cargarEstadoPassAdmin();
   }
 }
 
@@ -315,17 +284,9 @@ async function cargarEstadoPassAdmin() {
     actualizarEstadoPassSync(false, 'Sin conexión con el servidor');
     return;
   }
-  try {
-    const resp = await fetch(`${API_URL}?accion=cargarConfigAdmin`, { redirect: 'follow' });
-    const json = await resp.json();
-    if (json.ok && json.adminHash) {
-      actualizarEstadoPassSync(true, 'Contraseña sincronizada en Google Sheets ✓');
-    } else {
-      actualizarEstadoPassSync(false, 'Sin contraseña en Sheets — se usará la predeterminada');
-    }
-  } catch(e) {
-    actualizarEstadoPassSync(false, 'No se pudo conectar con Sheets');
-  }
+  const json = await claveApp('admin', 'existe');
+  if (!json.ok) actualizarEstadoPassSync(false, 'No se pudo comprobar: ' + json.error);
+  else actualizarEstadoPassSync(json.valor, json.valor ? 'Contraseña de administrador activa ✓' : 'Sin contraseña: nadie puede autorizar cambios. Pon una.');
 }
 
 function actualizarEstadoPassSync(ok, msg) {

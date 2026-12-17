@@ -452,15 +452,9 @@ function mostrarModalVehiculoOcupado(mat, nombre, info, pendientesRestantes, onR
 
   overlay.querySelector('#btn-voc-admin').onclick = () => {
     const horaDevolucion = document.getElementById('voc-hora-devolucion').value;
-    const inp = document.getElementById('inp-admin-password');
-    if (inp) inp.value = '';
-    const errAdmin = document.getElementById('admin-error-msg');
-    if (errAdmin) errAdmin.style.display = 'none';
-    _pendingAdminCallback = async () => {
+    pedirAutorizacionAdmin(async () => {
       guardarDevolucion(horaDevolucion, true);
-    };
-    document.getElementById('modal-login-admin').classList.add('open');
-    setTimeout(() => { if (inp) inp.focus(); }, 100);
+    });
   };
 
   // Un clic fuera NO cierra la ventana: solo la ✕ o su botón de cerrar.
@@ -499,7 +493,7 @@ function mostrarInfoBloqueo(mat, motivo, bloqueado_por, fecha_bloqueo, hastaHist
         ${fechaLabel ? `<div>Fecha de bloqueo: <strong style="color:#556">${esc(fechaLabel)}</strong></div>` : ''}
         ${hastaLabel ? `<div>Desbloqueado: <strong style="color:#556">${esc(hastaLabel)}</strong></div>` : ''}
       </div>
-      ${historico ? '' : `<button id="btn-info-bloqueo-traslado" style="width:100%;padding:13px;margin-bottom:8px;background:#1a1a2e;color:white;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">🔧 ${enTaller ? 'Orden de recogida del taller' : 'Orden de traslado al taller'}</button>`}
+      ${historico || !tienePermiso(enTaller ? 'orden_recogida' : 'orden_traslado') ? '' : `<button id="btn-info-bloqueo-traslado" style="width:100%;padding:13px;margin-bottom:8px;background:#1a1a2e;color:white;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">🔧 ${enTaller ? 'Orden de recogida del taller' : 'Orden de traslado al taller'}</button>`}
       <div style="display:flex;gap:8px;">
         <button id="btn-info-bloqueo-cerrar" style="flex:1;padding:12px;background:#f0f2f5;color:#556;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">Cerrar</button>
         <button id="btn-info-bloqueo-desbloquear" style="${historico ? 'display:none;' : ''}flex:1;padding:12px;background:#2ecc71;color:white;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">✓ Desbloquear</button>
@@ -734,15 +728,9 @@ function mostrarModalAsignacionBloqueada(mat, nombre) {
 
   overlay.querySelector('#btn-asigblq-admin').onclick = () => {
     document.body.removeChild(overlay);
-    const inp = document.getElementById('inp-admin-password');
-    if (inp) inp.value = '';
-    const errEl = document.getElementById('admin-error-msg');
-    if (errEl) errEl.style.display = 'none';
-    _pendingAdminCallback = async () => {
+    pedirAutorizacionAdmin(async () => {
       _abrirConfirmarAsignacion(mat, nombre, true); // true = forzarAdmin, salta el bloqueo horario
-    };
-    document.getElementById('modal-login-admin').classList.add('open');
-    setTimeout(() => { if (inp) inp.focus(); }, 100);
+    });
   };
 }
 
@@ -1108,7 +1096,7 @@ function renderTabla() {
       // Botón imprimir orden (solo si es hoy). Bloqueado: orden de traslado al taller
       if (esHoy && esBloqueado) {
         const enTaller = (mantResumen[v.matricula] || {}).enTaller;
-        html += `<td><button class="btn-print-row traslado${enTaller ? ' recogida' : ''}" type="button" onclick="abrirOrdenTraslado('${esc(v.matricula)}')"
+        html += !tienePermiso(enTaller ? 'orden_recogida' : 'orden_traslado') ? '<td></td>' : `<td><button class="btn-print-row traslado${enTaller ? ' recogida' : ''}" type="button" onclick="abrirOrdenTraslado('${esc(v.matricula)}')"
           title="${enTaller ? `Está en el taller${enTaller.taller ? ' ' + esc(enTaller.taller) : ''}: imprimir la orden de recogida` : 'Imprimir la orden de traslado al taller'}">🔧 ${enTaller ? 'Recogida' : 'Traslado'}</button></td>`;
       } else if (esHoy) {
         const disabled = (asignado && !cuadranteBloqueado) ? '' : 'disabled';
@@ -1335,15 +1323,9 @@ function mostrarModalReasignacionBloqueada(matricula) {
   overlay.querySelector('#btn-reasigblq-admin').onclick = () => {
     document.body.removeChild(overlay);
     // Reutiliza el modal de login de admin ya existente en la app
-    const inp = document.getElementById('inp-admin-password');
-    if (inp) inp.value = '';
-    const errEl = document.getElementById('admin-error-msg');
-    if (errEl) errEl.style.display = 'none';
-    _pendingAdminCallback = async () => {
+    pedirAutorizacionAdmin(async () => {
       pedirReasignacion(matricula, true); // true = forzarAdmin, salta el bloqueo horario
-    };
-    document.getElementById('modal-login-admin').classList.add('open');
-    setTimeout(() => { if (inp) inp.focus(); }, 100);
+    });
   };
 }
 

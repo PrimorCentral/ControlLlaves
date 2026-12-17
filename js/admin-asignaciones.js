@@ -15,8 +15,7 @@
 let HABITUALES = [];               // [{ matricula, num_usuario, suplente }]
 let ROTACION_TURNOS = null;        // { lunes: 'AAAA-MM-DD', manana: 1|2 } o null
 let _habitualesTablaOk = true;     // false si la tabla aún no existe en Supabase
-let _asigFiltro = 'todas';         // 'todas' | 'con' | 'sin'
-let _asigAñadiendo = null;         // { matricula, turno } fila con el buscador abierto
+let _asigAñadiendo = null;         // { matricula, turno, foco } con la ventana de añadir abierta
 
 // ── Utilidades de fecha (siempre en hora local) ──────────────────────────────
 function _asigFechaLocal(str) {
@@ -205,6 +204,7 @@ async function quitarHabitual(matricula, numUsuario) {
   HABITUALES = HABITUALES.filter(h => !(h.matricula === m && h.num_usuario === String(numUsuario)));
   const c = _asigConductor(numUsuario);
   if (typeof registrarAccion === 'function') registrarAccion('ADMIN', 'Quitar habitual', `${m} · ${c ? c.nombre : numUsuario}`);
+  mostrarToast(`✓ ${c ? c.nombre : numUsuario} ya no es habitual de ${m}`, 'success');
   renderAdminAsignaciones();
 }
 
@@ -220,128 +220,82 @@ function _asigVehiculos() {
 }
 
 async function abrirAdminAsignaciones() {
-  renderAdminAsignaciones();
   await cargarHabituales();
   renderAdminAsignaciones();
 }
 
-function asigCambiarFiltro(f) { _asigFiltro = f; renderAdminAsignaciones(); }
-
+let _asigVisibles = [];
 function renderAdminAsignaciones() {
-  const cont = document.getElementById('admin-lista-asignaciones');
-  if (!cont) return;
-  const statsEl = document.getElementById('asig-stats');
-  const rotEl   = document.getElementById('asig-rotacion');
-  const vehiculos = _asigVehiculos();
-  const q = (document.getElementById('asig-filtro')?.value || '').trim().toUpperCase();
+  const vehiculos = _asigVehiculos(), val = id => document.getElementById(id).value;
+  _asigPintarRotacion();
+  if (!_habitualesTablaOk) { listaAviso('asignaciones', 'Falta preparar Supabase: ejecuta el SQL de Asignaciones en el SQL Editor y vuelve a abrir esta sección.'); return; }
 
-  // Indicadores
-  const conHab = vehiculos.filter(v => habitualesDeMatricula(v.matricula).length > 0).length;
   const sinTurno = CONDUCTORES.filter(c => !c.turno && enNaveVisible(c.nave)).length;
-  if (statsEl) statsEl.innerHTML = `
-    <div class="adm-kpi"><span class="adm-kpi-label">Matrículas</span><span class="adm-kpi-num">${vehiculos.length}</span><span class="adm-kpi-sub">activas en la flota</span></div>
-    <div class="adm-kpi"><span class="adm-kpi-label">Con habituales</span><span class="adm-kpi-num">${conHab}</span><span class="adm-kpi-sub">en algún turno</span></div>
-    <div class="adm-kpi"><span class="adm-kpi-label">Sin habituales</span><span class="adm-kpi-num${vehiculos.length - conHab ? ' aviso' : ''}">${vehiculos.length - conHab}</span><span class="adm-kpi-sub">pendientes de asignar</span></div>
-    <div class="adm-kpi"><span class="adm-kpi-label">Conductores sin turno</span><span class="adm-kpi-num${sinTurno ? ' aviso' : ''}">${sinTurno}</span><span class="adm-kpi-sub">${sinTurno ? 'márcalos en Conductores' : 'todos tienen equipo'}</span></div>`;
+  document.getElementById('asig-stats').innerHTML =
+    lstCuenta(vehiculos.filter(v => !habitualesDeMatricula(v.matricula).length).length, 'vehículo sin habituales', 'vehículos sin habituales', 'aviso', { 'asig-filtro-hab': 'sin' }) +
+    (sinTurno ? lstPunto('gris', `${sinTurno} conductor${sinTurno === 1 ? '' : 'es'} sin turno`) : '');
 
-  // Rotación de esta semana
-  if (rotEl) {
-    const lunes = _asigLunesDe(new Date());
-    const domingo = new Date(lunes); domingo.setDate(domingo.getDate() + 6);
-    const fmt = d => d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-    const manana = equipoDeMananaEnFecha(_asigHoyStr());
-    if (!manana) {
-      rotEl.className = 'adm-aviso asig-rot';
-      rotEl.innerHTML = `<div class="adm-aviso-head">
-        <svg class="adm-ico" viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17h.01"/></svg>
-        <span><strong>¿Qué equipo está de mañana esta semana?</strong> (${fmt(lunes)} – ${fmt(domingo)}). A partir de aquí la app lo alterna sola cada lunes.</span>
-        <button class="adm-btn adm-btn-sm" onclick="asigFijarRotacion(1)">Turno 1 de mañana</button>
-        <button class="adm-btn adm-btn-sm" onclick="asigFijarRotacion(2)">Turno 2 de mañana</button>
-      </div>`;
-    } else {
-      const tarde = manana === 1 ? 2 : 1;
-      rotEl.className = 'adm-aviso ok asig-rot';
-      rotEl.innerHTML = `<div class="adm-aviso-head">
-        <svg class="adm-ico" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>
-        <span>Esta semana (${fmt(lunes)} – ${fmt(domingo)}): <strong>Turno ${manana} de mañana</strong> · <strong>Turno ${tarde} de tarde</strong>. Cambia solo cada lunes.</span>
-        <button class="adm-link" onclick="asigFijarRotacion(${tarde})">Intercambiar esta semana</button>
-      </div>`;
-    }
-  }
+  lstOpciones('asig-filtro-nave', 'Todas', [...new Set(vehiculos.map(v => v.grupo).filter(Boolean))]);
+  const txt = val('asig-filtro-txt'), nave = val('asig-filtro-nave'), hab = val('asig-filtro-hab');
+  _asigVisibles = vehiculos.map(v => ({ ...v, habs: habitualesDeMatricula(v.matricula) })).filter(v =>
+    (!nave || v.grupo === nave) &&
+    (!hab || (hab === 'con' ? v.habs.length > 0 : hab === 'sin' ? !v.habs.length : !v.habs.some(c => c.turno === +hab && !esSuplente(v.matricula, c.numUsuario)))) &&
+    // Cada palabra tiene que salir en la matrícula o en un mismo chofer
+    (lstContiene(txt, [v.matricula, v.tipo]) || v.habs.some(c => lstContiene(txt, [v.matricula, c.nombre, c.numUsuario]))));
+  listaPintar('asignaciones');
+}
 
-  // Segmento de filtro
-  document.querySelectorAll('#asig-seg button').forEach(b => b.classList.toggle('on', b.dataset.f === _asigFiltro));
+/** Encima de la tabla: qué equipo está de mañana esta semana. */
+function _asigPintarRotacion() {
+  const lunes = _asigLunesDe(new Date()), domingo = new Date(lunes);
+  domingo.setDate(domingo.getDate() + 6);
+  const semana = [lunes, domingo].map(d => d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })).join(' – ');
+  const manana = equipoDeMananaEnFecha(_asigHoyStr()), tarde = manana === 1 ? 2 : 1;
+  document.getElementById('asig-rotacion').innerHTML = manana
+    ? `<span>Esta semana (${semana}): <b>Turno ${manana} de mañana</b> y <b>Turno ${tarde} de tarde</b>. Cambia solo cada lunes.</span>
+       <button type="button" class="lst-link" onclick="asigFijarRotacion(${tarde})">Intercambiar esta semana</button>`
+    : `<span><b>¿Qué equipo está de mañana esta semana?</b> (${semana}) A partir de aquí la app lo alterna sola cada lunes.</span>
+       <button type="button" class="lst-btn" onclick="asigFijarRotacion(1)">Turno 1 de mañana</button><button type="button" class="lst-btn" onclick="asigFijarRotacion(2)">Turno 2 de mañana</button>`;
+}
 
-  if (!_habitualesTablaOk) {
-    cont.innerHTML = `<div class="adm-aviso" style="margin:16px"><div class="adm-aviso-head">
-      <svg class="adm-ico" viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17h.01"/></svg>
-      <span><strong>Falta preparar Supabase.</strong> Ejecuta el SQL de Asignaciones en el SQL Editor de Supabase y vuelve a abrir esta sección.</span></div></div>`;
-    return;
-  }
+/** Los choferes de un turno (0: sin turno), los habituales primero. */
+function _asigCelda(v, turno) {
+  const ver = tienePermiso('panel_conductores');
+  const lista = v.habs.filter(c => (c.turno || 0) === turno).sort((a, b) => esSuplente(v.matricula, a.numUsuario) - esSuplente(v.matricula, b.numUsuario));
+  return `<div class="lst-choferes">${lista.map(c => {
+    const n = esc(c.nombre);
+    return `<span>${ver ? `<button type="button" class="lst-link" data-num="${esc(String(c.numUsuario))}">${n}</button>` : n}${esSuplente(v.matricula, c.numUsuario) ? '<em>Suplente</em>' : ''}</span>`;
+  }).join('')}${turno ? `<button type="button" class="lst-anadir" data-turno="${turno}" aria-label="Añadir chofer de turno ${turno} a ${esc(v.matricula)}">+ Añadir</button>` : ''}</div>`;
+}
+const _asigNombres = (v, turno) => v.habs.filter(c => (c.turno || 0) === turno).map(c => c.nombre + (esSuplente(v.matricula, c.numUsuario) ? ' suplente' : '')).join(' ');
+const _asigCol = (t, turno) => ({ t, cls: 'lst-texto', v: v => _asigNombres(v, turno), h: v => _asigCelda(v, turno) });
 
-  // Filtrado
-  const filas = vehiculos.filter(v => {
-    const habs = habitualesDeMatricula(v.matricula);
-    if (_asigFiltro === 'con' && !habs.length) return false;
-    if (_asigFiltro === 'sin' && habs.length) return false;
-    if (!q) return true;
-    return v.matricula.includes(q) || v.tipo.toUpperCase().includes(q) || habs.some(c => c.nombre.toUpperCase().includes(q));
-  });
+listaDefinir('asignaciones', {
+  cols: [
+    { t: 'Matrícula', v: v => v.matricula, link: v => irAVehiculo(v.matricula) },
+    { t: 'Tipo', v: v => v.tipo + (v.restringido ? ' · Restringido' : '') }, { t: 'Nave', v: v => v.grupo },
+    _asigCol('Turno 1', 1), _asigCol('Turno 2', 2), _asigCol('Sin turno', 0)
+  ],
+  datos: () => _asigVisibles,
+  abrir: () => renderAdminAsignaciones(),
+  buscar: () => abrirAdminAsignaciones(),
+  vacio: 'No hay vehículos con estos filtros.',
+  accion: (b, v) => {
+    if (b.dataset.turno) asigAbrirBuscador(v.matricula, +b.dataset.turno);
+    else abrirFichaConductor(CONDUCTORES.findIndex(c => String(c.numUsuario) === b.dataset.num));
+  },
+  menu: v => [
+    ...[1, 2].map(t => ({ txt: `Añadir chofer de turno ${t}`, hacer: () => asigAbrirBuscador(v.matricula, t) })),
+    irAVehiculo(v.matricula) && { txt: 'Ver la ficha del vehículo', hacer: irAVehiculo(v.matricula) },
+    ...v.habs.map(c => ({ txt: `${esSuplente(v.matricula, c.numUsuario) ? 'Pasar a habitual' : 'Pasar a suplente'}: ${c.nombre}`, hacer: () => cambiarSuplente(v.matricula, c.numUsuario) })),
+    ...v.habs.map(c => ({ txt: `Quitar a ${c.nombre}`, peligro: 1, hacer: () => quitarHabitual(v.matricula, c.numUsuario) }))
+  ]
+});
 
-  if (!filas.length) {
-    cont.innerHTML = `<table class="adm-table asig-table"><tbody><tr><td class="vacio">No hay matrículas que coincidan con el filtro</td></tr></tbody></table>`;
-    return;
-  }
-
-  const chip = (m, c, cls = '') => {
-    const sup = esSuplente(m, c.numUsuario);
-    const num = esc(String(c.numUsuario));
-    return `<span class="hab-chip ${cls}${sup ? ' suplente' : ''}" title="${esc(c.nombre)} · Nº ${num}">
-      <button class="hab-tipo${sup ? ' vacia' : ''}" title="${sup ? 'Suplente: solo cuando no pueda llevar el suyo. Pulsa para hacerlo habitual' : 'Habitual. Pulsa para marcarlo como suplente'}"
-        onclick="cambiarSuplente('${esc(m)}','${num}')">★</button>${esc(c.nombre)}${sup ? '<span class="hab-sup-tag">Suplente</span>' : ''}<button class="hab-x" title="Quitar" onclick="quitarHabitual('${esc(m)}','${num}')">✕</button></span>`;
-  };
-
-  const celda = (v, turno, habs) => {
-    const delTurno = habs.filter(c => c.turno === turno);
-    const abierto = _asigAñadiendo && _asigAñadiendo.matricula === v.matricula && _asigAñadiendo.turno === turno;
-    return `<td class="asig-celda">
-      <div class="hab-chips">
-        ${delTurno.map(c => chip(v.matricula, c)).join('')}
-        ${abierto
-          ? `<input class="hab-input" id="asig-buscador" placeholder="Nombre, DNI o Nº…" autocomplete="off"
-               oninput="asigFiltrarBuscador()" onkeydown="asigTeclaBuscador(event)">
-             <label class="hab-check" onmousedown="event.preventDefault()"><input type="checkbox" id="asig-suplente"${_asigAñadiendo.suplente ? ' checked' : ''}
-               onchange="_asigAñadiendo.suplente=this.checked;document.getElementById('asig-buscador').focus()"> Suplente</label>`
-          : `<button class="hab-add" onclick="asigAbrirBuscador('${esc(v.matricula)}',${turno})">+ Añadir</button>`}
-      </div>
-      ${abierto ? `<div class="operario-dropdown open asig-dd" id="asig-dd"><div class="operario-dropdown-header" id="asig-dd-header"></div><div class="operario-dropdown-list" id="asig-dd-list"></div></div>` : ''}
-    </td>`;
-  };
-
-  cont.innerHTML = `<table class="adm-table asig-table">
-    <thead><tr>
-      <th style="width:170px">Matrícula</th>
-      <th style="width:120px">Tipo</th>
-      <th><span class="turno-th t1">Turno 1</span></th>
-      <th><span class="turno-th t2">Turno 2</span></th>
-    </tr></thead>
-    <tbody>${filas.map(v => {
-      const habs = habitualesDeMatricula(v.matricula);
-      const sinT = habs.filter(c => !c.turno);
-      return `<tr>
-        <td><span class="adm-mat">${esc(v.matricula)}</span>${v.restringido ? '<span class="adm-tag restr">Restringido</span>' : ''}
-          ${v.grupo ? `<span class="adm-sub">${esc(v.grupo)}</span>` : ''}
-          ${sinT.length ? `<div class="hab-chips" style="margin-top:6px">${sinT.map(c => chip(v.matricula, c, 'sin-turno')).join('')}</div>` : ''}</td>
-        <td>${esc(v.tipo)}</td>
-        ${celda(v, 1, habs)}
-        ${celda(v, 2, habs)}
-      </tr>`;
-    }).join('')}</tbody></table>`;
-
-  if (_asigAñadiendo) {
-    const inp = document.getElementById('asig-buscador');
-    if (inp) { inp.focus(); asigFiltrarBuscador(); }
-  }
+/** Desde Conductores: los vehículos de los que es habitual. */
+function asigVerConductor(c) {
+  cambiarTab('asignaciones');
+  listaFiltrar('asignaciones', { 'asig-filtro-txt': c.nombre });
 }
 
 async function asigFijarRotacion(mananaEstaSemana) {
@@ -352,71 +306,81 @@ async function asigFijarRotacion(mananaEstaSemana) {
   }
 }
 
-// ── Buscador para añadir habituales ──────────────────────────────────────────
+// ── Ventana para añadir un habitual ──────────────────────────────────────────
 let _asigResultados = [];
 let _asigIdx = 0;
 
 function asigAbrirBuscador(matricula, turno) {
-  _asigAñadiendo = { matricula, turno };
-  renderAdminAsignaciones();
+  asigCerrarBuscador();
+  _asigAñadiendo = { matricula, turno, foco: document.activeElement };
+  const ov = document.createElement('div');
+  ov.id = 'modal-asig-anadir';
+  ov.className = 'cond-ficha-overlay';
+  ov.style.display = 'flex';
+  ov.innerHTML = `
+    <div class="cond-ficha" role="dialog" aria-modal="true" aria-labelledby="asig-anadir-tit">
+      <div class="cond-ficha-head">
+        <div class="cond-ficha-ini" aria-hidden="true">+</div>
+        <div class="cond-ficha-tit"><div class="cond-ficha-sup">Añadir chofer · Turno ${turno}</div><h2 id="asig-anadir-tit">${esc(matricula)}</h2></div>
+        <button type="button" class="cond-ficha-x" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="asig-anadir">
+        <label class="cond-campo"><span>Chofer</span><input type="text" id="asig-buscador" placeholder="Nombre, DNI o nº de usuario" autocomplete="off"></label>
+        <label class="asig-suplente"><input type="checkbox" id="asig-suplente"> Como suplente: solo cuando no pueda llevar el suyo</label>
+        <div id="asig-dd-header"></div>
+        <div id="asig-dd-list"></div>
+      </div>
+    </div>`;
+  document.querySelector('#modal-admin .admin-main').appendChild(ov);
+  const inp = ov.querySelector('#asig-buscador');
+  inp.oninput = asigFiltrarBuscador;
+  ov.onkeydown = asigTeclaBuscador;
+  ov.querySelector('.cond-ficha-x').onclick = asigCerrarBuscador;
+  ov.querySelector('#asig-dd-list').onclick = e => { const b = e.target.closest('[data-idx]'); if (b) asigElegir(+b.dataset.idx); };
+  asigFiltrarBuscador();
+  inp.focus();
 }
 function asigCerrarBuscador() {
-  if (!_asigAñadiendo) return;
+  const ov = document.getElementById('modal-asig-anadir'), foco = _asigAñadiendo && _asigAñadiendo.foco;
   _asigAñadiendo = null;
-  renderAdminAsignaciones();
+  if (!ov) return;
+  ov.remove();
+  if (foco && document.contains(foco)) foco.focus({ preventScroll: true });
 }
 function asigFiltrarBuscador() {
-  if (!_asigAñadiendo) return;
-  const inp = document.getElementById('asig-buscador');
-  const list = document.getElementById('asig-dd-list');
-  const hdr = document.getElementById('asig-dd-header');
-  if (!inp || !list) return;
-  const { matricula, turno } = _asigAñadiendo;
-  const query = inp.value.trim();
-  const q = query.toUpperCase();
+  const { matricula, turno } = _asigAñadiendo, query = document.getElementById('asig-buscador').value.trim();
   const ya = new Set(HABITUALES.filter(h => h.matricula === matricula).map(h => h.num_usuario));
   _asigResultados = CONDUCTORES
-    .filter(c => (c.turno === turno || !c.turno) && !ya.has(String(c.numUsuario)))
-    .filter(c => !q || c.nombre.toUpperCase().includes(q) || (c.dni || '').toUpperCase().includes(q) || String(c.numUsuario || '').includes(q))
+    .filter(c => (c.turno === turno || !c.turno) && !ya.has(String(c.numUsuario)) && lstContiene(query, [c.nombre, c.dni, c.numUsuario]))
     .sort((a, b) => (a.turno ? 0 : 1) - (b.turno ? 0 : 1) || a.nombre.localeCompare(b.nombre))
     .slice(0, 40);
   _asigIdx = 0;
-  hdr.textContent = q
-    ? `Turno ${turno} y sin turno · ${_asigResultados.length} resultado${_asigResultados.length !== 1 ? 's' : ''}`
-    : `Conductores de turno ${turno} y sin turno`;
-  const hl = (t) => (typeof highlight === 'function') ? highlight(t, query) : esc(t);
-  list.innerHTML = _asigResultados.length ? _asigResultados.map((c, i) => `
-    <div class="operario-dropdown-item${i === 0 ? ' highlighted' : ''}" data-idx="${i}" onmousedown="event.preventDefault();asigElegir(${i})">
-      <div class="operario-item-nombre">${hl(c.nombre)}${c.turno ? '' : ' <span class="tag-sin-turno">Sin turno</span>'}</div>
-      <div class="operario-item-meta">DNI: ${hl(c.dni || '—')} &nbsp;·&nbsp; Nº ${hl(String(c.numUsuario || '—'))}${c.sociedad ? ' &nbsp;·&nbsp; ' + esc(c.sociedad) : ''}</div>
-    </div>`).join('')
-    : `<div class="operario-dropdown-empty">Sin resultados${query ? ` para "${esc(query)}"` : ''}</div>`;
+  document.getElementById('asig-dd-header').textContent = _asigResultados.length
+    ? `Conductores de turno ${turno} y sin turno (al añadir a uno sin turno, pasa al turno ${turno})` : `Ningún conductor de turno ${turno} o sin turno coincide${query ? ` con «${query}»` : ''}.`;
+  document.getElementById('asig-dd-list').innerHTML = _asigResultados.map((c, i) => `
+    <button type="button" tabindex="-1" data-idx="${i}"${i ? '' : ' class="on"'}><b>${esc(c.nombre)}</b><span>Nº ${esc(String(c.numUsuario || ''))}${c.nave ? ' · ' + esc(c.nave) : ''}${c.turno ? '' : ' · Sin turno'}</span></button>`).join('');
 }
 function asigTeclaBuscador(e) {
-  const items = document.querySelectorAll('#asig-dd-list .operario-dropdown-item');
-  if (e.key === 'Escape') { e.preventDefault(); asigCerrarBuscador(); return; }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); asigCerrarBuscador(); return; }
+  if (e.target.id !== 'asig-buscador') return;
   if (e.key === 'Enter') { e.preventDefault(); if (_asigResultados[_asigIdx]) asigElegir(_asigIdx); return; }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const items = document.querySelectorAll('#asig-dd-list button');
     e.preventDefault();
     if (!items.length) return;
     _asigIdx = (_asigIdx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-    items.forEach((it, i) => it.classList.toggle('highlighted', i === _asigIdx));
+    items.forEach((it, i) => it.classList.toggle('on', i === _asigIdx));
     items[_asigIdx].scrollIntoView({ block: 'nearest' });
   }
 }
 async function asigElegir(i) {
   const c = _asigResultados[i];
   if (!c || !_asigAñadiendo) return;
-  const { matricula, turno, suplente } = _asigAñadiendo;
-  _asigAñadiendo = null;
-  await añadirHabitual(matricula, c.numUsuario, turno, !!suplente);
+  const { matricula, turno } = _asigAñadiendo, suplente = document.getElementById('asig-suplente').checked;
+  asigCerrarBuscador();
+  await añadirHabitual(matricula, c.numUsuario, turno, suplente);
   renderAdminAsignaciones();
 }
-document.addEventListener('mousedown', (e) => {
-  if (!_asigAñadiendo) return;
-  if (e.target.closest('#asig-dd, #asig-buscador, .hab-check')) return;
-  asigCerrarBuscador();
-});
 
 // ── PDF (como el folio) ──────────────────────────────────────────────────────
 function exportarAsignacionesPDF() {

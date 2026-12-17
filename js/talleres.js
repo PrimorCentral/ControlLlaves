@@ -58,18 +58,13 @@ function tallerSelectHtml(actual) {
 // PANEL ADMIN · LISTA
 // ════════════════════════════════════════════════════════════════════════════
 async function abrirAdminTalleres() {
-  const lista = document.getElementById('admin-lista-talleres');
-  if (!lista) return;
-  if (!_talleresOk) lista.innerHTML = '<div class="cond-vacio"><span>Cargando talleres…</span></div>';
+  if (!_talleresOk) listaAviso('talleres', 'Cargando talleres…');
   const [ok, av] = await Promise.all([
     cargarTalleres(),
     sb.from('averias').select('matricula, taller, descripcion').eq('estado', 'en_taller').then(r => r, () => ({}))
   ]);
   if (av && av.data) _tallVehiculos = av.data;
-  if (!ok) {
-    lista.innerHTML = '<div class="cond-vacio"><strong>No se pudieron cargar los talleres</strong><span>Comprueba la conexión y vuelve a entrar en la pestaña.</span></div>';
-    return;
-  }
+  if (!ok) { listaAviso('talleres', 'No se pudieron cargar los talleres. Comprueba la conexión y vuelve a pulsar «Buscar».'); return; }
   renderAdminTalleres();
 }
 
@@ -78,48 +73,41 @@ function _tallEnTaller(t) {
   return k ? _tallVehiculos.filter(a => tallerClave(a.taller) === k) : [];
 }
 
+let _tallVisibles = [];
 function renderAdminTalleres() {
-  const lista = document.getElementById('admin-lista-talleres');
-  if (!lista) return;
-  const sinAcentos = s => String(s || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const filtro = sinAcentos(document.getElementById('tall-filtro').value).trim();
-  const estado = document.getElementById('tall-filtro-estado').value;
-  const activos = TALLERES.filter(t => t.activo).length;
-  const bajas = TALLERES.length - activos;
-  document.getElementById('tall-resumen').textContent =
-    `${TALLERES.length} talleres · ${activos} activos${bajas ? ` · ${bajas} de baja` : ''}`;
-
-  const visible = TALLERES.filter(t =>
+  const val = id => document.getElementById(id).value;
+  const espec = t => String(t.especialidad || '').split(/[,/]/).map(x => x.trim().toUpperCase()).filter(Boolean);   // «MECÁNICA, FRÍO» son dos
+  lstOpciones('tall-filtro-especialidad', 'Todas', [...new Set(TALLERES.flatMap(espec))].sort((a, b) => a.localeCompare(b, 'es')));
+  const txt = val('tall-filtro-txt'), esp = val('tall-filtro-especialidad'), estado = val('tall-filtro-estado'), dentro = val('tall-filtro-dentro');
+  _tallVisibles = TALLERES.filter(t =>
     (!estado || (estado === 'activos') === t.activo) &&
-    (!filtro || sinAcentos([t.nombre, t.especialidad, t.telefono, t.poblacion, t.direccion, t.contacto, t.cif].join(' ')).includes(filtro))
+    (!esp || espec(t).includes(esp)) &&
+    (!dentro || (dentro === 'si') === _tallEnTaller(t).length > 0) &&
+    lstContiene(txt, [t.nombre, t.poblacion, t.direccion, t.telefono, t.contacto, t.cif])
   ).sort((a, b) => (b.activo - a.activo) || a.nombre.localeCompare(b.nombre, 'es'));
-
-  document.getElementById('tall-pie').textContent = visible.length
-    ? `${visible.length} de ${TALLERES.length} talleres · pulsa una fila para abrir su ficha` : '';
-  if (!visible.length) {
-    lista.innerHTML = TALLERES.length
-      ? '<div class="cond-vacio"><strong>Sin resultados</strong><span>No hay talleres que coincidan con el filtro.</span></div>'
-      : '<div class="cond-vacio"><strong>Todavía no hay talleres</strong><span>Pulsa «Añadir taller» para dar de alta el primero.</span></div>';
-    return;
-  }
-  lista.innerHTML = `<table class="adm-table tall-table">
-    <thead><tr><th>Taller</th><th>Especialidad</th><th>Teléfono</th><th>Dirección</th><th>Ahora en el taller</th><th>Estado</th>
-      <th><span class="adm-sr">Abrir ficha</span></th></tr></thead>
-    <tbody>${visible.map(t => {
-      const n = _tallEnTaller(t).length;
-      const dir = [t.direccion, t.poblacion].filter(Boolean).join(' · ');
-      return `<tr class="cond-fila${t.activo ? '' : ' baja'}" data-id="${esc(t.id)}">
-        <td><button type="button" class="cond-nombre">${esc(t.nombre)}</button></td>
-        <td>${esc(t.especialidad || '—')}</td>
-        <td class="adm-mat cond-dni">${esc(t.telefono || '—')}</td>
-        <td>${dir ? esc(dir) : '<span class="tall-falta">Sin dirección</span>'}</td>
-        <td>${n ? `<span class="adm-pill warn">${n} ${n === 1 ? 'vehículo' : 'vehículos'}</span>` : '—'}</td>
-        <td><span class="adm-pill ${t.activo ? 'ok' : 'na'}">${t.activo ? 'Activo' : 'De baja'}</span></td>
-        <td class="cond-chev"><svg class="adm-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></td>
-      </tr>`;
-    }).join('')}</tbody></table>`;
-  lista.querySelectorAll('tr[data-id]').forEach(tr => { tr.onclick = () => abrirFichaTaller(tr.dataset.id); });
+  listaPintar('talleres');
 }
+
+listaDefinir('talleres', {
+  cols: [
+    { t: 'Taller', v: t => t.nombre, link: t => () => abrirFichaTaller(t.id) },
+    { t: 'Especialidad', v: t => t.especialidad, cls: 'lst-nom', tit: 1 }, { t: 'Teléfono', v: t => t.telefono }, { t: 'Contacto', v: t => t.contacto, cls: 'lst-nom', tit: 1 },
+    { t: 'Dirección', cls: 'lst-largo', tit: 1, v: t => [t.direccion, t.poblacion].filter(Boolean).join(' · ') || 'Sin dirección', h: t => esc([t.direccion, t.poblacion].filter(Boolean).join(' · ')) || '<span class="lst-falta">Sin dirección</span>' },
+    { t: 'Vehículos que tiene ahora', cls: 'lst-texto', v: t => _tallEnTaller(t).map(a => a.matricula).join(' '), h: t => [...new Set(_tallEnTaller(t).map(a => a.matricula))].map(m =>
+      irAVehiculo(m) ? `<button type="button" class="lst-link" data-mat="${esc(m)}">${esc(m)}</button>` : esc(m)).join(', ') },
+    { t: 'Estado', v: t => t.activo ? 'Activo' : 'De baja', h: t => t.activo ? lstPunto('ok', 'Activo') : lstPunto('gris', 'De baja') }
+  ],
+  datos: () => _tallVisibles,
+  abrir: () => { if (_talleresOk) renderAdminTalleres(); else cargarTalleres().then(ok => { if (ok) renderAdminTalleres(); }); },   // las especialidades del filtro
+  buscar: () => abrirAdminTalleres(),
+  vacio: 'No hay talleres con estos filtros.',
+  defecto: { 'tall-filtro-estado': 'activos' },
+  accion: b => { const ir = irAVehiculo(b.dataset.mat); if (ir) ir(); },
+  menu: t => [
+    { txt: 'Abrir la ficha', hacer: () => abrirFichaTaller(t.id) },
+    { txt: t.activo ? 'Dar de baja' : 'Volver a dar de alta', peligro: t.activo, hacer: () => _tallCambiarEstado(t) }
+  ]
+});
 
 // ════════════════════════════════════════════════════════════════════════════
 // PANEL ADMIN · FICHA (alta, modificación y baja)

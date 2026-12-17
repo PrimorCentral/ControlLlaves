@@ -15,91 +15,48 @@ function _condIniciales(nombre) {
   const p = String(nombre || '').trim().split(/\s+/);
   return ((p[0]?.[0] || '') + (p[1]?.[0] || '')).toUpperCase();
 }
-function _condTurnoEtiqueta(turno) {
-  if (turno === 1) return '<span class="cond-turno t1">Turno 1</span>';
-  if (turno === 2) return '<span class="cond-turno t2">Turno 2</span>';
-  return '<span class="cond-turno st">Sin turno</span>';
-}
+const _condTurno = c => c.turno ? 'Turno ' + c.turno : 'Sin turno';
+/** Matrículas de las que es habitual (las de suplente, al final). */
+const _condHabituales = c => HABITUALES.filter(h => String(h.num_usuario) === String(c.numUsuario))
+  .sort((a, b) => (a.suplente ? 1 : 0) - (b.suplente ? 1 : 0) || a.matricula.localeCompare(b.matricula));
 
-// ── Lista de conductores (tabla) ─────────────────────────────────────────────
+// ── Lista (js/listas.js) ─────────────────────────────────────────────────────
+let _condVisibles = [];
 function renderAdminConductores() {
-  const lista = document.getElementById('admin-lista-conductores');
-  if (!lista) return;
-  const filtro      = (document.getElementById('cond-filtro')?.value || '').trim().toUpperCase();
-  const filtroNave  = (document.getElementById('cond-filtro-nave')?.value || '').trim().toUpperCase();
-  const filtroTurno = document.getElementById('cond-filtro-turno')?.value ?? '';
-
-  // Poblar select de naves
+  const val = id => document.getElementById(id).value, distintos = k => [...new Set(deLaNave.map(c => String(c[k] || '').trim().toUpperCase()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   const deLaNave = CONDUCTORES.filter(c => enNaveVisible(c.nave));   // la elegida en la cabecera
-  const navesLista = [...new Set(deLaNave.map(c => (c.nave || '').toUpperCase()).filter(Boolean))].sort();
-  const naveSelect = document.getElementById('cond-filtro-nave');
-  if (naveSelect) {
-    const valActual = naveSelect.value;
-    naveSelect.innerHTML = '<option value="">Todas las naves</option>' +
-      navesLista.map(n => `<option value="${esc(n)}" ${n === valActual ? 'selected' : ''}>${esc(n)}</option>`).join('');
-    naveSelect.style.display = navesLista.length > 1 ? '' : 'none';
-  }
-
-  // Resumen bajo el título
-  const total = deLaNave.length;
-  const sociedades = new Set(deLaNave.map(c => c.sociedad || '').filter(Boolean));
-  const sinTurno = deLaNave.filter(c => !c.turno).length;
-  const resumen = document.getElementById('cond-resumen');
-  if (resumen) {
-    resumen.textContent = `${total} conductores · ${navesLista.length} nave${navesLista.length === 1 ? '' : 's'} · ${sociedades.size} sociedades · ${sinTurno} sin turno`;
-  }
-
-  // Filtrado
-  const visible = deLaNave.filter(c => {
-    const matchFiltro = !filtro ||
-      (c.nombre || '').toUpperCase().includes(filtro) ||
-      (c.dni || '').toUpperCase().includes(filtro) ||
-      String(c.numUsuario).includes(filtro) ||
-      (c.sociedad || '').toUpperCase().includes(filtro) ||
-      (c.nave || '').toUpperCase().includes(filtro);
-    const matchNave  = !filtroNave || !navesLista.includes(filtroNave) || (c.nave || '').toUpperCase() === filtroNave;
-    const matchTurno = filtroTurno === '' || String(c.turno || 0) === filtroTurno;
-    return matchFiltro && matchNave && matchTurno;
-  }).sort((a, b) =>
-    (a.nave || '~').localeCompare(b.nave || '~') || (a.nombre || '').localeCompare(b.nombre || '', 'es')
-  );
-
-  const pie = document.getElementById('cond-pie');
-  if (pie) {
-    pie.textContent = visible.length
-      ? `${visible.length} de ${total} conductores · pulsa una fila para abrir su ficha`
-      : '';
-  }
-
-  if (!visible.length) {
-    lista.innerHTML = `<div class="cond-vacio">
-      <strong>Sin resultados</strong>
-      <span>No hay conductores que coincidan con el filtro.</span>
-    </div>`;
-    return;
-  }
-
-  const filas = visible.map(c => {
-    const idx = CONDUCTORES.indexOf(c);
-    return `<tr class="cond-fila" onclick="abrirFichaConductor(${idx})">
-      <td class="adm-mat cond-num">${esc(String(c.numUsuario ?? '—'))}</td>
-      <td><button type="button" class="cond-nombre" onclick="event.stopPropagation();abrirFichaConductor(${idx})">${esc(_condNombreBonito(c.nombre))}</button></td>
-      <td class="adm-mat cond-dni">${esc(c.dni || '—')}</td>
-      <td>${esc(c.sociedad || '—')}</td>
-      <td>${esc(c.nave || '—')}</td>
-      <td>${_condTurnoEtiqueta(c.turno || 0)}</td>
-      <td class="cond-chev"><svg class="adm-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></td>
-    </tr>`;
-  }).join('');
-
-  lista.innerHTML = `<table class="adm-table cond-table">
-    <thead><tr>
-      <th>Nº</th><th>Conductor</th><th>DNI / NIE</th><th>Sociedad</th><th>Nave</th><th>Turno</th>
-      <th><span class="adm-sr">Abrir ficha</span></th>
-    </tr></thead>
-    <tbody>${filas}</tbody>
-  </table>`;
+  lstOpciones('cond-filtro-nave', 'Todas', distintos('nave'));
+  lstOpciones('cond-filtro-sociedad', 'Todas', distintos('sociedad'));
+  const txt = val('cond-filtro-txt'), nave = val('cond-filtro-nave'), soc = val('cond-filtro-sociedad'), turno = val('cond-filtro-turno');
+  _condVisibles = deLaNave.filter(c =>
+    (!nave || String(c.nave || '').trim().toUpperCase() === nave) &&
+    (!soc || String(c.sociedad || '').trim().toUpperCase() === soc) &&
+    (turno === '' || String(c.turno || 0) === turno) &&
+    lstContiene(txt, [c.nombre, c.dni, c.numUsuario]))
+    .sort((a, b) => (a.nave || '~').localeCompare(b.nave || '~') || (a.nombre || '').localeCompare(b.nombre || '', 'es'));
+  document.getElementById('cond-cuentas').innerHTML = lstCuenta(deLaNave.filter(c => !c.turno).length, 'sin turno', 'sin turno', 'aviso', { 'cond-filtro-turno': '0' });
+  listaPintar('conductores');
 }
+
+listaDefinir('conductores', {
+  cols: [
+    { t: 'Nº usuario', v: c => c.numUsuario },
+    { t: 'Conductor', v: c => c.nombre, link: c => () => abrirFichaConductor(CONDUCTORES.indexOf(c)) },
+    { t: 'DNI / NIE', v: c => c.dni }, { t: 'Sociedad', v: c => c.sociedad, cls: 'lst-nom', tit: 1 }, { t: 'Nave', v: c => c.nave },
+    { t: 'Turno', v: _condTurno, h: c => c.turno ? _condTurno(c) : '<span class="lst-falta">Sin turno</span>' },
+    { t: 'Habitual de', cls: 'lst-largo', tit: 1, v: c => _condHabituales(c).map(h => h.matricula + (h.suplente ? ' (suplente)' : '')).join(', ') }
+  ],
+  datos: () => _condVisibles,
+  abrir: () => renderAdminConductores(),
+  buscar: () => renderAdminConductores(),
+  vacio: 'No hay conductores con estos filtros.',
+  menu: c => [
+    { txt: 'Abrir la ficha', hacer: () => abrirFichaConductor(CONDUCTORES.indexOf(c)) },
+    ...[1, 2, 0].filter(t => t !== (c.turno || 0)).map(t => ({ txt: t ? `Poner en Turno ${t}` : 'Quitar el turno', hacer: () => cambiarTurnoConductor(CONDUCTORES.indexOf(c), t) })),
+    tienePermiso('panel_asignaciones') && { txt: 'Ver de qué vehículos es habitual', hacer: () => asigVerConductor(c) },
+    { txt: 'Eliminar el conductor', peligro: 1, hacer: () => eliminarConductorAdmin(CONDUCTORES.indexOf(c)) }
+  ]
+});
 
 // ── Ficha del conductor (modal) ──────────────────────────────────────────────
 let _condFicha = null;   // { num, turno, foco }
@@ -235,8 +192,9 @@ function eliminarDesdeFichaConductor() {
 }
 
 function irAAsignacionesDesdeFicha() {
+  const c = _condFichaConductor();
   cerrarFichaConductor();
-  if (typeof cambiarTab === 'function') cambiarTab('asignaciones');
+  if (c) asigVerConductor(c);
 }
 
 // Turno (equipo) del conductor: se guarda al momento en Supabase

@@ -10,9 +10,10 @@
 // El HTML está en index.html (.lst) y cada lista se define con listaDefinir(id, {
 //   cols:   [{ t: título, v: f => texto, h: f => html (si no es solo texto), link: f => función o null, cls, tit }]
 //   datos:  () => filas ya filtradas      menu: (f, i) => [{ txt, hacer, peligro }]  (lo falso se ignora)
-//   buscar: () => {}  la búsqueda en el servidor, al pulsar «Buscar»   o bien
-//   filtrar: () => {} si ya están todos cargados: los filtros actúan al momento
-//   vaciar: () => {}  olvida lo buscado (solo con buscar): hasta pulsar «Buscar» la tabla está vacía
+//   buscar: () => {}  carga o filtra y pinta, al pulsar «Buscar»: hasta entonces la tabla está vacía
+//   abrir:  () => {}  al entrar en la sección: rellena los desplegables y las cuentas de la barra
+//   vaciar: () => {}  olvida lo buscado. Solo las de Registros: se piden al servidor con los filtros puestos
+//   accion: (boton, f) => {}  los demás botones de dentro de una celda
 //   vacio:  texto cuando no hay filas     defecto: { idDelFiltro: valor } al pulsar «Limpiar»
 // }) y se pinta con listaPintar(id). La i de cada fila es su posición en datos().
 // ════════════════════════════════════════════════════════════════════════════
@@ -24,15 +25,19 @@ function listaDefinir(id, d) {
   LISTAS[id] = Object.assign(d, { panel: p, tbody: p.querySelector('tbody'), q: p.querySelector('.lst-q'), total: p.querySelector('.lst-total') });
   p.querySelector('thead').innerHTML = `<tr><th class="lst-m"><span class="adm-sr">Menú</span></th>${d.cols.map(c => `<th${c.cls ? ` class="${c.cls}"` : ''}>${c.t}</th>`).join('')}</tr>`;
   d.q.addEventListener('input', () => listaPintar(id));
-  p.querySelector('.lst-filtros').addEventListener('keydown', e => { if (e.key === 'Enter' && d.buscar && e.target.tagName === 'INPUT') { e.preventDefault(); d.buscar(); } });
+  p.querySelector('.lst-filtros').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); listaBuscar(id); } });
+  d.q.addEventListener('keydown', e => { if (e.key === 'Enter' && !d.buscado) listaBuscar(id); });
+  p.querySelector('[data-buscar]').onclick = () => listaBuscar(id);
   p.querySelectorAll('[data-limpiar]').forEach(b => { b.onclick = () => listaLimpiar(id); });
-  if (!d.buscar) p.querySelectorAll('.lst-filtros select').forEach(s => s.addEventListener('change', () => d.filtrar()));
+  // Las cuentas de la barra («3 ITV caducadas»): al pulsarlas se buscan
+  p.querySelector('.lst-barra').addEventListener('click', e => { const b = e.target.closest('[data-filtro]'); if (b) listaFiltrar(id, JSON.parse(b.dataset.filtro)); });
   d.tbody.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
     const tr = b.closest('tr'), i = +tr.dataset.i, f = d.datos()[i];
     if (!f) return;
     if (b.classList.contains('lst-menu')) { abrirMenu(b, tr, (d.menu(f, i) || []).filter(Boolean)); return; }
+    if (!b.dataset.c) { d.accion(b, f); return; }
     const ir = d.cols[+b.dataset.c].link(f);
     if (ir) ir();
   });
@@ -42,7 +47,7 @@ function listaPintar(id) {
   const d = LISTAS[id];
   if (!d) return;
   cerrarMenuLista();
-  if (d.buscar && !d.buscado) { listaEnBlanco(id); return; }
+  if (!d.buscado) { listaEnBlanco(id); return; }
   const datos = d.datos(), palabras = _lstNorm(d.q.value).split(/\s+/).filter(Boolean);
   let n = 0;
   const html = datos.map((f, i) => {
@@ -62,29 +67,56 @@ function listaPintar(id) {
 /** Mientras se busca o si falla. */
 function listaAviso(id, txt) {
   const d = LISTAS[id];
-  d.buscado = true;
+  if (!d.buscado) return;
   d.tbody.innerHTML = `<tr><td colspan="${d.cols.length + 1}" class="lst-vacio">${esc(txt)}</td></tr>`;
   d.total.textContent = '';
 }
 
-/** Las de Registros no buscan solas: hasta que se pulsa «Buscar» solo se ve esta indicación. */
+function listaBuscar(id) {
+  LISTAS[id].buscado = true;
+  LISTAS[id].buscar();
+}
+
+/** Pone esos filtros (los demás, como al entrar) y busca. */
+function listaFiltrar(id, valores) {
+  _lstFiltrosInicio(LISTAS[id], fechaActual);
+  Object.entries(valores).forEach(([k, v]) => { document.getElementById(k).value = v; });
+  listaBuscar(id);
+}
+
+/** Al entrar en la sección. Si ya se había buscado, se pone al día (las de Registros se quedan como estaban). */
+function listaAlAbrir(id) {
+  const d = LISTAS[id];
+  if (!d) return;
+  if (d.abrir) d.abrir();
+  if (d.buscado && !d.vaciar) d.buscar(); else listaEnBlanco(id);
+}
+
+/** Ninguna busca sola: hasta que se pulsa «Buscar» solo se ve esta indicación. */
 function listaEnBlanco(id) {
   const d = LISTAS[id];
-  if (!d || !d.buscar || d.buscado) return;
+  if (d.buscado) return;
   d.tbody.innerHTML = `<tr><td colspan="${d.cols.length + 1}" class="lst-vacio">Elige los filtros y pulsa «Buscar».</td></tr>`;
   d.total.textContent = '';
 }
 
-function listaLimpiar(id) {
-  const d = LISTAS[id];
+function _lstFiltrosInicio(d, fecha) {
   d.panel.querySelectorAll('.lst-filtros input, .lst-filtros select').forEach(el => {
     if (d.defecto && el.id in d.defecto) el.value = d.defecto[el.id];
-    else if (el.type === 'date') el.value = fechaActual;
+    else if (el.type === 'date') el.value = fecha;
     else if (el.tagName === 'SELECT') el.selectedIndex = 0;
     else el.value = '';
   });
   d.q.value = '';
-  if (d.buscar) { cerrarMenuLista(); d.buscado = false; d.vaciar(); listaEnBlanco(id); } else d.filtrar();
+}
+
+function listaLimpiar(id) {
+  const d = LISTAS[id];
+  _lstFiltrosInicio(d, fechaActual);
+  cerrarMenuLista();
+  d.buscado = false;
+  if (d.vaciar) d.vaciar();
+  listaEnBlanco(id);
 }
 
 /** Al cerrar sesión: el siguiente usuario empieza de cero. */
@@ -93,14 +125,9 @@ function listasReiniciar() {
   Object.values(LISTAS).forEach(d => {
     d.buscado = false;
     if (d.vaciar) d.vaciar();
-    d.q.value = '';
+    _lstFiltrosInicio(d, '');
     d.tbody.innerHTML = '';
     d.total.textContent = '';
-    d.panel.querySelectorAll('.lst-filtros input, .lst-filtros select').forEach(el => {
-      if (d.defecto && el.id in d.defecto) el.value = d.defecto[el.id];
-      else if (el.tagName === 'SELECT') el.selectedIndex = 0;
-      else el.value = '';
-    });
   });
 }
 
@@ -115,7 +142,7 @@ function abrirMenu(boton, tr, ops) {
   const era = _lstAbierto && _lstAbierto.boton === boton;
   cerrarMenuLista();
   if (era || !ops.length) return;
-  _lstCaja.innerHTML = ops.map((o, i) => `${o.peligro && i ? '<hr>' : ''}<button type="button" role="menuitem" data-op="${i}"${o.peligro ? ' class="peligro"' : ''}>${esc(o.txt)}</button>`).join('');
+  _lstCaja.innerHTML = ops.map((o, i) => `${o.peligro && i && !ops[i - 1].peligro ? '<hr>' : ''}<button type="button" role="menuitem" data-op="${i}"${o.peligro ? ' class="peligro"' : ''}>${esc(o.txt)}</button>`).join('');
   const r = boton.getBoundingClientRect(), alto = _lstCaja.offsetHeight;
   _lstCaja.style.left = Math.round(r.left) + 'px';
   _lstCaja.style.top = Math.round(r.bottom + 4 + alto > window.innerHeight - 8 ? Math.max(8, r.top - 4 - alto) : r.bottom + 4) + 'px';
@@ -176,3 +203,14 @@ const lstFechaHora = v => { const d = new Date(v); return v && !isNaN(d) ? d.toL
 const lstTurno = v => v === 'MANANA' ? 'Mañana' : v === 'TARDE' ? 'Tarde' : (v || '');
 /** Punto de color con texto: ok (verde), aviso (naranja), mal (rojo), gris. */
 const lstPunto = (tipo, txt) => `<span class="lst-p ${tipo}">${esc(txt)}</span>`;
+/** Cuenta de la barra que, al pulsarla, pone esos filtros y busca. */
+const lstCuenta = (n, uno, varios, tipo, filtro) => n ? `<button type="button" class="lst-cuenta" data-filtro="${esc(JSON.stringify(filtro))}">${lstPunto(tipo, n + ' ' + (n === 1 ? uno : varios))}</button>` : '';
+/** Rellena un desplegable sin perder lo elegido; si solo hay una opción, no se enseña. */
+function lstOpciones(id, todas, valores) {
+  const s = document.getElementById(id), antes = s.value;
+  s.innerHTML = `<option value="">${todas}</option>` + valores.map(v => `<option>${esc(v)}</option>`).join('');
+  s.value = valores.includes(antes) ? antes : '';
+  s.closest('label').hidden = valores.length < 2;
+}
+/** Para los filtros de escribir: todas las palabras, sin mirar acentos ni mayúsculas. */
+const lstContiene = (texto, campos) => { const t = _lstNorm(campos.join(' ')); return _lstNorm(texto).split(/\s+/).filter(Boolean).every(p => t.includes(p)); };

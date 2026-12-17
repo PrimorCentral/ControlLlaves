@@ -22,12 +22,7 @@ function moverVehiculoOrden(gi, vi, direccion) {
   sincronizarVehiculosConSheets();
 }
 
-// ── Estado de la vista (filtros) ─────────────────────────────────────────────
-let _admVehNave = '';          // '' = todas las naves
-let _admVehBusqueda = '';
-let _admVehVerBajas = false;
-let _admVehAvisoAbierto = false;
-
+// ── Iconos del panel ─────────────────────────────────────────────────────────
 const _ADM_ICO = {
   edit:   'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   clock:  'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
@@ -58,187 +53,103 @@ function _admItvInfo(v, hoy) {
   return { cls: 'ok', txt: fmtFechaITV(v.itv_fin), dias };
 }
 
+// ── Lista (js/listas.js) ─────────────────────────────────────────────────────
+const _vehPropia = v => (v.nota || '').trim().toUpperCase() === 'PROPIEDAD';
+const _vehProveedor = v => { const n = (v.nota || '').trim(); return _vehPropia(v) || n.toUpperCase() === 'OTRO ALQUILER' ? '' : n; };
+const _vehEstado = v => v.archivado ? 'De baja' : v.bloqueado ? 'Bloqueado' : v.restringido ? 'Restringido' : 'Libre';
+function _admHoy() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+/** caducada | pronto (60 días o menos) | sin (fecha) | ok */
+function _vehItv(v, hoy) { const i = _admItvInfo(v, hoy); return i.cls === 'bad' ? 'mal' : i.cls === 'warn' ? 'pronto' : i.cls === 'na' ? 'sin' : 'ok'; }
+
+let _vehVisibles = [];   // [{ v, gi, vi, nave }]
 function renderAdminVehiculos() {
-  const lista = document.getElementById('admin-lista-vehiculos');
-  if (!lista) return;
-  cerrarMenuVehiculo();
-  const hoy = new Date(); hoy.setHours(0,0,0,0);
-  let html = '';
-
-  // ── Aviso de ITV (caducadas, ≤60 días o sin fecha) ─────────────────────────
-  const itvAlertas = [];
-  GRUPOS.forEach((grupo, gi) => grupo.vehiculos.forEach((v, vi) => {
-    if (v.archivado || !puedeVerNave(grupo.nombre)) return;
-    const info = _admItvInfo(v, hoy);
-    if (info.cls !== 'ok') itvAlertas.push({ v, gi, vi, info });
-  }));
-  itvAlertas.sort((a, b) => a.info.dias - b.info.dias);
-
-  if (!itvAlertas.length) {
-    html += `<div class="adm-aviso ok" role="status"><div class="adm-aviso-head">${_admIco('ok')}<span>Todas las ITV están en vigor, sin vencimientos en los próximos 60 días.</span></div></div>`;
-  } else {
-    const n = itvAlertas.length;
-    html += `<div class="adm-aviso" role="status">
-      <div class="adm-aviso-head">${_admIco('alert')}
-        <span><strong>${n} vehículo${n>1?'s':''}</strong> con la ITV caducada, a punto de vencer o sin fecha registrada.</span>
-        <button type="button" class="adm-link" onclick="toggleAvisoITV()" aria-expanded="${_admVehAvisoAbierto}">${_admVehAvisoAbierto ? 'Ocultar' : 'Ver vencimientos'}</button>
-      </div>
-      ${_admVehAvisoAbierto ? `<div class="adm-aviso-lista">${itvAlertas.map(({ v, gi, vi, info }) => `
-        <div class="adm-aviso-item">
-          <span class="adm-mat">${esc(v.matricula)}</span>
-          <span class="adm-aviso-tipo">${esc(v.tipo)} · ${esc(GRUPOS[gi].nombre)}</span>
-          <span class="adm-pill ${info.cls}">${esc(info.txt)}</span>
-          <button type="button" class="adm-btn adm-btn-sm" onclick="abrirFichaVehiculo('${esc(v.matricula)}');fichaTabSwitch('itv')">Actualizar ITV</button>
-        </div>`).join('')}</div>` : ''}
-    </div>`;
-  }
-
-  // ── Barra de filtros ──────────────────────────────────────────────────────
-  const activosDe = g => g.vehiculos.filter(v => !v.archivado).length;
-  const grupos = gruposVisibles();   // los de la nave elegida en la cabecera
-  const totalActivos = grupos.reduce((s, g) => s + activosDe(g), 0);
-  const totalBajas = grupos.reduce((s, g) => s + g.vehiculos.filter(v => v.archivado).length, 0);
-  if (_admVehNave && !grupos.some(g => g.nombre === _admVehNave)) _admVehNave = '';
-  const seg = grupos.length === 1 ? `<button type="button" class="on">${esc(grupos[0].nombre)} · ${totalActivos}</button>` : [`<button type="button" class="${_admVehNave===''?'on':''}" onclick="filtrarNaveVehiculos('')">Todas · ${totalActivos}</button>`]
-    .concat(GRUPOS.map((g, gi) => !g.vehiculos.length || !puedeVerNave(g.nombre) ? '' :
-      `<button type="button" class="${_admVehNave===g.nombre?'on':''}" onclick="filtrarNaveVehiculos(GRUPOS[${gi}].nombre)">${esc(g.nombre)} · ${activosDe(g)}</button>`)).join('');
-
-  html += `<div class="adm-card">
-    <div class="adm-toolbar">
-      <div class="adm-seg" role="group" aria-label="Filtrar por nave">${seg}</div>
-      <div class="adm-toolbar-right">
-        ${totalBajas ? `<label class="adm-check"><input type="checkbox" ${_admVehVerBajas?'checked':''} onchange="toggleVerBajasVehiculos(this.checked)"> Mostrar bajas (${totalBajas})</label>` : ''}
-        <label class="adm-search">${_admIco('search')}<span class="adm-sr">Buscar vehículo</span>
-          <input type="search" id="adm-veh-buscar" placeholder="Buscar matrícula, tipo o proveedor…" value="${esc(_admVehBusqueda)}" oninput="buscarVehiculosAdmin(this.value)">
-        </label>
-      </div>
-    </div>
-    <div class="adm-table-wrap">
-      <table class="adm-table">
-        <thead><tr>
-          <th scope="col">Matrícula</th><th scope="col">Tipo</th><th scope="col">Nave</th><th scope="col">Propiedad</th>
-          <th scope="col">ITV</th><th scope="col">Estado</th><th scope="col" class="veh-th-orden">Orden</th>
-        </tr></thead>
-        <tbody id="adm-veh-tbody">${_admFilasVehiculos(hoy)}</tbody>
-      </table>
-    </div>
-  </div>`;
-
-  lista.innerHTML = html;
+  const hoy = _admHoy(), val = id => document.getElementById(id).value;
+  const grupos = gruposVisibles().filter(g => g.vehiculos.length);   // los de la nave elegida en la cabecera
+  lstOpciones('veh-filtro-nave', 'Todas', grupos.map(g => g.nombre));
+  lstOpciones('veh-filtro-tipo', 'Todos', [...new Set(grupos.flatMap(g => g.vehiculos.map(v => v.tipo)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')));
+  const txt = val('veh-filtro-txt'), nave = val('veh-filtro-nave'), tipo = val('veh-filtro-tipo'), prop = val('veh-filtro-prop'), itv = val('veh-filtro-itv'), estado = val('veh-filtro-estado');
+  _vehVisibles = [];
+  GRUPOS.forEach((g, gi) => {
+    if (!grupos.includes(g) || (nave && g.nombre !== nave)) return;
+    g.vehiculos.forEach((v, vi) => {
+      if (tipo && v.tipo !== tipo) return;
+      if (prop && (prop === 'propia') !== _vehPropia(v)) return;
+      if (itv && (v.archivado || _vehItv(v, hoy) !== itv)) return;
+      if (estado && (estado === 'activos' ? v.archivado : _vehEstado(v) !== estado)) return;
+      if (!lstContiene(txt, [v.matricula, _vehProveedor(v), v.sociedad])) return;
+      _vehVisibles.push({ v, gi, vi, nave: g.nombre });
+    });
+  });
+  renderAdminStats();
+  listaPintar('vehiculos');
   // Si la ficha del vehículo está abierta, se actualiza con el cambio
   if (typeof fichaRepintar === 'function') fichaRepintar();
 }
 
-function _admFilasVehiculos(hoy) {
-  hoy = hoy || (() => { const d = new Date(); d.setHours(0,0,0,0); return d; })();
-  const q = _admVehBusqueda.trim().toUpperCase();
-  let filas = '';
-  GRUPOS.forEach((grupo, gi) => {
-    if (!puedeVerNave(grupo.nombre) || (_admVehNave && grupo.nombre !== _admVehNave)) return;
-    grupo.vehiculos.forEach((v, vi) => {
-      if (v.archivado && !_admVehVerBajas) return;
-      if (q && ![v.matricula, v.tipo, v.nota, v.sociedad, grupo.nombre].some(x => (x||'').toUpperCase().includes(q))) return;
-
-      const nota = (v.nota||'').trim();
-      const prop = nota.toUpperCase() === 'PROPIEDAD' ? 'Propia' : (nota && nota.toUpperCase() !== 'OTRO ALQUILER' ? `Alquiler · ${esc(nota)}` : 'Alquiler');
-      const itv = _admItvInfo(v, hoy);
-
-      let estado;
-      if (v.archivado) estado = `<span class="adm-estado"><span class="adm-dot na"></span>De baja</span>${v.fecha_archivado ? `<span class="adm-estado-motivo" style="color:#6b7280">Desde el ${esc(_admFechaBaja(v.fecha_archivado))}</span>` : ''}`;
-      else if (v.bloqueado) {
-        const quien = [v.bloqueado_por, v.fecha_bloqueo ? _fmtFechaHoraBloqueo(v.fecha_bloqueo) : ''].filter(Boolean).join(' · ');
-        estado = `<span class="adm-estado"><span class="adm-dot bad"></span>Bloqueado</span>
-          <span class="adm-estado-motivo">${esc(v.motivo_bloqueo||'Sin motivo')}${quien ? ' · ' + esc(quien) : ''}</span>`;
-      }
-      else if (v.restringido) estado = `<span class="adm-estado"><span class="adm-dot warn"></span>Restringido</span>`;
-      else estado = `<span class="adm-estado"><span class="adm-dot ok"></span>Libre</span>`;
-
-      const cls = v.archivado ? 'baja' : (v.bloqueado ? 'bloq' : '');
-      const abrir = `abrirFichaVehiculo('${esc(v.matricula)}')`;
-      const arr = grupo.vehiculos;
-      const flechas = v.archivado ? '' : `<span class="veh-orden" role="group" aria-label="Orden en el cuadrante">
-            <button type="button" class="veh-flecha" title="Subir en la lista" aria-label="Subir ${esc(v.matricula)} en la lista"
-              onclick="event.stopPropagation();moverVehiculoOrden(${gi},${vi},-1)" ${_vecinoActivo(arr, vi, -1) < 0 ? 'disabled' : ''}>${_admIco('up')}</button>
-            <button type="button" class="veh-flecha" title="Bajar en la lista" aria-label="Bajar ${esc(v.matricula)} en la lista"
-              onclick="event.stopPropagation();moverVehiculoOrden(${gi},${vi},1)" ${_vecinoActivo(arr, vi, 1) < 0 ? 'disabled' : ''}>${_admIco('down')}</button>
-          </span>`;
-      filas += `<tr class="${cls} veh-fila" onclick="${abrir}" title="Abrir la ficha de ${esc(v.matricula)}">
-        <td><button type="button" class="veh-mat-btn adm-mat" onclick="event.stopPropagation();${abrir}">${esc(v.matricula)}</button>${v.archivado ? '<span class="adm-tag baja">BAJA</span>' : ''}</td>
-        <td>${esc(v.tipo)}</td>
-        <td>${esc(grupo.nombre)}</td>
-        <td>${prop}</td>
-        <td>${v.archivado ? '—' : `<span class="adm-pill ${itv.cls}">${esc(itv.txt)}</span>`}</td>
-        <td>${estado}</td>
-        <td class="acciones">${flechas}<span class="veh-chev" aria-hidden="true">${_admIco('chev')}</span></td>
-      </tr>`;
-    });
-  });
-  if (!filas) filas = `<tr><td class="vacio" colspan="7">No hay vehículos que coincidan con el filtro.</td></tr>`;
-  return filas;
-}
-
-function filtrarNaveVehiculos(nave) { _admVehNave = nave; renderAdminVehiculos(); }
-function toggleVerBajasVehiculos(on) { _admVehVerBajas = on; renderAdminVehiculos(); }
-function toggleAvisoITV() { _admVehAvisoAbierto = !_admVehAvisoAbierto; renderAdminVehiculos(); }
-function buscarVehiculosAdmin(txt) {
-  _admVehBusqueda = txt || '';
-  cerrarMenuVehiculo();
-  const tb = document.getElementById('adm-veh-tbody');
-  if (tb) tb.innerHTML = _admFilasVehiculos();
-}
-
-// ── Menú de acciones (⋯) ─────────────────────────────────────────────────────
-let _admMenuEl = null, _admMenuBtn = null;
-
-function cerrarMenuVehiculo() {
-  if (_admMenuEl) { _admMenuEl.remove(); _admMenuEl = null; }
-  if (_admMenuBtn) { _admMenuBtn.setAttribute('aria-expanded', 'false'); _admMenuBtn = null; }
-  document.removeEventListener('mousedown', _admMenuFuera, true);
-  document.removeEventListener('keydown', _admMenuTeclas, true);
-  window.removeEventListener('resize', cerrarMenuVehiculo);
-  const wrap = document.querySelector('#tab-panel-vehiculos');
-  if (wrap) wrap.removeEventListener('scroll', cerrarMenuVehiculo, true);
-}
-function _admMenuFuera(e) {
-  if (_admMenuEl && !_admMenuEl.contains(e.target) && e.target !== _admMenuBtn && !_admMenuBtn?.contains(e.target)) cerrarMenuVehiculo();
-}
-function _admMenuTeclas(e) {
-  if (!_admMenuEl) return;
-  const items = [..._admMenuEl.querySelectorAll('button:not(:disabled)')];
-  const i = items.indexOf(document.activeElement);
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const b = _admMenuBtn; cerrarMenuVehiculo(); b && b.focus(); }
-  else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
-  else if (e.key === 'ArrowUp')   { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-  else if (e.key === 'Tab') cerrarMenuVehiculo();
-}
-
+/** Lo que hay que mirar, en la barra: al pulsarlo se busca. */
 function renderAdminStats() {
-  const hoy = new Date(); hoy.setHours(0,0,0,0);
-  let total=0, restringidos=0, alquiler=0, bloqueados=0, itvAlerta=0, bajas=0;
-  const proveedores = new Set();
+  const hoy = _admHoy(), n = { mal: 0, pronto: 0, sin: 0, ok: 0 };
+  let bloqueados = 0;
   gruposVisibles().forEach(g => g.vehiculos.forEach(v => {
-    if (v.archivado) { bajas++; return; }
-    total++;
-    if (v.restringido) restringidos++;
+    if (v.archivado) return;
+    n[_vehItv(v, hoy)]++;
     if (v.bloqueado) bloqueados++;
-    const nota = (v.nota||'').trim().toUpperCase();
-    if (nota !== 'PROPIEDAD') { alquiler++; if (nota) proveedores.add(nota); }
-    if (v.itv_fin) {
-      const dias = Math.ceil((new Date(v.itv_fin + 'T00:00:00') - hoy) / 86400000);
-      if (dias <= 60) itvAlerta++;
-    }
   }));
-  const prov = [...proveedores].slice(0, 3).join(', ') + (proveedores.size > 3 ? '…' : '');
-  document.getElementById('admin-stats').innerHTML = `
-    <div class="adm-kpi"><span class="adm-kpi-label">Vehículos activos</span><span class="adm-kpi-num">${total}</span>
-      <span class="adm-kpi-sub">${bloqueados ? bloqueados + ' bloqueado' + (bloqueados>1?'s':'') : 'Ninguno bloqueado'}${bajas ? ' · ' + bajas + ' de baja' : ''}</span></div>
-    <div class="adm-kpi"><span class="adm-kpi-label">En alquiler</span><span class="adm-kpi-num">${alquiler}</span>
-      <span class="adm-kpi-sub">${esc(prov || '—')}</span></div>
-    <div class="adm-kpi"><span class="adm-kpi-label">Restringidos</span><span class="adm-kpi-num">${restringidos}</span>
-      <span class="adm-kpi-sub">Solo personal autorizado</span></div>
-    <div class="adm-kpi"><span class="adm-kpi-label">ITV próximas</span><span class="adm-kpi-num ${itvAlerta?'aviso':''}">${itvAlerta}</span>
-      <span class="adm-kpi-sub">Vencen en 60 días o menos</span></div>`;
+  document.getElementById('admin-stats').innerHTML =
+    lstCuenta(n.mal, 'ITV caducada', 'ITV caducadas', 'mal', { 'veh-filtro-itv': 'mal' }) +
+    lstCuenta(n.pronto, 'ITV vence en 60 días', 'ITV vencen en 60 días', 'aviso', { 'veh-filtro-itv': 'pronto' }) +
+    lstCuenta(n.sin, 'sin fecha de ITV', 'sin fecha de ITV', 'gris', { 'veh-filtro-itv': 'sin' }) +
+    lstCuenta(bloqueados, 'bloqueado', 'bloqueados', 'mal', { 'veh-filtro-estado': 'Bloqueado' });
 }
+
+const _vehItvTxt = v => _admItvInfo(v, _admHoy()).txt.replace(/(\d\d)-(\d\d)-(\d{4})/, '$1/$2/$3').replace(/(\d+) d ·/, (_, n) => `${n} día${n === '1' ? '' : 's'} ·`);
+/** Llama a f(gi, vi) con su sitio actual: la flota se puede haber recargado desde que se pintó la lista. */
+function _vehHacer(matricula, f) {
+  for (let gi = 0; gi < GRUPOS.length; gi++) {
+    const vi = GRUPOS[gi].vehiculos.findIndex(x => x.matricula === matricula);
+    if (vi >= 0) return f(gi, vi);
+  }
+}
+
+listaDefinir('vehiculos', {
+  cols: [
+    { t: 'Matrícula', v: f => f.v.matricula, link: f => () => abrirFichaVehiculo(f.v.matricula) },
+    { t: 'Tipo', v: f => f.v.tipo }, { t: 'Nave', v: f => f.nave },
+    { t: 'Propiedad', v: f => _vehPropia(f.v) ? 'Propia' : 'Alquiler' + (_vehProveedor(f.v) ? ' · ' + _vehProveedor(f.v) : ''), cls: 'lst-nom', tit: 1 },
+    { t: 'Sociedad', v: f => f.v.sociedad, cls: 'lst-nom', tit: 1 },
+    { t: 'ITV', v: f => f.v.archivado ? '' : _vehItvTxt(f.v), h: f => f.v.archivado ? ''
+      : `<span class="${{ mal: 'lst-mal', pronto: 'lst-falta', sin: 'lst-falta', ok: '' }[_vehItv(f.v, _admHoy())]}">${esc(_vehItvTxt(f.v))}</span>` },
+    { t: 'Estado', v: f => _vehEstado(f.v), h: f => lstPunto({ 'De baja': 'gris', Bloqueado: 'mal', Restringido: 'aviso', Libre: 'ok' }[_vehEstado(f.v)], _vehEstado(f.v)) },
+    { t: 'Motivo', cls: 'lst-largo', tit: 1, v: f => f.v.archivado ? (f.v.fecha_archivado ? 'Desde el ' + _admFechaBaja(f.v.fecha_archivado) : '')
+      : f.v.bloqueado ? [f.v.motivo_bloqueo || 'Sin motivo', f.v.bloqueado_por, f.v.fecha_bloqueo ? _fmtFechaHoraBloqueo(f.v.fecha_bloqueo) : ''].filter(Boolean).join(' · ') : '' },
+    { t: 'Orden', cls: 'lst-orden', v: () => '', h: f => f.v.archivado ? '' : [[-1, 'up', 'Subir'], [1, 'down', 'Bajar']].map(([d, ico, txt]) =>
+      `<button type="button" class="lst-flecha" data-mover="${d}" title="${txt} en el cuadrante" aria-label="${txt} ${esc(f.v.matricula)} en el cuadrante"${_vecinoActivo(GRUPOS[f.gi].vehiculos, f.vi, d) < 0 ? ' disabled' : ''}>${_admIco(ico)}</button>`).join('') }
+  ],
+  datos: () => _vehVisibles,
+  abrir: () => renderAdminVehiculos(),
+  buscar: () => renderAdminVehiculos(),
+  vacio: 'No hay vehículos con estos filtros.',
+  defecto: { 'veh-filtro-estado': 'activos' },
+  accion: (b, f) => {
+    const m = f.v.matricula, d = b.dataset.mover;
+    _vehHacer(m, (gi, vi) => moverVehiculoOrden(gi, vi, +d));
+    // El vehículo cambia de fila: el foco va con él, para poder seguir pulsando
+    const i = _vehVisibles.findIndex(x => x.v.matricula === m), nuevo = document.querySelector(`#tab-panel-vehiculos tr[data-i="${i}"] [data-mover="${d}"]`);
+    if (nuevo) nuevo.focus({ preventScroll: true });
+  },
+  menu: f => {
+    const m = f.v.matricula, con = fn => () => _vehHacer(m, fn);
+    const ficha = { txt: 'Abrir la ficha', hacer: () => abrirFichaVehiculo(m) };
+    if (f.v.archivado) return [ficha, { txt: 'Volver a dar de alta', hacer: con((g, i) => desarchivarVehiculo(g, i)) }];
+    return [ficha,
+      tienePermiso('ficha_datos') && { txt: 'Editar los datos', hacer: con((g, i) => editarVehiculo(g, i)) },
+      { txt: 'Ver la ITV', hacer: () => { abrirFichaVehiculo(m); fichaTabSwitch('itv'); } },
+      { txt: f.v.restringido ? 'Quitar la restricción' : 'Restringir a personas autorizadas', hacer: con((g, i) => toggleRestringido(g, i)) },
+      f.v.bloqueado ? tienePermiso('desbloquear') && { txt: 'Desbloquear', hacer: con((g, i) => desbloquearVehiculoAdmin(g, i)) }
+        : tienePermiso('bloquear') && { txt: 'Bloquear', hacer: con((g, i) => abrirModalBloqueo(g, i)) },
+      { txt: 'Dar de baja', peligro: 1, hacer: con((g, i) => eliminarVehiculo(g, i)) }];
+  }
+});
 
 function toggleRestringido(gi, vi) {
   GRUPOS[gi].vehiculos[vi].restringido = !GRUPOS[gi].vehiculos[vi].restringido;

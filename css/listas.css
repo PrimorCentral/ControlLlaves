@@ -30,7 +30,12 @@
 .lst-q::placeholder { color: #667085; }
 .lst-total { min-width: 56px; font-size: 13px; font-weight: 700; color: #c9cfdb; text-align: right; white-space: nowrap; }
 .lst-total b { color: #fff; font-weight: 800; }
-.lst-cuentas { display: flex; gap: 14px; margin-left: 10px; font-size: 13px; font-weight: 600; color: #dfe3ec; }
+.lst-cuentas { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-left: 10px; font-size: 13px; font-weight: 600; color: #dfe3ec; }
+.lst-cuenta { padding: 4px 0; border: none; background: none; font: 600 13px "Barlow", sans-serif; color: #fff; cursor: pointer; }
+.lst-cuenta .lst-p { text-decoration: underline; text-decoration-color: rgba(255,255,255,.45); text-underline-offset: 4px; }
+.lst-cuenta:hover .lst-p { text-decoration-color: #fff; }
+.lst-nota { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 8px 14px; background: #f1f4f9; border-bottom: 1px solid #dde3ec; font-size: 13.5px; font-weight: 500; color: #333c4d; flex-shrink: 0; }
+.lst-nota b { font-weight: 800; color: #0E1726; }
 .lst-barra :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ── Tabla ── */
@@ -62,8 +67,30 @@
 .lst-falta { font-weight: 700; color: #a23b0a; } .lst-mal { font-weight: 800; color: #c0271d; }
 .lst-cifras { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; }
 
+/* Orden en el cuadrante (Vehículos) */
+.lst-tabla .lst-orden { width: 1px; }
+.lst-flecha { width: 26px; height: 26px; margin-right: 4px; padding: 0; border: 1px solid #c3ccd9; border-radius: 5px; background: #fff; color: #333c4d; vertical-align: middle; cursor: pointer; }
+.lst-flecha .adm-ico { width: 14px; height: 14px; stroke-width: 2.4; vertical-align: middle; }
+.lst-flecha:hover:not(:disabled) { background: #1a1a2e; border-color: #1a1a2e; color: #fff; }
+.lst-flecha:disabled { opacity: .3; cursor: default; }
+/* Choferes habituales */
+.lst-choferes { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; }
+.lst-choferes > span { display: inline-flex; align-items: center; gap: 6px; }
+.lst-choferes em { padding: 1px 6px; border-radius: 4px; background: #fdf0d8; font-style: normal; font-size: 11.5px; font-weight: 700; color: #7a3d06; }
+.lst-anadir { height: 24px; padding: 0 8px; border: 1px dashed #98a3b5; border-radius: 5px; background: none; font: 600 12.5px 'Barlow', sans-serif; color: #4a5366; white-space: nowrap; cursor: pointer; }
+.lst-anadir:hover { border-color: #1a1a2e; border-style: solid; color: #1a1a2e; }
+.asig-anadir { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 20px 24px 24px; }
+.asig-suplente { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #333c4d; cursor: pointer; }
+.asig-suplente input { width: 17px; height: 17px; accent-color: #1a1a2e; }
+#asig-dd-header { font-size: 13px; font-weight: 600; color: #5b6577; }
+#asig-dd-list { height: 300px; overflow-y: auto; border: 1px solid #dde3ec; border-radius: 8px; }
+#asig-dd-list button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 12px; border: none; border-bottom: 1px solid #e6eaf0; background: none; font: 500 13px 'Barlow', sans-serif; color: #4a5366; text-align: left; cursor: pointer; }
+#asig-dd-list button b { font-size: 14px; font-weight: 700; color: #0E1726; }
+#asig-dd-list button span { white-space: nowrap; }
+#asig-dd-list button.on, #asig-dd-list button:hover { background: #eaf1fb; }
+
 /* ── Menú de la fila ── */
-#lst-caja-menu { visibility: hidden; position: fixed; left: 0; top: 0; z-index: 1800; min-width: 220px; max-width: 320px; padding: 5px 0; background: #fff; border: 1px solid #d3dae5; border-radius: 8px; box-shadow: 0 12px 32px rgba(10,14,30,.24); font-family: 'Barlow', sans-serif; }
+#lst-caja-menu { visibility: hidden; position: fixed; left: 0; top: 0; z-index: 1800; min-width: 220px; max-width: 360px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 5px 0; background: #fff; border: 1px solid #d3dae5; border-radius: 8px; box-shadow: 0 12px 32px rgba(10,14,30,.24); font-family: 'Barlow', sans-serif; }
 #lst-caja-menu.ver { visibility: visible; }
 #lst-caja-menu button { display: block; width: 100%; padding: 8px 14px; border: none; background: none; font: 600 13.5px 'Barlow', sans-serif; color: #0E1726; text-align: left; cursor: pointer; outline: none; }
 #lst-caja-menu button:hover, #lst-caja-menu button:focus-visible { background: #eaf1fb; }
@@ -75,7 +102,7 @@
   .admin-main:has(> .lst.active) { padding: 14px 18px; background: #f4f6f9; }
   .admin-main .lst.active > .lst-caja { flex: 1 1 auto; }
 }
-@media (max-width: 1280px) { .lst-cuentas { display: none; } .lst-q { width: 160px; } }
+@media (max-width: 1280px) { #repo-tab-stats { display: none; } .lst-q { width: 160px; } }
 @media (max-width: 768px) {
   .lst-filtros { gap: 10px; padding: 12px; }
   .lst-filtros label { flex: 1 1 140px; min-width: 0; }
@@ -84,6 +111,8 @@
   .lst-btn { flex: 1 1 100px; height: 42px; font-size: 14px; }
   .lst-barra { flex-wrap: wrap; gap: 8px; }
   .lst-barra .lst-hueco { flex: 1; }
+  .lst-cuentas { order: 6; width: 100%; margin-left: 0; }
+  .lst-flecha { width: 36px; height: 36px; } .lst-anadir { height: 34px; }
   .lst-q { order: 5; width: 100%; height: 40px; font-size: 16px; }
   .lst-acc { height: 36px; } .lst-mas { width: 34px; height: 34px; line-height: 32px; }
   .admin-main .lst.active > .lst-caja { flex: none !important; }

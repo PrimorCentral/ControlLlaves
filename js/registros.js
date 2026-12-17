@@ -21,7 +21,7 @@
       s.value = f.matricula;
       document.getElementById(pre + '-fecha-desde').value = d.toLocaleDateString('sv');
       document.getElementById(pre + '-fecha-hasta').value = _registroHoyISO();
-      LISTAS[id].buscar();
+      listaBuscar(id);
     } };
   }
 
@@ -39,6 +39,7 @@
     ],
     datos: () => historialCache,
     buscar: () => cargarHistorial(),
+    abrir: () => _histRellenarListas(),
     vaciar: () => { historialTodos = historialCache = []; },
     vacio: 'No hay registros con estos filtros.',
     menu: f => [ficha(f), ultimos('historial', 'hist', 'hist-matricula', f, 'Este vehículo, los últimos 30 días')]
@@ -127,7 +128,7 @@
     const r = await orig.apply(this, arguments);
     const activa = id => document.getElementById('tab-btn-' + id).classList.contains('active') && document.getElementById('modal-admin').classList.contains('open');
     if (activa('repostajes') && LISTAS.repostajes.buscado) cargarTabRepostajes();
-    if (activa('tarjetas')) abrirAdminTarjetas();
+    if (activa('tarjetas') && LISTAS.tarjetas.buscado) abrirAdminTarjetas();
     return r;
   };
 })();

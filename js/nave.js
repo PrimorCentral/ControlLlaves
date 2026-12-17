@@ -32,19 +32,17 @@ function naveElegida() {
     cerrar(true);
     if (n === naveElegida()) return;
     _naveElegida = n;
-    _asigAñadiendo = null;      // por si tenía abierto el buscador de un vehículo que ya no sale
     renderTabla();
     actualizarBotonIncidenciasPendientes();
     if (document.getElementById('modal-incidencias-pendientes').classList.contains('open')) cargarIncidenciasPendientesModal();
     poblarSelectsMatricula();
-    renderAdminStats();
     renderAdminVehiculos();
     renderAdminConductores();
     renderAdminAsignaciones();
     renderAdminTarjetas();
-    if (responsablesCache.length) renderAdminResponsables();
-    if (document.getElementById('tab-btn-activos').classList.contains('active')) cargarUsuariosActivos();
-    Object.values(LISTAS).forEach(d => { if (d.buscar && d.buscado) d.buscar(); });   // lo ya buscado se repite con la nave nueva
+    renderAdminResponsables();
+    renderUsuariosActivos();
+    Object.values(LISTAS).forEach(d => { if (d.vaciar && d.buscado) d.buscar(); });   // las de Registros se piden al servidor: se repite lo buscado
   }
 
   // ── Ordenador: botón en la cabecera y ventanita ────────────────────────────

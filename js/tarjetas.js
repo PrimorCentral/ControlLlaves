@@ -49,7 +49,7 @@ async function abrirAdminTarjetas() {
   if (!_tarjOk) listaAviso('tarjetas', 'Cargando tarjetas…');
   const [error] = await Promise.all([_tarjCargar(), sincronizarRepostajesPendientes()]);   // y quién tiene cada una ahora
   if (error) {
-    listaAviso('tarjetas', /tarjetas_gasoil/.test(error.message || '') ? 'Falta preparar la base de datos: ejecuta TARJETAS_GASOIL.sql en Supabase.' : 'No se pudieron cargar las tarjetas. Comprueba la conexión y vuelve a entrar.');
+    listaAviso('tarjetas', /tarjetas_gasoil/.test(error.message || '') ? 'Falta preparar la base de datos: ejecuta TARJETAS_GASOIL.sql en Supabase.' : 'No se pudieron cargar las tarjetas. Comprueba la conexión y vuelve a pulsar «Buscar».');
     return;
   }
   renderAdminTarjetas();
@@ -86,7 +86,7 @@ listaDefinir('tarjetas', {
     { t: 'Estado', v: t => t.activa ? 'Activa' : 'De baja', h: t => t.activa ? 'Activa' : lstPunto('gris', 'De baja') }
   ],
   datos: () => _tarjVisibles,
-  filtrar: () => renderAdminTarjetas(),
+  buscar: () => abrirAdminTarjetas(),
   vacio: 'No hay tarjetas con estos filtros en la nave que estás viendo.',
   defecto: { 'tarj-filtro-estado': 'activas' },
   menu: t => {

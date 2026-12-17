@@ -60,7 +60,6 @@ async function verificarPasswordAdmin() {
 
 function abrirAdmin() {
   renderAdminVehiculos();
-  renderAdminStats();
   poblarSelectsMatricula();
   cambiarTab(null); // el panel se abre en blanco: el usuario elige la pestaña que quiere ver
   document.getElementById('modal-admin').classList.add('open');
@@ -131,74 +130,39 @@ function detenerHeartbeat() {
   if (_heartbeatInterval) { clearInterval(_heartbeatInterval); _heartbeatInterval = null; }
 }
 
-/** Carga la lista de usuarios activos desde Supabase y la renderiza */
+// ── Admin → Usuarios conectados (lista: js/listas.js) ────────────────────────
+let _activosTodos = [], _activosVisibles = [];
 async function cargarUsuariosActivos() {
-  const lista   = document.getElementById('activos-lista');
-  const resumen = document.getElementById('activos-resumen');
-  if (!lista) return;
-
-  lista.innerHTML = `<div style="text-align:center;padding:30px 0;color:#8899aa;font-size:12px;font-weight:700">
-    <div style="font-size:28px;margin-bottom:8px">⏳</div>Cargando sesiones…</div>`;
-
-  if (!API_URL) {
-    lista.innerHTML = `<div style="text-align:center;padding:30px 0;color:#e84545;font-size:12px;font-weight:700">Sin conexión con el servidor.</div>`;
-    return;
-  }
-
+  listaAviso('activos', 'Buscando…');
   try {
-    const url  = `${API_URL}?accion=cargarPresencia&_t=${Date.now()}`;
-    const data = await fetch(url, { redirect: 'follow' }).then(r => r.json());
-    const usuarios = (data.usuarios || []).filter(u => enNaveVisible(u.rol));
-
-    // ── Resumen ──
-    if (resumen) {
-      resumen.innerHTML = `
-        <div style="background:white;border:1.5px solid #d1fae5;border-radius:10px;padding:12px 18px;display:flex;align-items:center;gap:10px">
-          <div style="width:10px;height:10px;border-radius:50%;background:#2ecc71;box-shadow:0 0 0 4px rgba(46,204,113,0.2)"></div>
-          <div>
-            <div style="font-size:22px;font-weight:900;color:#1a1a2e">${usuarios.length}</div>
-            <div style="font-size:10px;color:#6b7a94;font-weight:700;letter-spacing:0.5px">USUARIO${usuarios.length!==1?'S':''} ACTIVO${usuarios.length!==1?'S':''}</div>
-          </div>
-        </div>
-        <div style="background:white;border:1.5px solid #dde1e8;border-radius:10px;padding:12px 18px">
-          <div style="font-size:11px;color:#8899aa;font-weight:700">Última actualización</div>
-          <div style="font-size:13px;font-weight:800;color:#1a1a2e">${new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</div>
-        </div>`;
-    }
-
-    // ── Lista ──
-    if (usuarios.length === 0) {
-      lista.innerHTML = `<div style="text-align:center;padding:40px 0;color:#b0bac8;font-size:13px;font-weight:600">
-        <div style="font-size:36px;margin-bottom:10px">😴</div>
-        No hay usuarios con sesión iniciada en este momento</div>`;
-      return;
-    }
-
-    lista.innerHTML = usuarios.map(u => {
-      const hace      = u.hace || '—';
-      const esReciente = (u.segundos || 999) < 60;
-      const dotColor  = esReciente ? '#2ecc71' : '#f39c12';
-      const dotShadow = esReciente ? 'rgba(46,204,113,0.25)' : 'rgba(243,156,18,0.25)';
-      const etiqueta  = esReciente ? 'Activo ahora' : `Hace ${hace}`;
-      return `
-        <div style="display:flex;align-items:center;gap:12px;background:white;border:1.5px solid #e8eaf0;border-radius:10px;padding:12px 14px">
-          <div style="width:10px;height:10px;border-radius:50%;background:${dotColor};box-shadow:0 0 0 4px ${dotShadow};flex-shrink:0"></div>
-          <div style="flex:1;min-width:0">
-            <div style="font-size:13px;font-weight:800;color:#1a1a2e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${u.nombre || '—'}</div>
-            <div style="font-size:10px;color:#8899aa;font-weight:600;margin-top:1px">${u.rol || 'Responsable'} · Nº ${u.numUsuario || '—'}${u.version && u.version !== '—' ? ` &nbsp;<span style="display:inline-block;background:#eef2ff;color:#3b5bdb;border:1px solid #c5d0ff;border-radius:5px;padding:1px 7px;font-size:9px;font-weight:800;letter-spacing:0.5px;">${u.version}</span>` : ''}</div>
-          </div>
-          <div style="text-align:right;flex-shrink:0">
-            <div style="font-size:11px;font-weight:800;color:${dotColor}">${etiqueta}</div>
-            <div style="font-size:10px;color:#b0bac8;font-weight:600;margin-top:1px">${u.ultimaVez || '—'}</div>
-          </div>
-        </div>`;
-    }).join('');
-
-  } catch(e) {
-    lista.innerHTML = `<div style="text-align:center;padding:30px 0;color:#e84545;font-size:12px;font-weight:700">
-      <div style="font-size:28px;margin-bottom:8px">⚠️</div>Error al cargar: ${e.message}</div>`;
-  }
+    const data = await fetch(`${API_URL}?accion=cargarPresencia&_t=${Date.now()}`, { redirect: 'follow' }).then(r => r.json());
+    if (!data.ok) throw new Error(data.error || 'sin respuesta del servidor');
+    _activosTodos = data.usuarios || [];
+    renderUsuariosActivos();
+  } catch (e) { listaAviso('activos', 'No se pudo cargar: ' + e.message); }
 }
+function renderUsuariosActivos() {
+  const txt = document.getElementById('act-filtro-txt').value, vieja = document.getElementById('act-filtro-version').value;
+  _activosVisibles = _activosTodos.filter(u => enNaveVisible(u.rol) && lstContiene(txt, [u.nombre, u.numUsuario]) && (!vieja || (vieja === 'vieja') === _activoAtrasado(u)));
+  listaPintar('activos');
+}
+const _activoAtrasado = u => String(u.version || '') !== (document.querySelector('meta[name="app-version"]')?.getAttribute('content') || '');
+async function _activoFicha(u) {
+  if (!responsablesCache.length) await cargarResponsables();
+  abrirFichaUsuario(u.numUsuario);
+}
+listaDefinir('activos', {
+  cols: [
+    { t: 'Nombre', v: u => u.nombre, link: u => () => _activoFicha(u) }, { t: 'Nº usuario', v: u => u.numUsuario }, { t: 'Nave por defecto', v: u => u.rol },
+    { t: 'Conectado', v: u => u.segundos < 60 ? 'Ahora' : 'Hace ' + u.hace, h: u => u.segundos < 60 ? lstPunto('ok', 'Ahora') : lstPunto('aviso', 'Hace ' + u.hace) },
+    { t: 'Última señal', v: u => u.ultimaVez },
+    { t: 'Versión', v: u => (u.version || 'Sin dato') + (_activoAtrasado(u) ? ' · Distinta de la tuya' : ''), h: u => `<span class="${_activoAtrasado(u) ? 'lst-falta' : ''}">${esc(u.version || 'Sin dato')}${_activoAtrasado(u) ? ' · Distinta de la tuya' : ''}</span>` }
+  ],
+  datos: () => _activosVisibles,
+  buscar: () => cargarUsuariosActivos(),
+  vacio: 'No hay nadie conectado con estos filtros.',
+  menu: u => [{ txt: 'Abrir la ficha y los permisos', hacer: () => _activoFicha(u) }]
+});
 
 function cambiarTab(tab) {
   if (tab !== 'config' && typeof _rutasSinGuardar !== 'undefined' && _rutasSinGuardar) {
@@ -241,15 +205,8 @@ function cambiarTab(tab) {
       document.getElementById('repo-tab-fecha-hasta').value = fechaActual;
     }
   }
-  if (tab === 'historial') _histRellenarListas();
-  listaEnBlanco(tab);   // las de Registros no buscan hasta pulsar «Buscar» (js/listas.js)
-  if (tab === 'responsables') cargarResponsables();
-  if (tab === 'conductores') renderAdminConductores();
-  if (tab === 'asignaciones') abrirAdminAsignaciones();
-  if (tab === 'talleres') abrirAdminTalleres();
-  if (tab === 'tarjetas') abrirAdminTarjetas();
+  if (LISTAS[tab]) listaAlAbrir(tab);   // ninguna busca hasta pulsar «Buscar» (js/listas.js)
   if (tab === 'config') cargarEstadoPassAdmin();
-  if (tab === 'activos') cargarUsuariosActivos();
 }
 
 

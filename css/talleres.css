@@ -2,19 +2,10 @@
    FLOTA PRIMOR · css/talleres.css — Talleres (Panel Admin) y orden de traslado
    Lógica en js/talleres.js. La lista y la ficha reutilizan el estilo de Conductores.
    ════════════════════════════════════════════════════════════════════════════ */
-.tall-table thead tr th { background: #f1f3f6; border-bottom: 1px solid #d3d8e0; font-size: 11px; font-weight: 800; letter-spacing: .8px; color: #4a5366; }
-.tall-table td { padding: 13px 16px; border-top-color: #e3e6eb; font-weight: 600; }
-.tall-table tbody tr.cond-fila:hover td { background: #f3f5f9 !important; }
-.tall-falta { color: #93370d; }
 .tall-dentro { display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #4a5366; }
 .tall-dentro > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .tall-error, .tras-error { background: #fef3f2; border: 1px solid #f1b4b4; color: #b42318; border-radius: 9px; padding: 10px 14px; font-size: 14px; font-weight: 700; }
 .tall-error[hidden], .tras-error[hidden], .tras-aviso[hidden] { display: none; }
-@media (min-width: 769px) {
-  #tab-panel-talleres.active > .cond-card { flex: 1 1 auto; min-height: 0; flex-shrink: 1; }
-  #tab-panel-talleres .cond-toolbar, #tab-panel-talleres .cond-pie { flex-shrink: 0; }
-  #admin-lista-talleres { overflow: auto !important; }
-}
 
 /* Botón «Traslado» en la fila de un vehículo bloqueado */
 @media (min-width: 769px) { .btn-print-row.traslado { padding-left: 4px; padding-right: 4px; } .btn-print-row.recogida { padding-left: 2px; padding-right: 2px; } }
@@ -81,18 +72,6 @@
 
 @media (max-width: 768px) {
   /* Lista: nombre / especialidad y teléfono / estado */
-  .tall-table, .tall-table tbody { display: block; min-width: 0 !important; width: 100%; }
-  .tall-table thead { display: none; }
-  .tall-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: center; padding: 12px 14px; border-top: 1px solid #e3e6eb; }
-  .tall-table tbody tr:first-child { border-top: none; }
-  .tall-table tbody td { display: block; padding: 0 !important; border: none !important; min-width: 0; }
-  .tall-table td:nth-child(1) { grid-column: 1; grid-row: 1; }
-  .tall-table td:nth-child(6) { grid-column: 2; grid-row: 1; }
-  .tall-table td:nth-child(7) { grid-column: 3; grid-row: 1 / 4; }
-  .tall-table td:nth-child(4) { grid-column: 1 / 3; grid-row: 2; font-size: 13px; }
-  .tall-table td:nth-child(3) { grid-column: 1; grid-row: 3; }
-  .tall-table td:nth-child(5) { grid-column: 2; grid-row: 3; text-align: right; }
-  .tall-table td:nth-child(2) { display: none; }
 
   #modal-traslado { padding: 8px; }
   .tras-box { max-height: calc(100dvh - 16px); border-radius: 16px; }

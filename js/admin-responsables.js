@@ -30,11 +30,10 @@ function renderAdminResponsables() {
   // Los de la nave elegida en la cabecera. Si está viendo una sola, el filtro de nave sobra
   const deLaNave = responsablesCache.filter(r => enNaveVisible(r.rol)), naves = _usuNaves().filter(puedeVerNave);
   const v = id => document.getElementById(id).value;
-  const selNave = document.getElementById('usu-filtro-nave'), naveAntes = selNave.value;
-  selNave.innerHTML = '<option value="">Todas</option>' + naves.map(n => `<option${n === naveAntes ? ' selected' : ''}>${esc(n)}</option>`).join('');
-  selNave.closest('label').hidden = naves.length < 2;
-  const nave = selNave.value, rol = v('usu-filtro-rol'), estado = v('usu-filtro-estado');
+  lstOpciones('usu-filtro-nave', 'Todas', naves);
+  const txt = v('usu-filtro-txt'), nave = v('usu-filtro-nave'), rol = v('usu-filtro-rol'), estado = v('usu-filtro-estado');
   _usuVisibles = deLaNave.filter(r =>
+    lstContiene(txt, [r.nombre, r.numUsuario]) &&
     (!nave || String(r.rol || '').toUpperCase() === nave) &&
     (!rol || (rol === 'admin') === _usuAdmin(r)) &&
     (!estado || (estado === 'activos') === (r.activo !== false)));
@@ -52,7 +51,8 @@ listaDefinir('responsables', {
     { t: 'Estado', v: r => r.activo === false ? 'Inactivo' : 'Activo', h: r => r.activo === false ? lstPunto('gris', 'Inactivo') : lstPunto('ok', 'Activo') }
   ],
   datos: () => _usuVisibles,
-  filtrar: () => renderAdminResponsables(),
+  abrir: () => renderAdminResponsables(),
+  buscar: () => cargarResponsables(),
   vacio: 'No hay usuarios con estos filtros.',
   menu: r => {
     if (!_usuPuedeTocar(r)) return [{ txt: 'Solo lo puede cambiar un administrador', hacer: () => {} }];

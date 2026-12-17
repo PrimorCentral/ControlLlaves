@@ -70,6 +70,12 @@
   document.body.insertBefore(rail, document.body.firstChild);
   // El aviso «tu sesión va a caducar» está escrito dentro de la barra lateral: escondida ella, no se vería
   document.body.appendChild($('modal-sesion-expira'));
+  // Los submenús están siempre hechos y al abrir solo cambia una clase. Crear un div o tocar un
+  // style en ese momento obligaría al navegador a repasar todo el cuadrante (por las reglas
+  // :has() de css/rendimiento.css) y el menú se abriría con retraso.
+  const caja = document.createElement('aside');
+  caja.id = 'menu-subs';
+  document.body.appendChild(caja);
   const main = document.querySelector('.main');
   main.insertBefore(cab, main.firstChild);
   const c = s => cab.querySelector(s);
@@ -95,7 +101,7 @@
           varios ? ' aria-haspopup="true" aria-expanded="false"' : ''}>${icono(g.id, 22)}<span>${g.txt}</span>${
           g.id === 'activas' && num ? `<i title="${num} activas">${num}</i>` : ''}</button>`;
       }).join('') + '<span class="mr-hueco"></span><img src="logo-fondo.jpg" alt="Primor">';
-    if (rail._html !== html) { rail._html = html; const foco = rail.contains(document.activeElement) && document.activeElement.dataset.menu; rail.innerHTML = html; if (foco) { const b = rail.querySelector(`[data-menu="${foco}"]`); if (b) b.focus(); } }
+    if (rail._html !== html) { rail._html = html; prepararSubs(); const foco = rail.contains(document.activeElement) && document.activeElement.dataset.menu; rail.innerHTML = html; if (foco) { const b = rail.querySelector(`[data-menu="${foco}"]`); if (b) b.focus(); } }
     // El submenú abierto se marca aparte: rehacer los botones con el ratón encima podría perder un clic
     rail.querySelectorAll('[aria-haspopup]').forEach(b => {
       const ab = !!abierto && abierto.id === b.dataset.menu;
@@ -112,40 +118,63 @@
     clearTimeout(reloj);
     if (!abierto) return;
     const id = abierto.id;
-    abierto.el.remove();
+    abierto.el.classList.remove('ver');
     abierto = null;
     pintarRail();
     if (devolverFoco) { const b = rail.querySelector(`[data-menu="${id}"]`); if (b) b.focus(); }
   }
 
+  function prepararSubs() {
+    const html = (usuarioActual ? MENU : []).filter(g => g.sub && permitidas(g).length > 1).map(g =>
+      `<section class="menu-sub" data-sub="${g.id}" role="menu" aria-label="${g.titulo || g.txt}"><h2>${g.titulo || g.txt}</h2>` + permitidas(g).map(([t, txt]) =>
+        `<button type="button" role="menuitem" data-ir="${t}">${icono(t, 19)}<span>${txt}</span></button>`).join('') + '</section>').join('');
+    if (caja._html === html) return;
+    caja._html = html;
+    caja.innerHTML = html;
+    caja.querySelectorAll('.menu-sub').forEach(el => {
+      el.addEventListener('pointerenter', () => clearTimeout(reloj));
+      el.addEventListener('pointerleave', salirConRaton);
+    });
+  }
+
+  // A la altura de su botón, sin salirse por abajo. Solo se escribe si ha cambiado
+  function colocarSub(el, boton) {
+    const y = Math.max(0, Math.min(Math.round(boton.getBoundingClientRect().top), window.innerHeight - el.offsetHeight - 8)) + 'px';
+    if (el.style.top !== y) el.style.top = y;
+  }
+  function colocarSubs() {
+    caja.querySelectorAll('.menu-sub').forEach(el => {
+      const b = rail.querySelector(`[data-menu="${el.dataset.sub}"]`);
+      if (b && esOrdenador()) colocarSub(el, b);
+    });
+  }
+
   function abrirSub(g, boton, conTeclado) {
-    const actual = seccionActual();
-    const el = document.createElement('div');
-    el.id = 'menu-sub';
-    el.setAttribute('role', 'menu');
-    el.setAttribute('aria-label', g.titulo || g.txt);
-    el.innerHTML = `<h2>${g.titulo || g.txt}</h2>` + permitidas(g).map(([t, txt]) =>
-      `<button type="button" role="menuitem" data-ir="${t}"${t === actual ? ' class="on"' : ''}>${icono(t, 19)}<span>${txt}</span></button>`).join('');
-    document.body.appendChild(el);
-    const r = boton.getBoundingClientRect();
-    el.style.left = rail.getBoundingClientRect().right + 'px';
-    el.style.top = Math.max(0, Math.min(r.top, window.innerHeight - el.offsetHeight - 8)) + 'px';
+    const actual = seccionActual(), el = caja.querySelector(`[data-sub="${g.id}"]`);
+    if (!el) return;
+    el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.ir === actual));
+    colocarSub(el, boton);
+    el.classList.add('ver');
     abierto = { id: g.id, el };
     pintarRail();
-    el.addEventListener('pointerenter', () => clearTimeout(reloj));
-    el.addEventListener('pointerleave', salirConRaton);
     // Con el ratón no se mueve el foco: podría estar escribiendo en el cuadrante
     if (conTeclado) el.querySelector('button').focus({ preventScroll: true });
   }
 
   // ── Con el ratón: se abre al pasar por encima y se quita al salir ──────────
-  // La pequeña espera deja ir en diagonal hasta el submenú sin que se cambie por el camino
+  // Es inmediato. Solo se espera un poco si el ratón va hacia la derecha, camino del
+  // submenú abierto, para que no se cambie al rozar el botón de al lado.
   function salirConRaton(e) {
     if (e.pointerType !== 'mouse') return;
     clearTimeout(reloj);
-    reloj = setTimeout(() => cerrarSub(), 250);
+    reloj = setTimeout(() => cerrarSub(), 80);
   }
-  rail.addEventListener('pointerleave', salirConRaton);
+  rail.addEventListener('pointerleave', e => { antes = null; salirConRaton(e); });
+  let antes = null, haciaSub = false;
+  rail.addEventListener('pointermove', e => {
+    if (antes && (e.clientX !== antes.x || e.clientY !== antes.y)) haciaSub = e.clientX - antes.x > Math.abs(e.clientY - antes.y) * 0.4;
+    antes = { x: e.clientX, y: e.clientY };
+  }, true);
   rail.addEventListener('pointerover', e => {
     if (e.pointerType !== 'mouse' || e.buttons) return;
     clearTimeout(reloj);
@@ -154,11 +183,13 @@
     if (g && abierto && abierto.id === g.id) return;
     const abre = g && g.sub && permitidas(g).length > 1;
     if (!abre && !abierto) return;
-    reloj = setTimeout(() => {
+    const cambiar = () => {
       cerrarSub();
       const boton = abre && rail.querySelector(`[data-menu="${g.id}"]`);
       if (boton) abrirSub(g, boton);
-    }, abierto ? 160 : 70);
+    };
+    if (antes) haciaSub = e.clientX - antes.x > Math.abs(e.clientY - antes.y) * 0.4;
+    if (abierto && haciaSub) reloj = setTimeout(cambiar, 120); else cambiar();
   });
 
   async function ir(sec) {
@@ -205,7 +236,7 @@
       ops[(i + (e.key === 'ArrowDown' ? 1 : -1) + ops.length) % ops.length].focus();
     }
   }, true);
-  window.addEventListener('resize', () => cerrarSub());
+  window.addEventListener('resize', () => { cerrarSub(); colocarSubs(); });
 
   // ── Cabecera: copia lo que la barra lateral ya calcula ─────────────────────
   function poner(sel, txt) { const el = c(sel); if (el.textContent !== txt) el.textContent = txt; }
@@ -216,7 +247,8 @@
       const b = c(`[data-turno-cab="${o.dataset.turno}"]`);
       b.classList.toggle('on', o.classList.contains('active'));
       b.setAttribute('aria-pressed', o.classList.contains('active'));
-      b.style.opacity = o.style.opacity; b.title = o.title;
+      if (b.style.opacity !== o.style.opacity) b.style.opacity = o.style.opacity;
+      if (b.title !== o.title) b.title = o.title;
     });
     const f = c('.mc-fecha input');
     if (document.activeElement !== f && f.value !== fechaActual) f.value = fechaActual || '';
@@ -249,7 +281,7 @@
   const repintar = () => {
     if (pendiente) return;
     pendiente = true;
-    Promise.resolve().then(() => { pendiente = false; pintarCabecera(); pintarRail(); });
+    Promise.resolve().then(() => { pendiente = false; pintarCabecera(); pintarRail(); if (!abierto) colocarSubs(); });
   };
   const obs = new MutationObserver(repintar);
   obs.observe(document.querySelector('.sidebar'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'title'] });

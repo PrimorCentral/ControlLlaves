@@ -1,0 +1,75 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   FLOTA PRIMOR · css/menu.css — Barra de iconos, submenús y cabecera
+   Solo en el ordenador (más de 768 px). Lógica en js/menu.js.
+   Alturas (z-index): página del panel 1500 < submenú 1800 < ventanas 2000.
+   ═══════════════════════════════════════════════════════════════════════════ */
+#menu-rail, #menu-cab, #menu-sub { display: none; }
+
+@media (min-width: 769px) {
+  .sidebar { display: none; }
+
+  /* ── Barra de iconos ── */
+  #menu-rail { display: flex; flex-direction: column; width: 74px; flex-shrink: 0; height: 100vh; box-sizing: border-box; padding-bottom: 10px; background: #1a1a2e; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; font-family: 'Barlow', sans-serif; }
+  #menu-rail::-webkit-scrollbar { display: none; }
+  #menu-rail svg, #menu-cab svg, #menu-sub svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .mr-logo { height: 52px; flex-shrink: 0; border: none; background: #e84545; font-size: 21px; cursor: pointer; margin-bottom: 6px; padding: 0; }
+  .mr-btn { position: relative; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 11px 2px 10px; border: none; border-left: 3px solid transparent; border-right: 3px solid transparent; background: none; color: #b9c0cf; font: 600 11.5px 'Barlow', sans-serif; cursor: pointer; }
+  .mr-btn:hover { color: #fff; background: rgba(255,255,255,.06); }
+  .mr-btn.on, .mr-btn.ab { color: #fff; background: rgba(255,255,255,.11); }
+  .mr-btn.on { border-left-color: #e84545; font-weight: 700; }
+  .mr-btn i { position: absolute; top: 6px; right: 12px; min-width: 17px; box-sizing: border-box; padding: 0 4px; border-radius: 9px; background: #e84545; color: #fff; font: 800 10.5px/17px 'Barlow', sans-serif; text-align: center; }
+  .mr-logo:focus-visible, .mr-btn:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+  .mr-hueco { flex: 1; min-height: 12px; }
+  #menu-rail img { width: 66px; align-self: center; flex-shrink: 0; opacity: .4; filter: invert(1) grayscale(1) brightness(1.6); mix-blend-mode: screen; pointer-events: none; }
+  @media (max-height: 620px) { #menu-rail img { display: none; } }
+
+  /* ── Submenú ── */
+  #menu-sub { display: block; position: fixed; z-index: 1800; width: 290px; padding: 6px 0 8px; background: #1a1a2e; border-radius: 0 10px 10px 10px; box-shadow: 0 14px 40px rgba(10,14,30,.45); font-family: 'Barlow', sans-serif; }
+  #menu-sub h2 { margin: 0 0 5px; padding: 9px 18px 11px; border-bottom: 1px solid rgba(255,255,255,.14); font-size: 12.5px; font-weight: 800; letter-spacing: .9px; text-transform: uppercase; color: #fff; }
+  #menu-sub button { display: flex; align-items: center; gap: 13px; width: 100%; box-sizing: border-box; padding: 11px 18px; border: none; background: none; color: #dfe3ec; font: 600 14.5px 'Barlow', sans-serif; text-align: left; cursor: pointer; }
+  #menu-sub button:hover, #menu-sub button:focus-visible { background: rgba(255,255,255,.09); color: #fff; }
+  #menu-sub button { outline: none; }
+  #menu-sub button.on { box-shadow: inset 3px 0 0 #e84545; color: #fff; font-weight: 700; }
+
+  /* ── Cabecera ── */
+  #menu-cab { display: flex; align-items: center; gap: 14px; height: 52px; flex-shrink: 0; box-sizing: border-box; padding: 0 16px; background: #1a1a2e; color: #fff; font: 600 13.5px 'Barlow', sans-serif; white-space: nowrap; }
+  #menu-cab button { font-family: inherit; cursor: pointer; }
+  #menu-cab button:focus-visible, .mc-fecha:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
+  .mc-tit { display: flex; align-items: baseline; gap: 9px; }
+  .mc-tit strong { font-size: 17px; font-weight: 800; }
+  .mc-tit span { color: #a9b1c1; font-size: 13.5px; }
+  .mc-tit span:not(:empty)::after { content: '›'; margin-left: 9px; }
+  .mc-cuad { display: none; align-items: center; gap: 12px; }
+  .en-cuadrante .mc-cuad { display: flex; }
+  .mc-turnos { display: flex; padding: 3px; border-radius: 8px; background: rgba(255,255,255,.1); }
+  .mc-turnos button { padding: 6px 13px; border: none; border-radius: 6px; background: none; color: #c3c9d6; font-size: 13px; font-weight: 700; }
+  .mc-turnos button:hover { color: #fff; }
+  .mc-turnos button.on { background: #e84545; color: #fff; }
+  .mc-fecha { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 12px; border-radius: 8px; background: rgba(255,255,255,.1); font-weight: 700; }
+  .mc-fecha input { border: none; outline: none; background: none; color: #fff; font: 700 13.5px 'Barlow', sans-serif; color-scheme: dark; cursor: pointer; }
+  .mc-asig { color: #c3c9d6; } .mc-asig b { color: #fff; font-size: 16px; font-weight: 800; }
+  .mc-hueco { flex: 1; }
+  .mc-btn { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border: 1px solid rgba(255,255,255,.22); border-radius: 8px; background: none; color: #fff; font-size: 13.5px; font-weight: 700; }
+  .mc-btn:hover { background: rgba(255,255,255,.1); }
+  .mc-hora { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .mc-usu { display: flex; align-items: center; gap: 4px; padding-left: 14px; border-left: 1px solid rgba(255,255,255,.2); line-height: 1.2; }
+  .mc-usu > div { margin-right: 6px; max-width: 230px; overflow: hidden; }
+  .mc-usu strong, .mc-usu small { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .mc-usu strong { font-size: 13.5px; font-weight: 700; } .mc-usu small { font-size: 11.5px; color: #a9b1c1; font-variant-numeric: tabular-nums; }
+  .mc-usu .warning { color: #fbbf24; } .mc-usu .danger { color: #ff8f8f; font-weight: 800; }
+  .mc-usu button { display: flex; padding: 7px; border: none; border-radius: 8px; background: none; color: #fff; }
+  .mc-usu button:hover { background: rgba(255,255,255,.12); }
+
+  /* El cuadrante recupera el alto de la cabecera: filas 2 px más bajas */
+  #table-wrap tbody td { padding-top: 5px; padding-bottom: 5px; }
+
+  /* ── Las secciones del panel, como página al lado de la barra ── */
+  #modal-admin.modal-overlay { inset: 52px 0 0 74px; z-index: 1500; background: none; padding: 0; align-items: stretch; justify-content: stretch; }
+  #modal-admin > .modal-admin { width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0; box-shadow: none; animation: none; }
+  #modal-admin .admin-sidebar { display: none; }
+}
+/* Ventanas más estrechas: se quitan primero los textos que sobran */
+@media (min-width: 769px) and (max-width: 1280px) { .mc-btn span, .mc-fecha span { display: none; } #menu-cab { gap: 10px; } }
+@media (min-width: 769px) and (max-width: 1050px) { .mc-asig, .mc-hora { display: none; } .mc-usu > div { max-width: 130px; } }
+@media (min-width: 769px) and (max-width: 900px) { .mc-tit { display: none; } .mc-turnos button { padding: 6px 9px; } }
+@media print { #menu-rail, #menu-cab, #menu-sub { display: none !important; } }

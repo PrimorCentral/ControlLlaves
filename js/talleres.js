@@ -560,7 +560,6 @@ function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, cond, 
   const fecha = `${n.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })} · ${n.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
   const campo = (lbl, val) => `<div><div class="lbl">${lbl}</div><div class="val">${e(val)}</div></div>`;
   const dato = (lbl, val) => `${lbl}: ${e(val || '—')}<br>`;
-  const bloqueado = _fmtFechaHoraBloqueo(v.fecha_bloqueo);
 
   const cajaNave = `<div class="caja${recogida ? ' roja' : ''}"><span class="tag">${recogida ? 'Destino' : 'Sale de'}${nave ? ' ' + e(nave) : ''}</span><div class="nom">EMPRESA: ${e(emp.razon)}</div>
           ${dato('DIRECCIÓN', orig.dir)}${dato('POBLACIÓN', orig.pob)}${dato('COD. POSTAL', orig.cp)}${dato('TELÉFONO', orig.tel)}${dato('N.I.F.', emp.nif)}</div>`;
@@ -609,7 +608,6 @@ function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, cond, 
         ${campo(recogida ? 'Vuelve' : 'Traslado', modo)}${modo === 'CONDUCIENDO' ? `<div style="grid-column:1/-1">${campo('Kilómetros', '')}</div>` : campo('Kilómetros', '')}
       </div></div>
       <div class="caja roja"><span class="tag">Avería / motivo</span><div class="motivo">${e(v.motivo_bloqueo || 'Sin especificar')}</div>
-        ${bloqueado ? `Bloqueado el ${e(bloqueado)}${v.bloqueado_por ? ` por ${e(v.bloqueado_por)}` : ''}` : ''}
         ${recogida && obs ? `<div class="nota">NOTA: ${e(obs)}</div>` : ''}</div>
       ${recogida
         // La rellena a mano alguien del taller: ocupa todo el hueco de la hoja, en blanco

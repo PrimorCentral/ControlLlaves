@@ -771,8 +771,6 @@ function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, foto
       }
     }
 
-    const turnoLabel = f.turno === 'MANANA' ? 'Mañana' : (f.turno || '—');
-
     // Tipo de incidencia (solo se muestra; no se puede cambiar desde aquí)
     const tiposIncid = (typeof MANT_TIPOS_INCID !== 'undefined') ? MANT_TIPOS_INCID : {};
     const tipoIncidHtml = (f.tipo && tiposIncid[f.tipo])
@@ -838,9 +836,11 @@ function renderListaIncidenciasPendientes(filas, modoResueltas, averiasMap, foto
             ${tipoPill}
             ${tipoIncidHtml}
             ${averiaHtml}
-            <span style="font-size:11px;color:#8899aa;font-weight:600;">${esc(fechaLabel)} · Turno ${esc(turnoLabel)}</span>
           </div>
-          ${badgeAntig}
+          <div style="display:flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap;">
+            ${badgeAntig}
+            <span style="font-size:15px;color:#1a1a2e;font-weight:800;">${esc(fechaLabel)}</span>
+          </div>
         </div>
         <div style="margin-top:10px;font-size:13px;color:#334;line-height:1.55;word-break:break-word;">${esc(f.descripcion||'—')}</div>
         ${(fotosMap[f.id] || []).length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">${fotosMap[f.id].map(ft => `

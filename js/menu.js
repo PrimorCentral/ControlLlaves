@@ -7,8 +7,9 @@
 // · Arriba, una cabecera con el turno, la fecha, los asignados, la hora, el usuario y su nave (js/nave.js).
 // · Cada uno ve solo lo que sus permisos le dejan (js/permisos.js). Si en un grupo
 //   solo puede abrir una cosa, el botón la abre sin submenú.
+// · Debajo del menú, Recargar e Imprimir.
 // · Las secciones son las pestañas de siempre (#modal-admin), que en el ordenador
-//   se ven como una página al lado de la barra (css/menu.css).
+//   se ven como una página al lado de la barra (css/menu.css). Incidencias activas, igual.
 // · En el móvil (768 px o menos) no sale nada de esto: sigue la barra lateral.
 //   Por eso la barra lateral no se quita, solo se esconde: la cabecera copia de
 //   ella los datos (turno, sesión, reloj…) y le pasa los cambios.
@@ -57,15 +58,12 @@
       <span class="mc-asig"><b data-asig>0</b> asignados de <b data-total>0</b></span>
     </div>
     <span class="mc-hueco"></span>
-    <div class="mc-cuad">
-      <button type="button" class="mc-btn" data-recargar title="Recargar el cuadrante">${icono('recargar', 16)}<span>Recargar</span></button>
-      <button type="button" class="mc-btn" onclick="imprimirCuadrante()" title="Imprimir el cuadrante">${icono('imprimir', 16)}<span>Imprimir</span></button>
-    </div>
+    <span data-sesion></span>
     <span class="mc-hora" data-hora></span>
     <div class="mc-usu">
-      <div><strong data-usu></strong><small><span data-sesion></span></small></div>
-      <button type="button" data-clave title="Cambiar mi clave" aria-label="Cambiar mi clave">${icono('clave', 18)}</button>
-      <button type="button" data-salir title="Cerrar sesión" aria-label="Cerrar sesión">${icono('salir', 19)}</button>
+      <span class="mc-num"><strong data-usu></strong>${icono('personal', 15)}</span>
+      <button type="button" data-clave title="Cambiar mi clave" aria-label="Cambiar mi clave">${icono('clave', 16)}</button>
+      <button type="button" data-salir title="Cerrar sesión" aria-label="Cerrar sesión">${icono('salir', 16)}</button>
     </div>`;
   document.body.insertBefore(rail, document.body.firstChild);
   // El aviso «tu sesión va a caducar» está escrito dentro de la barra lateral: escondida ella, no se vería
@@ -84,12 +82,30 @@
   let abierto = null;   // { id, el } del submenú abierto
   let reloj = 0;        // espera antes de abrir o cerrar al mover el ratón
 
+  // Incidencias activas se ve como una página más (en el móvil sigue siendo una ventana)
+  const incid = $('modal-incidencias-pendientes');
+  const enIncid = () => incid.classList.contains('open');
+
   function seccionActual() {
+    if (enIncid() && esOrdenador()) return 'activas';
     if (!panel.classList.contains('open')) return 'cuadrante';
     const t = panel.querySelector('.admin-tab.active');
     return t ? t.id.replace('tab-btn-', '') : '';
   }
   const grupoDe = sec => MENU.find(g => g.sub ? g.sub.some(([t]) => t === sec) : g.id === sec);
+
+  // Recargar e Imprimir, debajo del menú: lo que se esté viendo, el cuadrante o las incidencias
+  function accionesRail(sec) {
+    if (!usuarioActual || (sec !== 'cuadrante' && sec !== 'activas')) return '';
+    const que = sec === 'activas' ? 'la lista de incidencias' : 'el cuadrante';
+    const b = (a, txt) => `<button type="button" class="mr-btn" data-accion-rail="${a}" title="${txt} ${que}">${icono(a, 18)}<span>${txt}</span></button>`;
+    return '<hr>' + b('recargar', 'Recargar') + ((sec === 'activas' ? tienePermiso('inc_imprimir') && $('btn-imprimir-incid').style.display !== 'none' : tienePermiso('imprimir_cuadrante')) ? b('imprimir', 'Imprimir') : '');
+  }
+  function accionRail(a) {
+    const inc = seccionActual() === 'activas';
+    if (a === 'recargar') { if (inc) cargarIncidenciasPendientesModal(); else cargarCuadrante(); }
+    else if (inc) imprimirIncidenciasActivas(); else imprimirCuadrante();
+  }
 
   function pintarRail() {
     const actual = seccionActual(), grupo = grupoDe(actual);
@@ -98,9 +114,9 @@
       (usuarioActual ? MENU.filter(g => !g.sub || permitidas(g).length) : []).map(g => {
         const varios = g.sub && permitidas(g).length > 1;
         return `<button type="button" class="mr-btn${grupo === g ? ' on' : ''}" data-menu="${g.id}"${grupo === g ? ' aria-current="page"' : ''}${
-          varios ? ' aria-haspopup="true" aria-expanded="false"' : ''}>${icono(g.id, 22)}<span>${g.txt}</span>${
+          varios ? ' aria-haspopup="true" aria-expanded="false"' : ''}>${icono(g.id, 18)}<span>${g.txt}</span>${
           g.id === 'activas' && num ? `<i title="${num} activas">${num}</i>` : ''}</button>`;
-      }).join('') + '<span class="mr-hueco"></span><img src="logo-fondo.jpg" alt="Primor">';
+      }).join('') + accionesRail(actual) + '<span class="mr-hueco"></span><img src="logo-fondo.jpg" alt="Primor">';
     if (rail._html !== html) { rail._html = html; prepararSubs(); const foco = rail.contains(document.activeElement) && document.activeElement.dataset.menu; rail.innerHTML = html; if (foco) { const b = rail.querySelector(`[data-menu="${foco}"]`); if (b) b.focus(); } }
     // El submenú abierto se marca aparte: rehacer los botones con el ratón encima podría perder un clic
     rail.querySelectorAll('[aria-haspopup]').forEach(b => {
@@ -111,7 +127,7 @@
     const esCuad = actual === 'cuadrante';
     cab.classList.toggle('en-cuadrante', esCuad);
     poner('[data-grupo]', grupo && grupo.sub ? (grupo.titulo || grupo.txt) : '');
-    poner('[data-tit]', esCuad ? 'Cuadrante' : ((grupo && grupo.sub && grupo.sub.find(([t]) => t === actual)) || ['', ''])[1]);
+    poner('[data-tit]', esCuad ? 'Cuadrante' : actual === 'activas' ? (incidPendModalState.verResueltas ? 'Incidencias resueltas' : 'Incidencias activas') : ((grupo && grupo.sub && grupo.sub.find(([t]) => t === actual)) || ['', ''])[1]);
   }
 
   function cerrarSub(devolverFoco) {
@@ -127,7 +143,7 @@
   function prepararSubs() {
     const html = (usuarioActual ? MENU : []).filter(g => g.sub && permitidas(g).length > 1).map(g =>
       `<section class="menu-sub" data-sub="${g.id}" role="menu" aria-label="${g.titulo || g.txt}"><h2>${g.titulo || g.txt}</h2>` + permitidas(g).map(([t, txt]) =>
-        `<button type="button" role="menuitem" data-ir="${t}">${icono(t, 19)}<span>${txt}</span></button>`).join('') + '</section>').join('');
+        `<button type="button" role="menuitem" data-ir="${t}">${icono(t, 17)}<span>${txt}</span></button>`).join('') + '</section>').join('');
     if (caja._html === html) return;
     caja._html = html;
     caja.innerHTML = html;
@@ -194,8 +210,9 @@
 
   async function ir(sec) {
     cerrarSub();
+    if (sec === 'activas') { if (seccionActual() !== 'activas') abrirModalIncidenciasPendientes(); return; }
+    cerrarModalIncidenciasPendientes();
     if (sec === 'cuadrante') { if (panel.classList.contains('open')) cerrarAdmin(); return; }
-    if (sec === 'activas') { abrirModalIncidenciasPendientes(); return; }
     // Configuración: hay que saber antes si tiene contraseña; si no, entraría sin pedirla
     if (sec === 'config') await cargarConfigHashRemoto();
     if (!panel.classList.contains('open')) abrirAdmin();
@@ -214,6 +231,7 @@
     const b = e.target.closest('button');
     if (!b) return;
     if ('acerca' in b.dataset) { cerrarSub(); if (window.mostrarModalAcercaDe) mostrarModalAcercaDe(); return; }
+    if (b.dataset.accionRail) { cerrarSub(); accionRail(b.dataset.accionRail); return; }
     const g = MENU.find(x => x.id === b.dataset.menu);
     if (!g.sub) { ir(g.id); return; }
     const eraEste = abierto && abierto.id === g.id, ops = permitidas(g);
@@ -256,7 +274,9 @@
     poner('[data-dia]', dia.charAt(0).toUpperCase() + dia.slice(1));
     poner('[data-asig]', texto('stat-asignados')); poner('[data-total]', texto('stat-total'));
     poner('[data-hora]', texto('sb-clock-time').slice(0, 5));
-    poner('[data-usu]', usuarioActual ? usuarioActual.nombre || '' : '');
+    poner('[data-usu]', usuarioActual ? usuarioActual.numUsuario || usuarioActual.nombre || '' : '');
+    const n = c('.mc-num'), nombre = usuarioActual ? usuarioActual.nombre || '' : '';
+    if (n.title !== nombre) n.title = nombre;
     const s = $('session-countdown');
     poner('[data-sesion]', s && s.textContent ? s.textContent : '');
     c('[data-sesion]').className = s ? s.className.replace('session-countdown', '').trim() : '';
@@ -272,7 +292,6 @@
     o.value = e.target.value;
     o.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  c('[data-recargar]').onclick = () => { if (usuarioActual) cargarCuadrante(); };
   c('[data-clave]').onclick = () => abrirModalCambioClave();
   c('[data-salir]').onclick = () => cerrarSesionManual();
 
@@ -285,6 +304,7 @@
   const obs = new MutationObserver(repintar);
   obs.observe(document.querySelector('.sidebar'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'title'] });
   obs.observe(panel, { attributes: true, attributeFilter: ['class'] });
+  obs.observe(incid, { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
   obs.observe(panel.querySelector('.admin-tabs'), { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
 
   // Al entrar, salir o cambiar los permisos
@@ -292,6 +312,7 @@
   window.aplicarPermisosUI = function () {
     aplicarOrig();
     cerrarSub();
+    if (!usuarioActual) cerrarModalIncidenciasPendientes();
     // Si le acaban de quitar el permiso de la sección que tiene abierta, vuelve al cuadrante
     const p = PERMISOS_PESTANAS[seccionActual()];
     if (usuarioActual && p && !tienePermiso(...p)) cerrarAdmin();

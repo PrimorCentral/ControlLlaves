@@ -29,7 +29,7 @@ function naveElegida() {
 }
 
 (function () {
-  const svg = d => `<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const svg = d => `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const textoTodas = () => navesPermitidas() ? 'Todas mis naves' : 'Todas las naves';
 
   // ── Listas del panel que se rellenan al pulsar «Buscar»: si ya se buscó, se repite con la nave nueva ──
@@ -47,6 +47,7 @@ function naveElegida() {
     _asigAñadiendo = null;      // por si tenía abierto el buscador de un vehículo que ya no sale
     renderTabla();
     actualizarBotonIncidenciasPendientes();
+    if (document.getElementById('modal-incidencias-pendientes').classList.contains('open')) cargarIncidenciasPendientesModal();
     poblarSelectsMatricula();
     renderAdminStats();
     renderAdminVehiculos();
@@ -118,7 +119,7 @@ function naveElegida() {
 
   function pintar() {
     const n = naveElegida(), ops = usuarioActual ? navesParaElegir() : [], varias = ops.length > 1;
-    const html = svg('M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10') + `<span>${n ? `<s>Nave </s>${esc(n)}` : textoTodas().replace(/ .*/, '<s>$&</s>')}</span>` + (varias ? svg('M6 9l6 6 6-6') : '');
+    const html = `<span>${n ? `<s>Nave </s>${esc(n)}` : textoTodas().replace(/ .*/, '<s>$&</s>')}</span>` + svg('M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6') + (varias ? svg('M6 9l6 6 6-6') : '');
     if (boton._html !== html) { boton._html = html; boton.innerHTML = html; }
     if (boton.disabled === varias) boton.disabled = !varias;
     const oculto = !usuarioActual || !ops.length;

@@ -11,16 +11,11 @@ let responsablesCache = [];
 let _usuFicha = null;          // { original|null, foco } de la ficha abierta
 
 const _usuAdmin = r => String(r.admin || '').trim().toUpperCase() === 'SI';
-const _usuSinAcentos = s => String(s || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 async function cargarResponsables() {
-  const lista = document.getElementById('admin-lista-responsables');
-  if (lista && !responsablesCache.length) lista.innerHTML = '<div class="cond-vacio"><span>Cargando usuarios…</span></div>';
+  if (!responsablesCache.length) listaAviso('responsables', 'Cargando usuarios…');
   const json = await fetch(`${API_URL}?accion=cargarResponsables`).then(r => r.json()).catch(e => ({ ok: false, error: e.message }));
-  if (!json.ok) {
-    if (lista) lista.innerHTML = `<div class="cond-vacio"><strong>No se pudieron cargar los usuarios</strong><span>${esc(json.error || 'Comprueba la conexión')}</span></div>`;
-    return;
-  }
+  if (!json.ok) { listaAviso('responsables', 'No se pudieron cargar los usuarios. ' + (json.error || 'Comprueba la conexión.')); return; }
   responsablesCache = json.responsables || [];
   renderAdminResponsables();
 }
@@ -30,46 +25,58 @@ function _usuNaves() {
   return [...n].filter(Boolean);
 }
 
+let _usuVisibles = [];
 function renderAdminResponsables() {
-  const lista = document.getElementById('admin-lista-responsables');
-  if (!lista) return;
-  // Los de la nave elegida en la cabecera
+  // Los de la nave elegida en la cabecera. Si está viendo una sola, el filtro de nave sobra
   const deLaNave = responsablesCache.filter(r => enNaveVisible(r.rol)), naves = _usuNaves().filter(puedeVerNave);
   const v = id => document.getElementById(id).value;
   const selNave = document.getElementById('usu-filtro-nave'), naveAntes = selNave.value;
-  selNave.innerHTML = '<option value="">Todas las naves</option>' + naves.map(n => `<option${n === naveAntes ? ' selected' : ''}>${esc(n)}</option>`).join('');
-  selNave.style.display = naves.length > 1 ? '' : 'none';
-  const filtro = _usuSinAcentos(v('resp-filtro')).trim(), nave = selNave.value, rol = v('usu-filtro-rol'), estado = v('usu-filtro-estado');
-  const admins = deLaNave.filter(_usuAdmin).length, inactivos = deLaNave.filter(r => r.activo === false).length;
-  document.getElementById('usu-resumen').textContent =
-    `${deLaNave.length} usuarios · ${admins} administradores · ${deLaNave.length - admins} responsables${inactivos ? ` · ${inactivos} inactivos` : ''}`;
-
-  const visible = deLaNave.filter(r =>
-    (!filtro || _usuSinAcentos(r.nombre + ' ' + r.numUsuario).includes(filtro)) &&
+  selNave.innerHTML = '<option value="">Todas</option>' + naves.map(n => `<option${n === naveAntes ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  selNave.closest('label').hidden = naves.length < 2;
+  const nave = selNave.value, rol = v('usu-filtro-rol'), estado = v('usu-filtro-estado');
+  _usuVisibles = deLaNave.filter(r =>
     (!nave || String(r.rol || '').toUpperCase() === nave) &&
     (!rol || (rol === 'admin') === _usuAdmin(r)) &&
     (!estado || (estado === 'activos') === (r.activo !== false)));
-  document.getElementById('usu-pie').textContent = visible.length ? `${visible.length} de ${deLaNave.length} usuarios · pulsa una fila para abrir su ficha` : '';
-  if (!visible.length) {
-    lista.innerHTML = '<div class="cond-vacio"><strong>Sin resultados</strong><span>No hay usuarios que coincidan con el filtro.</span></div>';
-    return;
+  listaPintar('responsables');
+}
+
+const _usuPuedeTocar = r => usuarioEsAdmin() || !_usuAdmin(r);   // un no administrador no toca a un administrador
+listaDefinir('responsables', {
+  cols: [
+    { t: 'Nombre', v: r => r.nombre, link: r => _usuPuedeTocar(r) ? () => abrirFichaUsuario(r.numUsuario) : null },
+    { t: 'Nº usuario', v: r => r.numUsuario }, { t: 'Nave por defecto', v: r => r.rol || '' },
+    { t: 'Rol', v: r => _usuAdmin(r) ? 'Administrador' : 'Responsable', h: r => _usuAdmin(r) ? '<b class="lst-fuerte">Administrador</b>' : 'Responsable' },
+    { t: 'Permisos', v: r => _usuAdmin(r) ? 'Todos' : `${PERMISOS_CLAVES.filter(k => (r.permisos || {})[k] === true).length} de ${PERMISOS_CLAVES.length}` },
+    { t: 'Acceso', v: r => r.externo ? 'También desde fuera' : 'Solo en el trabajo' },
+    { t: 'Estado', v: r => r.activo === false ? 'Inactivo' : 'Activo', h: r => r.activo === false ? lstPunto('gris', 'Inactivo') : lstPunto('ok', 'Activo') }
+  ],
+  datos: () => _usuVisibles,
+  filtrar: () => renderAdminResponsables(),
+  vacio: 'No hay usuarios con estos filtros.',
+  menu: r => {
+    if (!_usuPuedeTocar(r)) return [{ txt: 'Solo lo puede cambiar un administrador', hacer: () => {} }];
+    const yo = String(r.numUsuario) === String(usuarioActual.numUsuario);
+    return [
+      { txt: 'Abrir la ficha y los permisos', hacer: () => abrirFichaUsuario(r.numUsuario) },
+      { txt: 'Cambiar la contraseña', hacer: () => _usuCambiarClave(r) },
+      !yo && { txt: r.activo === false ? 'Activar' : 'Desactivar', hacer: () => _usuActivar(r) },
+      !yo && { txt: 'Eliminar el usuario', peligro: 1, hacer: () => _usuEliminar(r) }
+    ];
   }
-  lista.innerHTML = `<table class="adm-table tall-table usu-table">
-    <thead><tr><th>Nombre</th><th>Nº usuario</th><th>Rol</th><th>Nave</th><th>Permisos</th><th>Acceso</th><th>Estado</th><th><span class="adm-sr">Abrir ficha</span></th></tr></thead>
-    <tbody>${visible.map(r => {
-      const adm = _usuAdmin(r), n = PERMISOS_CLAVES.filter(k => (r.permisos || {})[k] === true).length;
-      return `<tr class="cond-fila" data-num="${esc(r.numUsuario)}">
-        <td><button type="button" class="cond-nombre">${esc(r.nombre || '—')}</button></td>
-        <td class="adm-mat cond-dni">${esc(r.numUsuario)}</td>
-        <td><span class="usu-rol${adm ? ' admin' : ''}">${adm ? 'Administrador' : 'Responsable'}</span></td>
-        <td>${esc(r.rol || '—')}</td>
-        <td>${adm ? 'Acceso a todo' : `${n} de ${PERMISOS_CLAVES.length}`}</td>
-        <td>${r.externo ? '🌍 También desde fuera' : 'Solo en el trabajo'}</td>
-        <td><span class="adm-pill ${r.activo === false ? 'na' : 'ok'}">${r.activo === false ? 'Inactivo' : 'Activo'}</span></td>
-        <td class="cond-chev"><svg class="adm-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></td>
-      </tr>`;
-    }).join('')}</tbody></table>`;
-  lista.querySelectorAll('tr[data-num]').forEach(tr => { tr.onclick = () => abrirFichaUsuario(tr.dataset.num); });
+});
+
+/** Activar o desactivar desde la lista, sin tocar lo demás. */
+async function _usuActivar(r) {
+  const activo = r.activo === false;
+  if (!activo && !await appConfirm(`<strong>${esc(r.nombre)}</strong> no podrá entrar hasta que se vuelva a activar. Si ahora está dentro, se le cerrará la sesión.`,
+    { titulo: '¿Desactivar usuario?', icono: '🔒', labelOk: 'Desactivar' })) return;
+  const json = await _usuApi({ accion: 'guardarUsuario', original: String(r.numUsuario), usuario: {
+    numUsuario: String(r.numUsuario), nombre: r.nombre, rol: r.rol, admin: _usuAdmin(r), externo: !!r.externo, permisos: r.permisos || {}, activo } });
+  if (!json.ok) { mostrarToast(json.error || 'No se pudo guardar', 'error'); return; }
+  registrarAccion('ADMIN', 'Editar usuario', `${r.nombre} · Nº${r.numUsuario} · ${activo ? 'activado' : 'desactivado'}`);
+  mostrarToast(`✓ ${r.nombre}: ${activo ? 'activo de nuevo' : 'desactivado'}`, 'success');
+  cargarResponsables();
 }
 
 // ── Ficha: alta y modificación ───────────────────────────────────────────────

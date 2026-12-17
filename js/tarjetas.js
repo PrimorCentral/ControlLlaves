@@ -3,6 +3,7 @@
 //
 // · Admin → Tarjetas gasoil: alta, modificación y baja (tabla `tarjetas_gasoil`): el
 //   nº con el que se conoce (1, 2, 3…), dónde está, su número de 16 cifras y la caducidad.
+// · La lista dice también dónde está cada una ahora: en la nave o qué vehículo la tiene.
 // · En la lista solo se ven las 4 últimas cifras; el número entero, al abrir la ficha.
 //   Solo lo puede leer quien tenga el permiso «Tarjetas gasoil» (lo comprueba Supabase).
 // · Al entregar una tarjeta (ventana de repostaje) se eligen de esta lista las que están
@@ -26,61 +27,77 @@ function _tarjDias(f) {
   return Math.round((new Date(f + 'T00:00:00') - hoy) / 86400000);
 }
 function _tarjCaducidad(f) {
-  if (!f) return '<span class="tall-falta">Sin poner</span>';
+  if (!f) return 'Sin poner';
   const d = _tarjDias(f);
-  return `<span class="adm-pill ${d < 0 ? 'bad' : d <= 60 ? 'warn' : 'ok'}">${_tarjMMAA(f)}${d < 0 ? ' · Caducada' : d <= 60 ? ` · Quedan ${d} día${d === 1 ? '' : 's'}` : ''}</span>`;
+  return _tarjMMAA(f) + (d < 0 ? ' · Caducada' : d <= 60 ? ` · Queda${d === 1 ? '' : 'n'} ${d} día${d === 1 ? '' : 's'}` : '');
 }
+const _tarjAvisoCad = f => !f || _tarjDias(f) <= 60 ? (f && _tarjDias(f) < 0 ? 'lst-mal' : 'lst-falta') : '';
+/** El repostaje sin cerrar que la tiene ahora, si lo hay. */
+const _tarjUso = t => Object.values(_repostajesPendientesMat).find(r => String(r.num_tarjeta || '').trim() === t.codigo);
 
 /** Sin conexión, supabase lanza el error en vez de devolverlo: se trata igual. */
 async function _tarjPedir(f) { try { return await f(); } catch (e) { return { error: e }; } }
 
 // ── Lista ────────────────────────────────────────────────────────────────────
-async function abrirAdminTarjetas() {
-  const lista = document.getElementById('admin-lista-tarjetas');
-  if (!_tarjOk) lista.innerHTML = '<div class="cond-vacio"><span>Cargando tarjetas…</span></div>';
+async function _tarjCargar() {
   const { data, error } = await _tarjPedir(() => sb.from('tarjetas_gasoil').select('*'));
+  if (!error) { TARJETAS = (data || []).sort(_tarjOrden); _tarjOk = true; }
+  return error;
+}
+
+async function abrirAdminTarjetas() {
+  if (!_tarjOk) listaAviso('tarjetas', 'Cargando tarjetas…');
+  const [error] = await Promise.all([_tarjCargar(), sincronizarRepostajesPendientes()]);   // y quién tiene cada una ahora
   if (error) {
-    const falta = /tarjetas_gasoil/.test(error.message || '');
-    lista.innerHTML = `<div class="cond-vacio"><strong>${falta ? 'Falta preparar la base de datos' : 'No se pudieron cargar las tarjetas'}</strong><span>${
-      falta ? 'Ejecuta TARJETAS_GASOIL.sql en Supabase y vuelve a entrar aquí.' : 'Comprueba la conexión y vuelve a entrar en la sección.'}</span></div>`;
+    listaAviso('tarjetas', /tarjetas_gasoil/.test(error.message || '') ? 'Falta preparar la base de datos: ejecuta TARJETAS_GASOIL.sql en Supabase.' : 'No se pudieron cargar las tarjetas. Comprueba la conexión y vuelve a entrar.');
     return;
   }
-  TARJETAS = (data || []).sort(_tarjOrden);
-  _tarjOk = true;
   renderAdminTarjetas();
 }
 
-function renderAdminTarjetas() {
-  const lista = document.getElementById('admin-lista-tarjetas');
-  if (!lista || !_tarjOk) return;
-  const filtro = document.getElementById('tarj-filtro').value.trim().toUpperCase(), cifras = filtro.replace(/[\s-]/g, '');
-  const estado = document.getElementById('tarj-filtro-estado').value;
-  const deLaNave = TARJETAS.filter(t => puedeVerNave(t.ubicacion));   // la elegida en la cabecera
-  const bajas = deLaNave.filter(t => !t.activa).length, nave = navesVisibles();
-  document.getElementById('tarj-resumen').textContent =
-    `${deLaNave.length} tarjeta${deLaNave.length === 1 ? '' : 's'} ${nave ? 'en ' + nave[0] : 'en todas las naves'}${bajas ? ` · ${bajas} de baja` : ''}`;
-  const visible = deLaNave.filter(t => (!estado || (estado === 'activas') === t.activa) &&
-    (!filtro || t.codigo === filtro || t.ubicacion.includes(filtro) || (cifras.length > 1 && String(t.numero || '').includes(cifras))))
-    .sort((a, b) => (b.activa - a.activa) || _tarjOrden(a, b));
-  document.getElementById('tarj-pie').textContent = visible.length
-    ? `${visible.length} de ${TARJETAS.length} tarjetas · pulsa una fila para abrir su ficha` : '';
-  if (!visible.length) {
-    lista.innerHTML = `<div class="cond-vacio"><strong>${deLaNave.length ? 'Sin resultados' : 'No hay tarjetas en esta nave'}</strong><span>${
-      deLaNave.length ? 'No hay tarjetas que coincidan con el filtro.' : 'Cambia de nave arriba o pulsa «Añadir tarjeta».'}</span></div>`;
-    return;
-  }
-  lista.innerHTML = `<table class="adm-table tall-table">
-    <thead><tr><th>Tarjeta</th><th>Ubicación</th><th>Número</th><th>Caducidad</th><th>Estado</th><th><span class="adm-sr">Abrir ficha</span></th></tr></thead>
-    <tbody>${visible.map(t => `<tr class="cond-fila${t.activa ? '' : ' baja'}" data-id="${esc(t.id)}">
-        <td><button type="button" class="cond-nombre">Tarjeta ${esc(t.codigo)}</button></td>
-        <td>${esc(t.ubicacion)}</td>
-        <td class="adm-mat cond-dni">${t.numero ? `•••• •••• •••• ${esc(t.numero.slice(-4))}` : '<span class="tall-falta">Sin poner</span>'}</td>
-        <td>${_tarjCaducidad(t.caducidad)}</td>
-        <td><span class="adm-pill ${t.activa ? 'ok' : 'na'}">${t.activa ? 'Activa' : 'De baja'}</span></td>
-        <td class="cond-chev"><svg class="adm-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></td>
-      </tr>`).join('')}</tbody></table>`;
-  lista.querySelectorAll('tr[data-id]').forEach(tr => { tr.onclick = () => abrirFichaTarjeta(tr.dataset.id); });
+/** Desde otra lista, al pulsar el nº de la tarjeta. */
+async function verTarjetaPorCodigo(codigo) {
+  if (!_tarjOk) await _tarjCargar();
+  const t = TARJETAS.find(x => x.codigo === codigo);
+  if (t) abrirFichaTarjeta(t.id); else mostrarToast(`La tarjeta ${codigo} no está dada de alta en Tarjetas gasoil`, 'info');
 }
+
+let _tarjVisibles = [];
+function renderAdminTarjetas() {
+  if (!_tarjOk) return;
+  const v = id => document.getElementById(id).value, estado = v('tarj-filtro-estado'), donde = v('tarj-filtro-donde'), cad = v('tarj-filtro-cad');
+  _tarjVisibles = TARJETAS.filter(t => puedeVerNave(t.ubicacion) &&   // la nave elegida en la cabecera
+    (!estado || (estado === 'activas') === t.activa) &&
+    (!donde || (donde === 'uso') === !!_tarjUso(t)) &&
+    (!cad || (cad === 'sin' ? !t.caducidad || !t.numero : t.caducidad && (cad === 'mal' ? _tarjDias(t.caducidad) < 0 : _tarjDias(t.caducidad) >= 0 && _tarjDias(t.caducidad) <= 60))))
+    .sort((a, b) => (b.activa - a.activa) || _tarjOrden(a, b));
+  listaPintar('tarjetas');
+}
+
+listaDefinir('tarjetas', {
+  cols: [
+    { t: 'Tarjeta', v: t => 'Tarjeta ' + t.codigo, link: t => () => abrirFichaTarjeta(t.id) },
+    { t: 'Ubicación', v: t => t.ubicacion },
+    { t: 'Número', v: t => t.numero ? '•••• •••• •••• ' + t.numero.slice(-4) : 'Sin poner', h: t => t.numero ? `<span class="lst-cifras">•••• •••• •••• ${esc(t.numero.slice(-4))}</span>` : '<span class="lst-falta">Sin poner</span>' },
+    { t: 'Caducidad', v: t => _tarjCaducidad(t.caducidad), h: t => `<span class="${_tarjAvisoCad(t.caducidad)}">${_tarjCaducidad(t.caducidad)}</span>` },
+    { t: 'Dónde está ahora', v: t => { const u = _tarjUso(t); return u ? u.matricula : 'En la nave'; }, h: t => { const u = _tarjUso(t); return u ? lstPunto('aviso', u.matricula) : lstPunto('ok', 'En la nave'); }, link: t => { const u = _tarjUso(t); return u ? irAVehiculo(u.matricula) : null; } },
+    { t: 'Chofer', v: t => (_tarjUso(t) || {}).usuario_chofer, link: t => irAConductor((_tarjUso(t) || {}).usuario_chofer), cls: 'lst-nom', tit: 1 },
+    { t: 'Desde', v: t => { const u = _tarjUso(t); return u ? [String(u.fecha || '').slice(0, 10) !== _registroHoyISO() && lstFecha(u.fecha), lstHora(u.hora_entrega)].filter(Boolean).join(' ') : ''; } },
+    { t: 'Estado', v: t => t.activa ? 'Activa' : 'De baja', h: t => t.activa ? 'Activa' : lstPunto('gris', 'De baja') }
+  ],
+  datos: () => _tarjVisibles,
+  filtrar: () => renderAdminTarjetas(),
+  vacio: 'No hay tarjetas con estos filtros en la nave que estás viendo.',
+  defecto: { 'tarj-filtro-estado': 'activas' },
+  menu: t => {
+    const u = _tarjUso(t);
+    return [
+      { txt: 'Abrir la ficha', hacer: () => abrirFichaTarjeta(t.id) },
+      u && tienePermiso('gasoil_devolver') && { txt: 'Devolver la tarjeta', hacer: () => abrirDevolucionDirecta(u) },
+      { txt: t.activa ? 'Dar de baja' : 'Volver a dar de alta', peligro: t.activa, hacer: () => _tarjCambiarEstado(t) }
+    ];
+  }
+});
 
 // ── Ficha ────────────────────────────────────────────────────────────────────
 function abrirFichaTarjeta(id) {

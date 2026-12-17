@@ -86,6 +86,7 @@ function puedeAbrirPanel() { return Object.values(PERMISOS_PESTANAS).some(p => t
 
 /** Esconde o enseña lo que toca según el usuario conectado. Se llama al entrar, al salir y si cambian sus permisos. */
 function aplicarPermisosUI() {
+  if (!usuarioActual) listasReiniciar();
   PERMISOS_CLAVES.forEach(k => document.body.classList.toggle('sin-' + k, !!usuarioActual && !tienePermiso(k)));
   const btn = document.getElementById('btn-panel-admin');
   if (btn) btn.style.display = puedeAbrirPanel() ? 'block' : 'none';

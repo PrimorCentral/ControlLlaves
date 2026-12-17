@@ -81,10 +81,4 @@
   .usu-der { overflow: visible; }
   .usu-grupos { columns: 1; }
   .usu-perm-cab select { max-width: none; width: 100%; }
-  .usu-table, .usu-table tbody { display: block; width: 100%; min-width: 0 !important; }
-  .usu-table thead { display: none; }
-  .usu-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; padding: 12px 14px; border-top: 1px solid #e3e6eb; }
-  .usu-table td { display: block; padding: 0 !important; border: none !important; }
-  .usu-table td:nth-child(1) { grid-column: 1; } .usu-table td:nth-child(7) { grid-column: 2; grid-row: 1; }
-  .usu-table td:nth-child(6), .usu-table td:nth-child(8) { display: none; }
 }

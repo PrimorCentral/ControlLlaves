@@ -673,39 +673,20 @@ async function cargarReasignaciones() {
   const desde   = document.getElementById('reasig-fecha-desde').value;
   const hasta   = document.getElementById('reasig-fecha-hasta').value;
   const filtroM = document.getElementById('reasig-filtro-matricula').value.trim().toUpperCase();
-  const tbody   = document.getElementById('reasig-tbody');
-  tbody.innerHTML = '<tr><td colspan="9" class="hist-empty">⏳ Cargando datos un momento por favor…</td></tr>';
+  listaAviso('reasignaciones', 'Buscando…');
   try {
     const url = `${API_URL}?accion=cargarReasignaciones&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&matricula=${encodeURIComponent(filtroM)}`;
     const resp = await fetch(url, { redirect:'follow' });
     const json = await resp.json();
     reasigCache = (json.filas || []).filter(f => puedeVerVehiculo(f.matricula));
+    reasigCache.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));   // la más reciente, primero
     renderReasignaciones();
   } catch(e) {
-    tbody.innerHTML = `<tr><td colspan="9" class="hist-empty">Error: ${e.message}</td></tr>`;
+    listaAviso('reasignaciones', 'No se pudo cargar: ' + e.message);
   }
 }
 
-function renderReasignaciones() {
-  const tbody = document.getElementById('reasig-tbody');
-  if (!reasigCache.length) {
-    tbody.innerHTML = '<tr><td colspan="9" class="hist-empty">Sin reasignaciones en este período.</td></tr>';
-    return;
-  }
-  tbody.innerHTML = reasigCache.map((f, idx) => `<tr>
-    <td>${f.timestamp ? new Date(f.timestamp).toLocaleString('es-ES') : f.timestamp}</td>
-    <td>${f.turno === 'MANANA' ? 'MAÑANA' : (f.turno||'—')}</td>
-    <td class="mat">${f.matricula||'—'}</td>
-    <td style="font-weight:700;color:#e84545">${f.operario||'—'}</td>
-    <td>${f.resp_entrega||'—'}</td>
-    <td style="font-weight:700">${f.resp_recibe||'—'}</td>
-    <td>${fmtHora(f.hora_entrega)}</td>
-    <td style="font-weight:800;color:#b45309">${fmtHora(f.hora_reasignacion)}</td>
-    <td class="col-acciones" style="text-align:center">
-      <button class="btn-item-action danger" onclick="eliminarReasignacion(${idx})" title="Eliminar registro" style="font-size:13px;padding:3px 8px">🗑</button>
-    </td>
-  </tr>`).join('');
-}
+function renderReasignaciones() { listaPintar('reasignaciones'); }   // js/registros.js
 
 function exportarReasignacionesCSV() {
   if (!reasigCache.length) { mostrarToast('Sin datos', 'info'); return; }
@@ -801,8 +782,7 @@ async function cargarLog() {
   const desde   = document.getElementById('log-fecha-desde').value;
   const hasta   = document.getElementById('log-fecha-hasta').value;
   const filtroU = document.getElementById('log-filtro-usuario').value.trim().toUpperCase();
-  const tbody   = document.getElementById('log-tbody');
-  tbody.innerHTML = '<tr><td colspan="9" class="hist-empty">⏳ Cargando datos un momento por favor…</td></tr>';
+  listaAviso('log', 'Buscando…');
   try {
     const url = `${API_URL}?accion=cargarLog&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&filtroUsuario=${encodeURIComponent(filtroU)}`;
     const resp = await fetch(url, { redirect:'follow' });
@@ -810,31 +790,11 @@ async function cargarLog() {
     logCache = (json.filas || []).filter(f => puedeVerVehiculo(f.matricula));
     renderLog();
   } catch(e) {
-    tbody.innerHTML = `<tr><td colspan="9" class="hist-empty">Error: ${e.message}</td></tr>`;
+    listaAviso('log', 'No se pudo cargar: ' + e.message);
   }
 }
 
-function renderLog() {
-  const tbody = document.getElementById('log-tbody');
-  if (!logCache.length) {
-    tbody.innerHTML = '<tr><td colspan="9" class="hist-empty">Sin registros.</td></tr>';
-    return;
-  }
-  tbody.innerHTML = logCache.map((f, idx) => `<tr>
-    <td>${f.timestamp ? new Date(f.timestamp).toLocaleString('es-ES') : f.timestamp}</td>
-    <td style="font-weight:800">${f.nombreResponsable||'—'}</td>
-    <td>${f.numUsuario||'—'}</td>
-    <td class="mat">${f.matricula||'—'}</td>
-    <td>${f.operario||'—'}</td>
-    <td>${f.empresa||'—'}</td>
-    <td>${f.ruta||'—'}</td>
-    <td>${f.turno||'—'}</td>
-    <td class="col-acciones" style="text-align:center;white-space:nowrap">
-      <button class="btn-item-action" onclick="verLogOrden(${idx})" title="Ver orden de trabajo" style="font-size:13px;padding:3px 8px;color:#1d4ed8;border-color:#bfdbfe;margin-right:3px">📄</button>
-      <button class="btn-item-action danger" onclick="eliminarLog(${idx})" title="Eliminar registro del log" style="font-size:13px;padding:3px 8px">🗑</button>
-    </td>
-  </tr>`).join('');
-}
+function renderLog() { listaPintar('log'); }   // js/registros.js
 
 function exportarLogCSV() {
   if (!logCache.length) { mostrarToast('Sin datos', 'info'); return; }

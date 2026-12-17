@@ -375,10 +375,8 @@ let incidenciasCache = [];
 let repostajesCache = [];
 
 async function cargarTabRepostajes() {
-  const tbody = document.getElementById('repo-tab-tbody');
   const statsEl = document.getElementById('repo-tab-stats');
-  if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="15" class="hist-empty">⏳ Cargando datos un momento por favor…</td></tr>';
+  listaAviso('repostajes', 'Buscando…');
   if (statsEl) statsEl.innerHTML = '';
 
   const desde     = document.getElementById('repo-tab-fecha-desde').value;
@@ -388,7 +386,7 @@ async function cargarTabRepostajes() {
   const refTicket = (document.getElementById('repo-tab-filtro-ref').value || '').trim().toUpperCase();
 
   if (!API_URL) {
-    tbody.innerHTML = '<tr><td colspan="15" class="hist-empty">⚠️ Sin conexión con el servidor.</td></tr>';
+    listaAviso('repostajes', 'Sin conexión con el servidor.');
     return;
   }
 
@@ -413,99 +411,14 @@ async function cargarTabRepostajes() {
       .filter(f => !refTicket || (f.ticket_ref||'').toString().toUpperCase().includes(refTicket));
     renderTabRepostajes();
   } catch(e) {
-    tbody.innerHTML = `<tr><td colspan="15" class="hist-empty">Error al cargar: ${e.message}</td></tr>`;
+    listaAviso('repostajes', 'No se pudo cargar: ' + e.message);
   }
 }
 
+// La tabla: columnas y menú de cada fila en js/registros.js
 function renderTabRepostajes() {
-  const tbody   = document.getElementById('repo-tab-tbody');
-  const statsEl = document.getElementById('repo-tab-stats');
-  if (!tbody) return;
-
-  // ── Estadísticas ─────────────────────────────────────────────────────────
-  if (statsEl) {
-    const total      = repostajesCache.length;
-    const pendientes = repostajesCache.filter(f => (f.estado||'').toUpperCase() === 'PENDIENTE').length;
-    const sinRepostar = repostajesCache.filter(f => (f.estado||'').toUpperCase() === 'COMPLETADO' && f.sin_repostar).length;
-    const completados = total - pendientes - sinRepostar;
-    statsEl.innerHTML = `
-      <div style="background:white;border:1px solid #dde1e8;border-radius:9px;padding:6px 12px;display:flex;align-items:center;gap:7px;white-space:nowrap">
-        <span style="font-size:17px;font-weight:900;color:#1a1a2e">${total}</span>
-        <span style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:0.4px">Total</span>
-      </div>
-      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:6px 12px;display:flex;align-items:center;gap:7px;white-space:nowrap">
-        <span style="font-size:17px;font-weight:900;color:#92600a">${pendientes}</span>
-        <span style="font-size:10px;font-weight:700;color:#92600a;letter-spacing:0.4px">⏳ Pendientes</span>
-      </div>
-      <div style="background:#eafaf1;border:1px solid #a9dfbf;border-radius:9px;padding:6px 12px;display:flex;align-items:center;gap:7px;white-space:nowrap">
-        <span style="font-size:17px;font-weight:900;color:#1a6635">${completados}</span>
-        <span style="font-size:10px;font-weight:700;color:#1a6635;letter-spacing:0.4px">✅ Completados</span>
-      </div>
-      <div style="background:#fef3c7;border:1px dashed #f59e0b;border-radius:9px;padding:6px 12px;display:flex;align-items:center;gap:7px;white-space:nowrap">
-        <span style="font-size:17px;font-weight:900;color:#92400e">${sinRepostar}</span>
-        <span style="font-size:10px;font-weight:700;color:#92400e;letter-spacing:0.4px">🚫 Sin repostar</span>
-      </div>`;
-  }
-
-  if (!repostajesCache.length) {
-    tbody.innerHTML = '<tr><td colspan="15" class="hist-empty">Sin repostajes en el rango seleccionado.</td></tr>';
-    return;
-  }
-
-  tbody.innerHTML = repostajesCache.map((f, idx) => {
-    const completado = (f.estado||'').toUpperCase() === 'COMPLETADO';
-    const pendiente  = (f.estado||'').toUpperCase() === 'PENDIENTE';
-    const sinRepo = completado && !!f.sin_repostar;
-    const estadoBadge = sinRepo
-      ? `<span title="${esc(f.motivo_sin_repostar||'')}" style="font-size:9px;font-weight:800;color:#92400e;background:#fef3c7;border:1px solid #f59e0b;border-radius:5px;padding:2px 8px;white-space:nowrap">🚫 Sin repostar</span>`
-      : completado
-      ? `<span style="font-size:9px;font-weight:800;color:#1a6635;background:#eafaf1;border:1px solid #a9dfbf;border-radius:5px;padding:2px 8px;white-space:nowrap">✅ Completado</span>`
-      : `<span style="font-size:9px;font-weight:800;color:#92600a;background:#fffbeb;border:1px solid #fde68a;border-radius:5px;padding:2px 8px;white-space:nowrap">⏳ Pendiente</span>`;
-    const fechaFmt = (f.fecha||'').length >= 10
-      ? f.fecha.substring(0,10).split('-').reverse().join('-')
-      : (f.fecha||'—');
-    // Consumo: diferencia gasoil
-    let consumoBadge = '';
-    if (completado && f.gasoil_antes !== '' && f.gasoil_despues !== '') {
-      const diff = parseFloat(f.gasoil_despues) - parseFloat(f.gasoil_antes);
-      const color = diff >= 0 ? '#1a6635' : '#c62020';
-      const bg    = diff >= 0 ? '#eafaf1' : '#fff0f0';
-      const bdr   = diff >= 0 ? '#a9dfbf' : '#fcc';
-      consumoBadge = `<span style="font-size:9px;font-weight:700;color:${color};background:${bg};border:1px solid ${bdr};border-radius:4px;padding:1px 5px;margin-left:4px">${diff>0?'+':''}${diff.toFixed(0)}%</span>`;
-    }
-    // Gasoil antes/después combinado
-    const gasoilAntesTxt   = (f.gasoil_antes !== '' && f.gasoil_antes !== undefined) ? f.gasoil_antes+'%' : '—';
-    const gasoilDespuesTxt = completado
-      ? (f.gasoil_despues !== '' && f.gasoil_despues !== undefined ? f.gasoil_despues+'%'+consumoBadge : '—')
-      : '⏳';
-    const gasoilCelda = `<span>${gasoilAntesTxt}</span><span style="color:#b0bac8;margin:0 3px">→</span><span style="font-weight:700">${gasoilDespuesTxt}</span>`;
-    // AdBlue antes/después combinado
-    const adblueAntesTxt   = (f.adblue_antes === 'N/A') ? 'No' : (f.adblue_antes !== '' && f.adblue_antes !== undefined) ? f.adblue_antes+'%' : '—';
-    const adblueDespuesTxt = completado
-      ? (f.adblue_despues !== '' && f.adblue_despues !== undefined ? f.adblue_despues+'%' : '—')
-      : '⏳';
-    const adblueCelda = `<span>${adblueAntesTxt}</span><span style="color:#b0bac8;margin:0 3px">→</span><span style="font-weight:700">${adblueDespuesTxt}</span>`;
-    return `<tr style="background:${pendiente?'#fffbeb':'white'}">
-      <td style="white-space:nowrap;font-weight:700">${fechaFmt}</td>
-      <td><strong style="font-size:12px;background:#eef0f5;border-radius:5px;padding:2px 7px">${esc(f.matricula||'—')}</strong></td>
-      <td style="font-size:11px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(f.usuario_chofer||'')}">${esc(f.usuario_chofer||'—')}</td>
-      <td style="font-size:11px;white-space:nowrap">${f.kilometraje ? Number(f.kilometraje).toLocaleString('es-ES') + ' km' : '—'}</td>
-      <td style="font-size:11px;font-weight:700">${esc(f.num_tarjeta||'—')}</td>
-      <td style="font-size:11px;white-space:nowrap">${esc(f.hora_entrega||'—')}</td>
-      <td style="font-size:11px;white-space:nowrap;color:${completado?'#1a6635':'#92600a'}">${completado ? esc(f.hora_devolucion||'—') : '⏳'}</td>
-      <td style="font-size:11px;text-align:center;white-space:nowrap">${gasoilCelda}</td>
-      <td style="font-size:11px;text-align:center;white-space:nowrap">${adblueCelda}</td>
-      <td style="font-size:11px;font-weight:700;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(sinRepo ? (f.motivo_sin_repostar||'') : (f.ticket_ref||''))}">${sinRepo ? `<span style="color:#b45309">${esc(f.motivo_sin_repostar||'SIN REPOSTAR')}</span>` : esc(f.ticket_ref||'—')}</td>
-      <td style="font-size:11px;text-align:right;white-space:nowrap">${f.ticket_importe !== '' && f.ticket_importe !== undefined && f.ticket_importe !== null ? Number(f.ticket_importe).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €' : '—'}</td>
-      <td style="font-size:11px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(f.resp_entrega||'')}">${esc(f.resp_entrega||'—')}</td>
-      <td style="font-size:11px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(f.resp_recibe||'')}">${completado ? esc(f.resp_recibe||'—') : '—'}</td>
-      <td>${estadoBadge}</td>
-      <td class="col-acciones" style="text-align:center;white-space:nowrap">
-        <button class="btn-item-action" onclick="generarPDFRepostaje(${idx})" title="Generar PDF solicitud repostaje" style="font-size:13px;padding:3px 8px;color:#c0392b;border-color:#e8c5c5;margin-right:3px">📄</button>
-        ${pendiente ? `<button class="btn-item-action" onclick="devolverSinRepostarDesdeTab(${idx})" title="Devolver la tarjeta sin repostar" aria-label="Devolver la tarjeta sin repostar" style="font-size:13px;padding:3px 8px">🚫</button>` : ''}
-      </td>
-    </tr>`;
-  }).join('');
+  repostajesResumen();
+  listaPintar('repostajes');
 }
 
 // Botón «🚫 Sin repostar» de una fila pendiente: abre directamente la pregunta
@@ -1430,13 +1343,15 @@ async function eliminarRepostajeAdmin(idx) {
       repostajesCache.splice(idx, 1);
       renderTabRepostajes();
       // Limpiar num_tarjeta del cuadrante en memoria y guardar en Registros
-      setDato(rep.matricula, 'num_tarjeta', '');
-      programarGuardado();
+      // Solo si es el de ese día: al borrar uno antiguo, el cuadrante que se está viendo no se toca
+      if (String(rep.fecha || '').slice(0, 10) === fechaActual && getDato(rep.matricula).num_tarjeta === rep.num_tarjeta) {
+        setDato(rep.matricula, 'num_tarjeta', '');
+        programarGuardado();
+      }
       // Limpiar inmediatamente los mapas de badges para que renderTabla
       // muestre el botón "Registrar" sin esperar al fetch
       const matUp = (rep.matricula || '').trim().toUpperCase();
-      delete _repostajesPendientesMat[matUp];
-      delete _repostajesFechaMat[matUp];
+      [_repostajesPendientesMat, _repostajesFechaMat].forEach(m => { if (m[matUp] && m[matUp].id === rep.id) delete m[matUp]; });
       renderTabla();
       // Luego sincronizar con Sheets para confirmar estado real
       await sincronizarRepostajesPendientes();
@@ -1453,9 +1368,7 @@ async function eliminarRepostajeAdmin(idx) {
 }
 
 async function cargarTabIncidencias() {
-  const tbody = document.getElementById('incid-tbody');
-  if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="6" class="hist-empty">⏳ Cargando datos un momento por favor…</td></tr>';
+  listaAviso('incidencias', 'Buscando…');
 
   const desde    = document.getElementById('incid-fecha-desde').value;
   const hasta    = document.getElementById('incid-fecha-hasta').value;
@@ -1463,7 +1376,7 @@ async function cargarTabIncidencias() {
   const estado    = (document.getElementById('incid-filtro-estado').value || '').trim();
 
   if (!API_URL) {
-    tbody.innerHTML = '<tr><td colspan="6" class="hist-empty">⚠️ Sin conexión con el servidor.</td></tr>';
+    listaAviso('incidencias', 'Sin conexión con el servidor.');
     return;
   }
 
@@ -1477,41 +1390,14 @@ async function cargarTabIncidencias() {
     if (!json.ok) throw new Error(json.error || 'Error en Sheets');
     // Filtrar por estado en cliente 
     incidenciasCache = (json.filas || []).filter(f => puedeVerVehiculo(f.matricula)).filter(f => !estado || (f.estado||'').toUpperCase() === estado);
+    incidenciasCache.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));   // la más reciente, primero
     renderTabIncidencias();
   } catch(e) {
-    tbody.innerHTML = `<tr><td colspan="6" class="hist-empty">Error al cargar: ${e.message}</td></tr>`;
+    listaAviso('incidencias', 'No se pudo cargar: ' + e.message);
   }
 }
 
-function renderTabIncidencias() {
-  const tbody = document.getElementById('incid-tbody');
-  if (!tbody) return;
-  if (!incidenciasCache.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="hist-empty">Sin incidencias en el rango seleccionado.</td></tr>';
-    return;
-  }
-  tbody.innerHTML = incidenciasCache.map((f, idx) => {
-    // Formatear timestamp a hora legible
-    let hora = '—';
-    try { hora = new Date(f.timestamp).toLocaleString('es-ES', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }); } catch(e){}
-    const completado = (f.estado||'').toUpperCase() === 'COMPLETADO';
-    const estadoBadge = completado
-      ? `<span style="font-size:9px;font-weight:800;color:#1a6635;background:#eafaf1;border:1px solid #a9dfbf;border-radius:5px;padding:2px 8px;white-space:nowrap">✅ Resuelto</span>`
-      : `<span style="font-size:9px;font-weight:800;color:#92600a;background:#fffbeb;border:1px solid #fde68a;border-radius:5px;padding:2px 8px;white-space:nowrap">⏳ Pendiente</span>`;
-    return `<tr style="background:${completado?'#f9fffe':''}">
-      <td style="white-space:nowrap;font-size:11px">${hora}</td>
-      <td><strong>${f.matricula||'—'}</strong></td>
-      <td style="font-size:11px">${f.responsable||'—'}</td>
-      <td style="font-size:12px;line-height:1.5;max-width:320px;word-break:break-word">${esc(f.descripcion||'—')}</td>
-      <td style="text-align:center;white-space:nowrap">${estadoBadge}</td>
-      <td style="text-align:center;white-space:nowrap">
-        ${!completado ? `<button class="btn-item-action" onclick="resolverIncidencia(${idx})" title="Marcar como resuelta" style="font-size:11px;padding:3px 8px;color:#1a6635;border-color:#a9dfbf;background:#eafaf1;margin-right:3px">✓ Resolver</button>` : ''}
-        ${completado ? `<button class="btn-item-action" onclick="verResolucionIncidencia(${idx})" title="Ver resolución" style="font-size:11px;padding:3px 8px;color:#1a6635;border-color:#a9dfbf;background:#eafaf1;margin-right:3px">ℹ️ Ver resolución</button>` : ''}
-        <button class="btn-item-action danger" onclick="eliminarIncidencia(${idx})" title="Eliminar incidencia" style="font-size:13px;padding:3px 8px">🗑</button>
-      </td>
-    </tr>`;
-  }).join('');
-}
+function renderTabIncidencias() { listaPintar('incidencias'); }   // js/registros.js
 
 function verResolucionIncidencia(idx) {
   const inc = incidenciasCache[idx];

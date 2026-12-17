@@ -9,19 +9,17 @@ async function cargarHistorial() {
   const hasta  = document.getElementById('hist-fecha-hasta').value;
   const turno  = document.getElementById('hist-turno').value;
   const mat    = document.getElementById('hist-matricula').value.trim().toUpperCase();
-  const tbody  = document.getElementById('hist-tbody');
-  tbody.innerHTML = '<tr><td colspan="12" class="hist-empty">⏳ Cargando datos un momento por favor…</td></tr>';
+  listaAviso('historial', 'Buscando…');
   try {
     const url = `${API_URL}?accion=historial&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}&turno=${encodeURIComponent(turno)}&matricula=${encodeURIComponent(mat)}`;
     const resp = await fetch(url, { redirect:'follow' });
     const json = await resp.json();
     // Por la nave que tenía el vehículo ese día, que se guarda en cada registro
     historialTodos = (json.filas || []).filter(f => f.grupo ? puedeVerNave(f.grupo) : puedeVerVehiculo(f.matricula));
-    tbody.dataset.buscado = '1';
     _histRellenarListas();
     aplicarFiltrosHistorial();
   } catch(e) {
-    tbody.innerHTML = `<tr><td colspan="12" class="hist-empty">Error: ${e.message}</td></tr>`;
+    listaAviso('historial', 'No se pudo cargar: ' + e.message);
   }
 }
 
@@ -40,8 +38,6 @@ function aplicarFiltrosHistorial() {
     (!fCond || _histNorm(f.operario) === fCond) &&
     (!fEnt  || _histNorm(f.resp_entrega) === fEnt) &&
     (!fRec  || _histNorm(f.resp_recibe) === fRec));
-  // Antes de la primera búsqueda no se pinta nada (se queda el mensaje inicial)
-  if (!document.getElementById('hist-tbody').dataset.buscado) return;
   renderHistorial();
 }
 
@@ -58,63 +54,12 @@ function _histRellenarListas() {
       lista.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
     sel.value = lista.includes(elegido) ? elegido : '';
   };
-  rellenar('hist-f-conductor', 'Todos los conductores',    historialTodos.map(f => f.operario));
-  rellenar('hist-f-entrega',   'Todos los resp. entrega',  historialTodos.map(f => f.resp_entrega));
-  rellenar('hist-f-recibe',    'Todos los resp. recibe',   historialTodos.map(f => f.resp_recibe));
+  rellenar('hist-f-conductor', 'Todos',    historialTodos.map(f => f.operario));
+  rellenar('hist-f-entrega',   'Todos',  historialTodos.map(f => f.resp_entrega));
+  rellenar('hist-f-recibe',    'Todos',   historialTodos.map(f => f.resp_recibe));
 }
 
-function renderHistorial() {
-  const tbody = document.getElementById('hist-tbody');
-  if (!historialCache.length) {
-    tbody.innerHTML = '<tr><td colspan="12" class="hist-empty">Sin registros.</td></tr>';
-    return;
-  }
-
-  // Normaliza hora: acepta "9:43", "09:43", ISO con T, descarta fechas puras
-  function fmtHora(val) {
-    if (!val) return '';
-    const s = String(val).trim();
-    if (!s || s === '0' || s === '00:00:00' || s === '00:00') return '';
-    // Descartar si parece una fecha pura YYYY-MM-DD (sin hora)
-    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
-    // Ya es HH:MM o H:MM (con o sin segundos)
-    if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) return s.substring(0, 5);
-    // ISO con T: puede ser epoch 1899 de Sheets o fecha completa con hora
-    if (s.includes('T')) {
-      try {
-        const d = new Date(s);
-        if (!isNaN(d)) {
-          const useUTC = s.startsWith('1899');
-          const h = String(useUTC ? d.getUTCHours() : d.getHours()).padStart(2,'0');
-          const m = String(useUTC ? d.getUTCMinutes() : d.getMinutes()).padStart(2,'0');
-          return (h === '00' && m === '00') ? '' : `${h}:${m}`;
-        }
-      } catch(e) {}
-    }
-    return '';
-  }
-
-  // Formatea fecha YYYY-MM-DD → DD/MM/AAAA
-  function fmtFecha(val) {
-    if (!val) return '';
-    const s = String(val).trim();
-    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m) return `${m[3]}/${m[2]}/${m[1]}`;
-    return s;
-  }
-
-  const CAMPOS_HORA = ['hora_entrega','hora_devolucion'];
-  const campos = ['fecha','turno','matricula','tipo','operario','resp_entrega','resp_recibe','hora_entrega','hora_devolucion','num_tarjeta','itv','incidencias'];
-  tbody.innerHTML = historialCache.map((f, idx) =>
-    `<tr>${campos.map(c => {
-      let val;
-      if (c === 'fecha')              val = fmtFecha(f[c]);
-      else if (CAMPOS_HORA.includes(c)) val = fmtHora(f[c]);
-      else                            val = f[c] || '';
-      return `<td class="${c==='matricula'?'mat':''}${!val?' vacio':''}">${val||'—'}</td>`;
-    }).join('')}</tr>`
-  ).join('');
-}
+function renderHistorial() { listaPintar('historial'); }   // js/registros.js
 
 function exportarCSV() {
   if (!historialCache.length) { mostrarToast('Sin datos', 'info'); return; }
@@ -136,7 +81,7 @@ function poblarSelectsMatricula() {
     const sel = document.getElementById(id);
     if (!sel) return;
     const current = sel.value;
-    sel.innerHTML = '<option value="">Todas las matrículas</option>';
+    sel.innerHTML = '<option value="">Todas</option>';
     matriculas.forEach(m => {
       const opt = document.createElement('option');
       opt.value = m; opt.textContent = m;

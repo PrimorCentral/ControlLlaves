@@ -10,6 +10,23 @@
 // ---------------------------------------------------------------
 const CHANGELOG_FLOTA = [
   {
+    version: '3.15.0',
+    fecha: '2026-12-17',
+    cambios: [
+      { tipo: 'nuevo',  texto: 'Usuarios y permisos (Panel Admin): sustituye a Responsables. Se puede crear, editar, desactivar y eliminar usuarios, cambiarles la contraseña y marcar qué puede hacer cada uno, con 32 permisos. Lo que no esté marcado no sale ni se puede usar' },
+      { tipo: 'nuevo',  texto: 'Naves que ve cada usuario: se puede limitar a unas naves concretas el cuadrante, su impresión, las incidencias activas y los repostajes' },
+      { tipo: 'nuevo',  texto: 'Las órdenes de traslado y de recogida del taller solo las pueden sacar los administradores y los usuarios con ese permiso. Reimprimir una orden ya sacada tiene su propio permiso' },
+      { tipo: 'nuevo',  texto: 'Incidencias activas: botones para sacar la orden de traslado o de recogida y para reimprimir las que ya se han sacado, con los mismos datos' },
+      { tipo: 'nuevo',  texto: 'Incidencias activas: nuevo botón "🖨️ Imprimir listado", que imprime las que se están viendo' },
+      { tipo: 'mejora', texto: 'Incidencias activas: cada tarjeta muestra la nave, si el vehículo es propio o de alquiler y el taller asignado, con la fecha más grande' },
+      { tipo: 'mejora', texto: 'Hojas de traslado y recogida del taller: el chofer sale solo con su número de usuario, la fecha es la de impresión y ya no sale quién bloqueó el vehículo' },
+      { tipo: 'mejora', texto: 'El sello de la empresa sale más grande en la Orden de Trabajo y en las hojas del taller' },
+      { tipo: 'mejora', texto: 'Más seguridad: las contraseñas y los permisos los comprueba el servidor' },
+      { tipo: 'mejora', texto: 'Los administradores y quien tenga el permiso "Otros días y fuera de horario" ya no tienen que escribir la contraseña de administrador para autorizar cambios' },
+      { tipo: 'correccion', texto: 'Cambiar el conductor en los 10 minutos siguientes a asignarlo cuenta como corregir un error: el primero ya no sale como conductor anterior' }
+    ]
+  },
+  {
     version: '3.14.0',
     fecha: '2026-12-15',
     cambios: [

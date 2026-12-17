@@ -597,6 +597,7 @@ function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, cond, 
       .firmas { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-top:auto; padding-top:24px; }
       .firma { border-top:2px solid #ccc; padding-top:8px; min-height:90px; display:flex; align-items:flex-end; justify-content:center; text-align:center; font-size:10px; font-weight:700; color:#777; letter-spacing:1px; text-transform:uppercase; }
       .firma img { max-height:70px; max-width:160px; object-fit:contain; }
+      .firmas.sello-JD { grid-template-columns:1fr 1fr 1.3fr; } .sello-JD .firma img { width:100%; max-width:262px; max-height:110px; }
     </style></head><body><div class="hoja${recogida ? ' rec' : ''}">
       <div class="cab"><h1>${recogida ? 'ORDEN DE RECOGIDA DEL TALLER' : 'ORDEN DE TRASLADO A TALLER'}</h1><div class="fecha"><div class="lbl">Fecha</div>${fecha}</div></div>
       <div class="dos">
@@ -613,7 +614,7 @@ function _trasImprimir({ matricula, v, taller, empKey, nave, modo, quien, cond, 
         // La rellena a mano alguien del taller: ocupa todo el hueco de la hoja, en blanco
         ? `<div class="obs mano"><div class="lbl">Observaciones del taller</div></div>`
         : `<div class="obs"><div class="lbl">Observaciones</div>${e(obs)}</div>`}
-      <div class="firmas"><div class="firma">${modo === 'CONDUCIENDO' ? 'Firma conductor' : 'Firma gruista'}</div><div class="firma">${recogida ? 'Entregado por el taller' : 'Recibido por el taller'}</div>
+      <div class="firmas sello-${e(empKey)}"><div class="firma">${modo === 'CONDUCIENDO' ? 'Firma conductor' : 'Firma gruista'}</div><div class="firma">${recogida ? 'Entregado por el taller' : 'Recibido por el taller'}</div>
         <div class="firma">${sello ? `<img src="${sello}" alt="">` : e(emp.razon)}</div></div>
     </div></body></html>`;
 

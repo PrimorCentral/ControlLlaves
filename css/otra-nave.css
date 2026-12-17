@@ -1,0 +1,35 @@
+/* FLOTA PRIMOR · css/otra-nave.css — Ventana «Vehículo de otra nave» (js/otra-nave.js) */
+#modal-otra-nave { align-items: flex-start; padding: 92px 16px 16px; box-sizing: border-box; }
+.on-caja { width: 720px; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 40px 100px rgba(0,0,0,.45); font-family: 'Barlow', sans-serif; }
+.on-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 22px 18px; background: #0E1726; color: #fff; }
+.on-cab h2 { margin: 0; font-size: 19px; font-weight: 800; }
+.on-cab p { margin: 5px 0 0; font-size: 13px; font-weight: 600; color: #B4BDCB; }
+.on-cuerpo { padding: 18px 22px 16px; overflow-y: auto; }
+#on-buscar { width: 100%; box-sizing: border-box; height: 46px; padding: 0 16px; border: 2px solid #0E1726; border-radius: 11px; background: #fff; font: 700 16px 'Barlow', sans-serif; color: #0E1726; outline: none; }
+#on-buscar::placeholder { color: #6B7585; font-weight: 600; }
+#on-buscar:focus { box-shadow: 0 0 0 3px rgba(14,23,38,.16); }
+#on-lista h3 { margin: 18px 0 8px; font-size: 13px; font-weight: 800; color: #3A4456; }
+.on-nota { margin: 16px 2px 8px; font-size: 13.5px; font-weight: 600; color: #5B6576; }
+.on-fila { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 13px 14px; border: 1.5px solid #E3E7EE; border-radius: 12px; }
+.on-fila.pend { border-color: #F3C98B; background: #FFF8EC; }
+.on-datos { flex: 1; min-width: 0; }
+.on-datos div { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.on-datos b { font-size: 15.5px; font-weight: 800; color: #0E1726; white-space: nowrap; }
+.on-datos span { padding: 2px 8px; border-radius: 6px; background: #34445C; color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.on-datos em { font-style: normal; font-size: 12px; font-weight: 600; color: #5B6576; }
+.on-datos p { margin: 5px 0 0; font-size: 13.5px; font-weight: 700; color: #3A4456; }
+.on-datos p.gris { font-weight: 600; color: #5B6576; }
+.on-bots { display: flex; gap: 8px; flex-shrink: 0; }
+.on-bots button { height: 36px; padding: 0 13px; border: 1.5px solid #D5DBE5; border-radius: 9px; background: #fff; color: #3A4456; font: 800 13px 'Barlow', sans-serif; white-space: nowrap; cursor: pointer; }
+.on-bots button:hover { border-color: #0E1726; }
+.on-bots .repo { background: #1a1a2e; border-color: #1a1a2e; color: #fbbf24; }
+.on-bots .dev { background: #0f766e; border-color: #0f766e; color: #fff; }
+.on-bots .repo:hover, .on-bots .dev:hover { filter: brightness(1.15); }
+.on-bots button:focus-visible { outline: 2px solid #1D3FA8; outline-offset: 2px; }
+@media (min-width: 769px) { #btn-otra-nave { display: none !important; } }
+@media (max-width: 768px) {
+  #modal-otra-nave { padding: 14px 10px; }
+  .on-cuerpo { padding: 14px; }
+  .on-fila { flex-direction: column; align-items: stretch; }
+  .on-bots button { flex: 1; height: 44px; }
+}

@@ -2,7 +2,7 @@
 // FLOTA PRIMOR · js/menu.js — BARRA DE ICONOS Y CABECERA (ordenador)
 //
 // · A la izquierda, una barra de iconos: Cuadrante e Incidencias se abren
-//   directamente; Flota, Personal, Registros y Admin abren un submenú al pasar el ratón
+//   directamente (y «Otra nave», para quien no ve toda la flota); Flota, Personal, Registros y Admin abren un submenú al pasar el ratón
 //   (o al pulsar, en pantallas táctiles y con el teclado).
 // · Arriba, una cabecera con el turno, la fecha, los asignados, la hora y el usuario.
 // · Cada uno ve solo lo que sus permisos le dejan (js/permisos.js). Si en un grupo
@@ -26,6 +26,7 @@
   // Los iconos de las pestañas se cogen del panel, para no tenerlos dos veces
   const icono = (k, t) => {
     if (ICONOS[k]) return svg(ICONOS[k], t);
+    if (k === 'otranave') k = 'repostajes';
     const s = document.querySelector('#tab-btn-' + k + ' svg');
     return svg(s ? s.innerHTML : '', t);
   };
@@ -33,6 +34,7 @@
   const MENU = [
     { id: 'cuadrante', txt: 'Cuadrante' },
     { id: 'activas', txt: 'Incidencias' },
+    { id: 'otranave', txt: 'Otra nave', ver: () => puedeOtraNave() },   // js/otra-nave.js
     { id: 'flota', txt: 'Flota', sub: [['vehiculos', 'Vehículos'], ['talleres', 'Talleres']] },
     { id: 'personal', txt: 'Personal', sub: [['conductores', 'Conductores'], ['asignaciones', 'Choferes habituales y turnos']] },
     { id: 'registros', txt: 'Registros', sub: [['historial', 'Historial del cuadrante'], ['log', 'Órdenes de trabajo impresas'],
@@ -94,12 +96,13 @@
   function pintarRail() {
     const actual = seccionActual(), grupo = grupoDe(actual);
     const num = (/\d+/.exec(($('btn-incidencias-pendientes') || {}).textContent || '') || [''])[0];
+    const avisos = { activas: [num, 'activas'], otranave: [otraNavePendientes().length, 'con la tarjeta sin devolver'] };
     const html = `<button type="button" class="mr-logo" data-acerca title="Acerca de" aria-label="Acerca de">🚛</button>` +
-      (usuarioActual ? MENU.filter(g => !g.sub || permitidas(g).length) : []).map(g => {
+      (usuarioActual ? MENU.filter(g => g.sub ? permitidas(g).length : !g.ver || g.ver()) : []).map(g => {
         const varios = g.sub && permitidas(g).length > 1;
         return `<button type="button" class="mr-btn${grupo === g ? ' on' : ''}" data-menu="${g.id}"${grupo === g ? ' aria-current="page"' : ''}${
           varios ? ' aria-haspopup="true" aria-expanded="false"' : ''}>${icono(g.id, 22)}<span>${g.txt}</span>${
-          g.id === 'activas' && num ? `<i title="${num} activas">${num}</i>` : ''}</button>`;
+          avisos[g.id] && +avisos[g.id][0] ? `<i title="${avisos[g.id].join(' ')}">${avisos[g.id][0]}</i>` : ''}</button>`;
       }).join('') + '<span class="mr-hueco"></span><img src="logo-fondo.jpg" alt="Primor">';
     if (rail._html !== html) { rail._html = html; prepararSubs(); const foco = rail.contains(document.activeElement) && document.activeElement.dataset.menu; rail.innerHTML = html; if (foco) { const b = rail.querySelector(`[data-menu="${foco}"]`); if (b) b.focus(); } }
     // El submenú abierto se marca aparte: rehacer los botones con el ratón encima podría perder un clic
@@ -196,6 +199,7 @@
     cerrarSub();
     if (sec === 'cuadrante') { if (panel.classList.contains('open')) cerrarAdmin(); return; }
     if (sec === 'activas') { abrirModalIncidenciasPendientes(); return; }
+    if (sec === 'otranave') { abrirOtraNave(); return; }
     // Configuración: hay que saber antes si tiene contraseña; si no, entraría sin pedirla
     if (sec === 'config') await cargarConfigHashRemoto();
     if (!panel.classList.contains('open')) abrirAdmin();

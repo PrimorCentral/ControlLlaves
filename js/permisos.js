@@ -40,10 +40,13 @@ const CATALOGO_PERMISOS = [
     ['ficha_mant',        'Mantenimiento',           'Registrar revisiones y llevar las averías'],
     ['ficha_historial',   'Ver el historial',        'Pestaña Historial de la ficha'] ] },
   { grupo: 'Flota', items: [
-    ['panel_vehiculos', 'Vehículos', 'Altas, bajas, acceso restringido y orden en el cuadrante'],
-    ['panel_talleres',  'Talleres',  ''] ] },
+    ['panel_vehiculos',  'Vehículos',         'Consultar la lista; bajas, acceso restringido y orden en el cuadrante'],
+    ['vehiculos_anadir', 'Añadir vehículos',  'Dar de alta vehículos nuevos (con «Vehículos»)'],
+    ['panel_talleres',   'Talleres',          'Consultar y editar los talleres'],
+    ['talleres_anadir',  'Añadir talleres',   'Dar de alta talleres nuevos (con «Talleres»)'] ] },
   { grupo: 'Personal', items: [
-    ['panel_conductores',  'Conductores',                 ''],
+    ['panel_conductores',  'Conductores',                 'Consultar y editar los conductores'],
+    ['conductores_anadir', 'Añadir conductores',          'Dar de alta conductores nuevos (con «Conductores»)'],
     ['panel_asignaciones', 'Choferes habituales y turnos', ''] ] },
   { grupo: 'Registros', items: [
     ['panel_historial',    'Historial, órdenes y reasignaciones', 'Historial del cuadrante, órdenes de trabajo impresas y reasignaciones: consultar y exportar'],
@@ -55,8 +58,10 @@ const CATALOGO_PERMISOS = [
     ['analisis_factura', 'Factura del gasoil', 'Subir la factura de la gasolinera y ver si lo cobrado cuadra con los repostajes'],
     ['analisis_acciones', 'Historial de acciones', 'Todo lo que han hecho los usuarios: quién, cuándo y qué'] ] },
   { grupo: 'Config', items: [
-    ['panel_usuarios', 'Usuarios y permisos', 'Crear, editar, dar permisos y ver los usuarios conectados'],
-    ['panel_tarjetas', 'Tarjetas gasoil',     'Ver y cambiar el número, la ubicación y la caducidad'],
+    ['panel_usuarios',  'Usuarios y permisos', 'Consultar, editar, dar permisos y ver los usuarios conectados'],
+    ['usuarios_anadir', 'Añadir usuarios',     'Crear usuarios nuevos (con «Usuarios y permisos»)'],
+    ['panel_tarjetas',  'Tarjetas gasoil',     'Ver y cambiar el número, la ubicación y la caducidad'],
+    ['tarjetas_anadir', 'Añadir tarjetas',     'Dar de alta tarjetas nuevas (con «Tarjetas gasoil»)'],
     ['panel_config',   'Ajustes generales',   'Correos, rutas y contraseñas'] ] }
 ];
 const PERMISOS_CLAVES = CATALOGO_PERMISOS.flatMap(g => g.items.map(i => i[0]));
@@ -145,13 +150,24 @@ function avisoSinPermiso() { mostrarToast('No tienes permiso para hacer esto. P�
     ficha_seguro:       ['editarITV', 'editarSeguro', 'fichaTacografo', 'fichaTacoAdjuntar'],
     ficha_docs_subir:   ['fichaSubirDocumento', 'fichaSubirInformeItv', '_gCrearCarpeta', '_gSubirDocumento', '_gSubirFotos'],
     ficha_docs_borrar:  ['docsEliminarCarpeta', '_docsEliminar'],
-    panel_vehiculos:    ['toggleRestringido', 'eliminarVehiculo', 'desarchivarVehiculo', 'abrirModalNuevoVehiculo', 'confirmarNuevoVehiculo', 'moverVehiculoOrden'],
+    panel_vehiculos:    ['toggleRestringido', 'eliminarVehiculo', 'desarchivarVehiculo', 'moverVehiculoOrden'],
+    vehiculos_anadir:   ['abrirModalNuevoVehiculo', 'confirmarNuevoVehiculo'],
+    conductores_anadir: ['abrirModalNuevoConductor', 'confirmarNuevoConductor'],
     panel_talleres:     ['abrirFichaTaller'],
     panel_usuarios:     ['abrirFichaUsuario'],
     panel_tarjetas:     ['abrirFichaTarjeta'],
     panel_config:       ['abrirLoginConfig'],
     registros_eliminar: ['eliminarHistorial', 'eliminarLog', 'eliminarReasignacion', 'eliminarIncidencia', 'eliminarRepostajeAdmin']
   };
+  // Abrir una ficha vacía es dar de alta: hace falta el permiso de añadir
+  [['abrirFichaTaller', 'talleres_anadir'], ['abrirFichaTarjeta', 'tarjetas_anadir'], ['abrirFichaUsuario', 'usuarios_anadir']].forEach(([fn, permiso]) => {
+    const orig = window[fn];
+    if (typeof orig !== 'function') return;
+    window[fn] = function (id, ...resto) {
+      if (usuarioActual && (id === undefined || id === null || id === '') && !tienePermiso(permiso)) { avisoSinPermiso(); return; }
+      return orig.call(this, id, ...resto);
+    };
+  });
   Object.entries(reglas).forEach(([permiso, fns]) => fns.forEach(fn => {
     const orig = window[fn];
     if (typeof orig !== 'function') { console.warn('permisos.js: no existe la función', fn); return; }

@@ -39,20 +39,24 @@ const CATALOGO_PERMISOS = [
     ['ficha_docs_borrar', 'Eliminar documentos y fotos', ''],
     ['ficha_mant',        'Mantenimiento',           'Registrar revisiones y llevar las averías'],
     ['ficha_historial',   'Ver el historial',        'Pestaña Historial de la ficha'] ] },
-  { grupo: 'Panel Admin', items: [
-    ['panel_vehiculos',    'Vehículos',     'Altas, bajas, acceso restringido y orden en el cuadrante'],
-    ['panel_conductores',  'Conductores',   ''],
-    ['panel_asignaciones', 'Asignaciones',  'Choferes habituales y turnos'],
-    ['panel_talleres',     'Talleres',      ''],
-    ['panel_historial',    'Historial, log y reasignaciones', 'Consultar, exportar y eliminar'],
-    ['panel_incidencias',  'Incidencias y repostajes', 'Listados completos y eliminar'],
-    ['panel_usuarios',     'Usuarios y permisos', 'Crear, editar y dar permisos'],
-    ['panel_tarjetas',     'Tarjetas gasoil', 'Ver y cambiar el número, la ubicación y la caducidad'],
-    ['panel_config',       'Configuración', 'Correos, rutas y contraseñas'] ] },
+  { grupo: 'Flota', items: [
+    ['panel_vehiculos', 'Vehículos', 'Altas, bajas, acceso restringido y orden en el cuadrante'],
+    ['panel_talleres',  'Talleres',  ''] ] },
+  { grupo: 'Personal', items: [
+    ['panel_conductores',  'Conductores',                 ''],
+    ['panel_asignaciones', 'Choferes habituales y turnos', ''] ] },
+  { grupo: 'Registros', items: [
+    ['panel_historial',    'Historial, órdenes y reasignaciones', 'Historial del cuadrante, órdenes de trabajo impresas y reasignaciones: consultar y exportar'],
+    ['panel_incidencias',  'Incidencias y repostajes', 'Listados completos: consultar y exportar'],
+    ['registros_eliminar', 'Eliminar registros', 'Borrar filas del historial, órdenes impresas, reasignaciones, incidencias y repostajes'] ] },
   { grupo: 'Análisis', items: [
     ['analisis_repostajes', 'Repostajes', 'Gasto, km, cada cuántos días y avisos de lo que no cuadra'],
     ['analisis_incidencias', 'Incidencias', 'Cuántas y de qué tipo, tiempo en resolver, días parados, talleres y avisos'],
-    ['analisis_factura', 'Factura del gasoil', 'Subir la factura de la gasolinera y ver si lo cobrado cuadra con los repostajes'] ] }
+    ['analisis_factura', 'Factura del gasoil', 'Subir la factura de la gasolinera y ver si lo cobrado cuadra con los repostajes'] ] },
+  { grupo: 'Config', items: [
+    ['panel_usuarios', 'Usuarios y permisos', 'Crear, editar, dar permisos y ver los usuarios conectados'],
+    ['panel_tarjetas', 'Tarjetas gasoil',     'Ver y cambiar el número, la ubicación y la caducidad'],
+    ['panel_config',   'Ajustes generales',   'Correos, rutas y contraseñas'] ] }
 ];
 const PERMISOS_CLAVES = CATALOGO_PERMISOS.flatMap(g => g.items.map(i => i[0]));
 // Con lo que empieza un responsable nuevo (igual que el valor por defecto en Supabase)
@@ -144,7 +148,8 @@ function avisoSinPermiso() { mostrarToast('No tienes permiso para hacer esto. P�
     panel_talleres:     ['abrirFichaTaller'],
     panel_usuarios:     ['abrirFichaUsuario'],
     panel_tarjetas:     ['abrirFichaTarjeta'],
-    panel_config:       ['abrirLoginConfig']
+    panel_config:       ['abrirLoginConfig'],
+    registros_eliminar: ['eliminarHistorial', 'eliminarLog', 'eliminarReasignacion', 'eliminarIncidencia', 'eliminarRepostajeAdmin']
   };
   Object.entries(reglas).forEach(([permiso, fns]) => fns.forEach(fn => {
     const orig = window[fn];

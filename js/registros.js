@@ -42,7 +42,8 @@
     abrir: () => _histRellenarListas(),
     vaciar: () => { historialTodos = historialCache = []; },
     vacio: 'No hay registros con estos filtros.',
-    menu: f => [ficha(f), ultimos('historial', 'hist', 'hist-matricula', f, 'Este vehículo, los últimos 30 días')]
+    menu: (f, i) => [ficha(f), ultimos('historial', 'hist', 'hist-matricula', f, 'Este vehículo, los últimos 30 días'),
+      tienePermiso('registros_eliminar') && { txt: 'Eliminar el registro', peligro: 1, hacer: () => eliminarHistorial(i) }]
   });
 
   listaDefinir('log', {
@@ -54,7 +55,7 @@
     buscar: () => cargarLog(),
     vaciar: () => { logCache = []; },
     vacio: 'No hay órdenes impresas con estos filtros.',
-    menu: (f, i) => [{ txt: 'Ver la orden de trabajo', hacer: () => verLogOrden(i) }, ficha(f), { txt: 'Eliminar el registro', peligro: 1, hacer: () => eliminarLog(i) }]
+    menu: (f, i) => [{ txt: 'Ver la orden de trabajo', hacer: () => verLogOrden(i) }, ficha(f), tienePermiso('registros_eliminar') && { txt: 'Eliminar el registro', peligro: 1, hacer: () => eliminarLog(i) }]
   });
 
   listaDefinir('reasignaciones', {
@@ -66,7 +67,7 @@
     buscar: () => cargarReasignaciones(),
     vaciar: () => { reasigCache = []; },
     vacio: 'No hay reasignaciones con estos filtros.',
-    menu: (f, i) => [ficha(f), { txt: 'Eliminar el registro', peligro: 1, hacer: () => eliminarReasignacion(i) }]
+    menu: (f, i) => [ficha(f), tienePermiso('registros_eliminar') && { txt: 'Eliminar el registro', peligro: 1, hacer: () => eliminarReasignacion(i) }]
   });
 
   const resuelta = f => String(f.estado || '').toUpperCase() === 'COMPLETADO';
@@ -82,7 +83,7 @@
     vacio: 'No hay incidencias con estos filtros.',
     menu: (f, i) => [
       resuelta(f) ? { txt: 'Ver cómo se resolvió', hacer: () => verResolucionIncidencia(i) } : { txt: 'Marcar como resuelta', hacer: () => resolverIncidencia(i) },
-      ficha(f), { txt: 'Eliminar la incidencia', peligro: 1, hacer: () => eliminarIncidencia(i) }]
+      ficha(f), tienePermiso('registros_eliminar') && { txt: 'Eliminar la incidencia', peligro: 1, hacer: () => eliminarIncidencia(i) }]
   });
 
   // «N/A» en AdBlue es que el vehículo no lleva
@@ -110,7 +111,7 @@
       !resuelta(f) && tienePermiso('gasoil_devolver') && { txt: 'Devolver sin haber repostado', hacer: () => devolverSinRepostarDesdeTab(i) },
       { txt: 'Ver el justificante (PDF)', hacer: () => generarPDFRepostaje(i) },
       ficha(f), ultimos('repostajes', 'repo-tab', 'repo-tab-filtro-matricula', f, 'Este vehículo, los últimos 30 días'),
-      tienePermiso('panel_incidencias') && { txt: 'Eliminar el repostaje', peligro: 1, hacer: () => eliminarRepostajeAdmin(i) }]
+      tienePermiso('registros_eliminar') && { txt: 'Eliminar el repostaje', peligro: 1, hacer: () => eliminarRepostajeAdmin(i) }]
   });
 
   /** Cuántos hay de cada, al lado del total. */

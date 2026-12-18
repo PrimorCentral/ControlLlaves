@@ -86,7 +86,16 @@ button.an-barra, .an-horiz button { padding: 0; border: none; background: none; 
 button.an-barra:hover i { filter: brightness(1.2); }
 .an-horiz button { display: grid; grid-template-columns: 78px 1fr 34px; align-items: center; gap: 10px; width: 100%; font-size: 13px; text-align: left; }
 .an-horiz button:hover span { color: #1466d8; text-decoration: underline; }
-.det-ficha { max-width: min(1200px, calc(100vw - 32px)); max-height: calc(100vh - 12vh - 16px); display: flex; flex-direction: column; }
+#modal-detalle { padding: 24px; align-items: center; }
+.det-ficha { max-width: min(1700px, calc(100vw - 48px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
+/* Sin barra de lado a lado: las columnas se ajustan y los textos largos bajan de línea */
+.det-tabla { overflow-x: hidden; }
+.det-tabla table { table-layout: auto; }
+.det-tabla tbody tr td { height: 30px; padding: 0 10px; }
+.det-tabla thead tr th { padding: 0 10px; }
+.det-tabla td.lst-texto { min-width: 0; padding-top: 5px; padding-bottom: 5px; }
+.det-tabla .lst-nom { max-width: none; overflow: visible; }
+.det-tabla .lst-p { white-space: normal; }
 .det-ficha .cond-ficha-head { padding: 16px 20px; flex-shrink: 0; }
 .det-n { font-size: 13px; font-weight: 700; color: #c9cfdb; white-space: nowrap; }
 .det-tabla { flex: 1 1 auto; min-height: 0; overflow: auto; }

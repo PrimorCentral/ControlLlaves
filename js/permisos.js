@@ -52,7 +52,8 @@ const CATALOGO_PERMISOS = [
   { grupo: 'Análisis', items: [
     ['analisis_repostajes', 'Repostajes', 'Gasto, km, cada cuántos días y avisos de lo que no cuadra'],
     ['analisis_incidencias', 'Incidencias', 'Cuántas y de qué tipo, tiempo en resolver, días parados, talleres y avisos'],
-    ['analisis_factura', 'Factura del gasoil', 'Subir la factura de la gasolinera y ver si lo cobrado cuadra con los repostajes'] ] },
+    ['analisis_factura', 'Factura del gasoil', 'Subir la factura de la gasolinera y ver si lo cobrado cuadra con los repostajes'],
+    ['analisis_acciones', 'Historial de acciones', 'Todo lo que han hecho los usuarios: quién, cuándo y qué'] ] },
   { grupo: 'Config', items: [
     ['panel_usuarios', 'Usuarios y permisos', 'Crear, editar, dar permisos y ver los usuarios conectados'],
     ['panel_tarjetas', 'Tarjetas gasoil',     'Ver y cambiar el número, la ubicación y la caducidad'],
@@ -89,7 +90,7 @@ const PERMISOS_PESTANAS = {
   historial: ['panel_historial'], log: ['panel_historial'], reasignaciones: ['panel_historial'],
   incidencias: ['panel_incidencias'], repostajes: ['panel_incidencias', 'gasoil_manual'],
   responsables: ['panel_usuarios'], activos: ['panel_usuarios'], tarjetas: ['panel_tarjetas'], config: ['panel_config'],
-  anrepostajes: ['analisis_repostajes'], anincidencias: ['analisis_incidencias'], anfactura: ['analisis_factura']
+  anrepostajes: ['analisis_repostajes'], anincidencias: ['analisis_incidencias'], anfactura: ['analisis_factura'], anacciones: ['analisis_acciones']
 };
 function puedeAbrirPanel() { return Object.values(PERMISOS_PESTANAS).some(p => tienePermiso(...p)); }
 

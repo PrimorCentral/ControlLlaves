@@ -484,6 +484,15 @@
     const dist = r => Math.abs((minutos(r.hora_entrega) ?? 0) - minutos(f.hora));
     reps.sort((a, b) => ((a.num_tarjeta !== f.tarjeta) - (b.num_tarjeta !== f.tarjeta)) || dist(a) - dist(b));
     const conQue = r => _res.ops.filter(o => o.r && o.r.id === r.id);
+    // Diferencia entre la hora del cobro y el rato que la tarjeta estuvo fuera según la app
+    const durTxt = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
+    const diferencia = r => {
+      const c = minutos(f.hora), e = minutos(r.hora_entrega), d = minutos(r.hora_devolucion) ?? e;
+      if (e == null) return ['', 'Sin hora de entrega'];
+      if (c >= e && c <= Math.max(d, e)) return ['ok', 'Cobrado mientras tenía la tarjeta'];
+      if (c < e) return [e - c <= 15 ? 'aviso' : 'mal', `Cobrado ${durTxt(e - c)} antes de entregar la tarjeta`];
+      return [c - d <= 15 ? 'aviso' : 'mal', `Cobrado ${durTxt(c - Math.max(d, e))} después de devolver la tarjeta`];
+    };
     _corrigiendo = { vincular: f, reps };
     const m = document.createElement('div');
     m.id = 'af-corregir';
@@ -497,7 +506,7 @@
           const otra = r.num_tarjeta !== f.tarjeta, ya = conQue(r);
           return `<label class="af-vinc-op${otra ? ' otra' : ''}"><input type="radio" name="af-vinc" value="${i}"${i === 0 && !otra ? ' checked' : ''}>
             <span class="af-vinc-h">${lstHora(r.hora_entrega) || '—'}–${lstHora(r.hora_devolucion) || '—'}</span>
-            <span class="af-vinc-m"><b>${esc(r.matricula)}</b> · ${esc(r.usuario_chofer || '—')}<small>Tarjeta ${esc(r.num_tarjeta || '—')}${otra ? ' (otra tarjeta)' : ''} · ticket ${esc(r.ticket_ref || '—')}${ya.length ? ` · ya cuadra con el cobro de las ${ya.map(o => o.hora).join(', ')}` : ''}</small></span>
+            <span class="af-vinc-m"><b>${esc(r.matricula)}</b> · ${esc(r.usuario_chofer || '—')}${(([k, t]) => t ? `<em class="af-dif ${k}">${t}</em>` : '')(diferencia(r))}<small>Tarjeta ${esc(r.num_tarjeta || '—')}${otra ? ' (otra tarjeta)' : ''} · ticket ${esc(r.ticket_ref || '—')}${ya.length ? ` · ya cuadra con el cobro de las ${ya.map(o => o.hora).join(', ')}` : ''}</small></span>
             <span class="af-vinc-i">${eur(parseFloat(r.ticket_importe))}<small>→ ${eur(parseFloat(r.ticket_importe) + f.importe)}</small></span></label>`;
         }).join('')}
       </div>

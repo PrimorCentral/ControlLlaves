@@ -20,7 +20,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const TOLERANCIA = 0.02, MARGEN_MIN = 180;
-  let _res = null, _pestana = 'raro';
+  let _res = null, _pestana = 'raro', _estado = null;   // _estado: solo ese tipo (al pinchar una cifra)
   const _orden = {};
 
   const eur = (v, d = 2) => v == null || isNaN(v) ? '—' : v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' }) + ' €';
@@ -202,6 +202,10 @@
   const ESTADO = { ok: ['ok', 'Cuadra'], tarjeta: ['aviso', 'Otra tarjeta'], importe: ['mal', 'Importe distinto'], sinapp: ['mal', 'Cobrado y no apuntado'], sincobrar: ['aviso', 'Apuntado y no cobrado'] };
   const PESTANAS = [['raro', 'Lo que no cuadra'], ['ok', 'Cuadra'], ['tarjetas', 'Por tarjeta'], ['todo', 'Todo']];
   function filasDe(p) {
+    const filas = filasPestana(p);
+    return _estado && p !== 'tarjetas' && p === _pestana ? filas.filter(f => f.estado === _estado) : filas;
+  }
+  function filasPestana(p) {
     const r = _res;
     const comoFila = o => ({ ...o, tipo: 'op' });
     const sinCobrar = r.sinCobrar.map(x => ({ tipo: 'app', estado: 'sincobrar', r: x.r, fecha: x.r.fecha, hora: '', notas: x.nota ? [x.nota] : [] }));
@@ -213,8 +217,13 @@
 
   function pintar() {
     const r = _res, c = r.cab, n = e => r.ops.filter(o => o.estado === e).length;
-    const raro = filasDe('raro').length, dif = r.sumaFactura - r.sumaApp;
-    const tile = (lbl, val, sub, cls, ir) => `<${ir ? `button type="button" data-ir-pest="${ir}"` : 'div'} class="an-kpi${cls ? ' ' + cls : ''}"><span>${lbl}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</${ir ? 'button' : 'div'}>`;
+    const raro = filasPestana('raro').length, dif = r.sumaFactura - r.sumaApp;
+    // ir = 'pestaña' o 'pestaña:estado' (la lista sale solo con ese tipo)
+    const tile = (lbl, val, sub, cls, ir) => {
+      const [pest, est] = String(ir || '').split(':');
+      const marcada = ir && pest === _pestana && (est || null) === _estado;
+      return `<${ir ? `button type="button" data-ir-pest="${pest}" data-ir-estado="${est || ''}" aria-pressed="${!!marcada}" title="Ver en la lista"` : 'div'} class="an-kpi${cls ? ' ' + cls : ''}${marcada ? ' af-marcada' : ''}"><span>${lbl}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</${ir ? 'button' : 'div'}>`;
+    };
     const sinAlta = r.tarjetas.filter(t => !t.alta);
     $('af-cuerpo').innerHTML = `
       <div class="af-cab">
@@ -232,10 +241,10 @@
       <div class="an-kpis">
         ${tile('Repostajes cobrados', r.ops.length, `${r.tarjetas.length} tarjeta${r.tarjetas.length === 1 ? '' : 's'}`, '', 'todo')}
         ${tile('Cuadran', n('ok'), 'Mismo día e importe', 'ok', 'ok')}
-        ${tile('Importe distinto', n('importe'), 'Cobrado ≠ ticket', n('importe') ? 'mal' : '', n('importe') && 'raro')}
-        ${tile('Cobrado y no apuntado', n('sinapp'), 'Está en la factura, no en la app', n('sinapp') ? 'mal' : '', n('sinapp') && 'raro')}
-        ${tile('Apuntado y no cobrado', r.sinCobrar.length, 'Está en la app, no en la factura', r.sinCobrar.length ? 'aviso' : '', r.sinCobrar.length && 'raro')}
-        ${tile('Otra tarjeta', n('tarjeta'), 'Apuntada con otra tarjeta', n('tarjeta') ? 'aviso' : '', n('tarjeta') && 'raro')}
+        ${tile('Importe distinto', n('importe'), 'Cobrado ≠ ticket', n('importe') ? 'mal' : '', n('importe') && 'raro:importe')}
+        ${tile('Cobrado y no apuntado', n('sinapp'), 'Está en la factura, no en la app', n('sinapp') ? 'mal' : '', n('sinapp') && 'raro:sinapp')}
+        ${tile('Apuntado y no cobrado', r.sinCobrar.length, 'Está en la app, no en la factura', r.sinCobrar.length ? 'aviso' : '', r.sinCobrar.length && 'raro:sincobrar')}
+        ${tile('Otra tarjeta', n('tarjeta'), 'Apuntada con otra tarjeta', n('tarjeta') ? 'aviso' : '', n('tarjeta') && 'raro:tarjeta')}
         ${tile('Factura (sin descuento)', eur(r.sumaFactura, 0), 'Suma de los tickets')}
         ${tile('En la app', eur(r.sumaApp, 0), `Diferencia ${dif >= 0 ? '+' : ''}${eur(dif)}`, Math.abs(dif) > 1 ? 'aviso' : '')}
       </div>
@@ -244,6 +253,7 @@
         <section class="an-caja an-lista">
           <div class="lst-barra">
             <h2>${PESTANAS.find(p => p[0] === _pestana)[1]}</h2>
+            ${_estado && _pestana !== 'tarjetas' ? `<span class="af-filtro">Solo: ${ESTADO[_estado][1]}<button type="button" data-quitar-estado title="Ver todo" aria-label="Quitar el filtro">✕</button></span>` : ''}
             <span class="lst-hueco"></span>
             <button type="button" class="lst-acc" data-csv>CSV</button>
             <button type="button" class="lst-acc" data-pdf>PDF</button>
@@ -377,7 +387,7 @@
 
     cabecera();
     // Datos de la factura y veredicto
-    const raro = filasDe('raro').length;
+    const raro = filasPestana('raro').length;
     const datos = [['Factura', c.numero || '-'], ['Fecha', c.fecha || '-'], ['Cobros', `${lstFecha(r.desde)} a ${lstFecha(r.hasta)}`], ['Total a pagar', eur(c.total)], ['Descuento', eur(c.descuento)]];
     let x = M;
     datos.forEach(([l, v]) => {
@@ -432,7 +442,7 @@
     ], r.tarjetas);
 
     // Lo que no cuadra
-    const lista = filasDe('raro').sort((a, b) => (a.fecha + (a.hora || '99')).localeCompare(b.fecha + (b.hora || '99')));
+    const lista = filasPestana('raro').sort((a, b) => (a.fecha + (a.hora || '99')).localeCompare(b.fecha + (b.hora || '99')));
     titulo(lista.length ? `Lo que no cuadra (${lista.length})` : 'Lo que no cuadra');
     if (!lista.length) {
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...VERDE);
@@ -478,7 +488,7 @@
       const fechas = factura.cobros.map(c => c.fecha).sort();
       const app = await datosApp(fechas[0], fechas[fechas.length - 1]);
       _res = cruzar(factura, app);
-      _pestana = 'raro';
+      _pestana = 'raro'; _estado = null;
       pintar();
     } catch (e) {
       $('af-cuerpo').innerHTML = `<div class="an-aviso">${consultaRecienCancelada() ? 'Cancelado.' : 'No se pudo leer: ' + esc(e.message)}</div>` + blanco();
@@ -507,7 +517,7 @@
     if (!p) return;
     const inp = $('af-archivo');
     inp.onchange = () => { comprobar(inp.files[0]); inp.value = ''; };
-    $('af-limpiar').onclick = () => { _res = null; $('af-nombre').textContent = 'Ninguna'; $('af-cuerpo').innerHTML = blanco(); };
+    $('af-limpiar').onclick = () => { _res = null; _estado = null; $('af-nombre').textContent = 'Ninguna'; $('af-cuerpo').innerHTML = blanco(); };
     $('af-cuerpo').addEventListener('dragover', e => { e.preventDefault(); $('af-cuerpo').classList.add('af-encima'); });
     $('af-cuerpo').addEventListener('dragleave', () => $('af-cuerpo').classList.remove('af-encima'));
     $('af-cuerpo').addEventListener('drop', e => { e.preventDefault(); $('af-cuerpo').classList.remove('af-encima'); comprobar(e.dataTransfer.files[0]); });
@@ -515,7 +525,13 @@
     $('af-cuerpo').addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b || !_res) return;
-      if (b.dataset.pest || b.dataset.irPest) { _pestana = b.dataset.pest || b.dataset.irPest; pintar(); const t = $('af-cuerpo').querySelector(`[data-pest="${_pestana}"]`); if (t) t.focus(); return; }
+      if ('quitarEstado' in b.dataset) { _estado = null; pintar(); return; }
+      if (b.dataset.pest || b.dataset.irPest) {
+        const misma = b.dataset.irPest && b.dataset.irPest === _pestana && (b.dataset.irEstado || null) === _estado;
+        _pestana = b.dataset.pest || b.dataset.irPest;
+        _estado = b.dataset.pest ? null : misma ? null : (b.dataset.irEstado || null);   // otra pulsación en la misma cifra: quita el filtro
+        pintar();
+        if (b.dataset.irPest) { const t = $('af-tabla'); if (t) t.scrollIntoView({ block: 'nearest' }); return; } const t = $('af-cuerpo').querySelector(`[data-pest="${_pestana}"]`); if (t) t.focus(); return; }
       if ('csv' in b.dataset) { csv(); return; }
       if ('pdf' in b.dataset) { pdf(); return; }
       if (b.dataset.guardarPan) { guardarPan(b.dataset.guardarPan, b); return; }
@@ -530,7 +546,7 @@
   }
 
   window.analisisFacturaAbrir = function () { if (_res) pintar(); else $('af-cuerpo').innerHTML = blanco(); };
-  window.analisisFacturaOlvidar = function () { _res = null; if ($('af-cuerpo')) { $('af-cuerpo').innerHTML = ''; $('af-nombre').textContent = 'Ninguna'; } };
+  window.analisisFacturaOlvidar = function () { _res = null; _estado = null; if ($('af-cuerpo')) { $('af-cuerpo').innerHTML = ''; $('af-nombre').textContent = 'Ninguna'; } };
   // Para las pruebas: leer el texto ya sacado del PDF
   window._afLeerFactura = leerFactura;
 

@@ -15,7 +15,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 (function () {
   const $ = id => document.getElementById(id);
-  const IMPORTE_MAX = 1000;          // más que esto en un ticket es un error al escribirlo
+  const IMPORTE_MAX = 1200;          // más que esto en un ticket es un error al escribirlo (igual que al apuntarlo: js/llaves-repostaje.js)
   const TARJETA_MUCHO = 180;         // minutos con la tarjeta fuera (3 h)
   const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];

@@ -903,7 +903,7 @@ async function guardarRegistroManual() {
   if (!fecha)       { mostrarToast('Indica la fecha del repostaje', 'error'); return; }
   if (!matricula)   { mostrarToast('Selecciona la matrícula', 'error'); return; }
   if (!respEntrega) { mostrarToast('Indica quién entrega la tarjeta', 'error'); return; }
-  if (importe === '' || isNaN(parseFloat(importe))) { mostrarToast('Indica el importe del ticket', 'error'); return; }
+  if (importeTicketError(importe, true)) { mostrarToast(importeTicketError(importe, true), 'error'); document.getElementById('manual-repo-importe').focus(); return; }
 
   const btn = document.getElementById('btn-guardar-registro-manual');
   const txtOriginal = btn ? btn.innerHTML : '';

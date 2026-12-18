@@ -1,3 +1,17 @@
+// Límites del importe de un ticket de gasoil: menos de 5 € es que no se repostó (para eso está
+// «Devolver sin repostar») y más de 1.200 € es un error al escribirlo (el depósito más grande de
+// la flota, el del 0497 DFK, no llega a 1.000 €).
+const IMPORTE_TICKET_MIN = 5, IMPORTE_TICKET_MAX = 1200;
+/** '' si el importe vale; si no, lo que hay que decir. */
+function importeTicketError(v, manual) {
+  const n = parseFloat(String(v ?? '').trim().replace(',', '.'));
+  if (String(v ?? '').trim() === '' || isNaN(n)) return 'El importe del ticket es obligatorio';
+  if (n < IMPORTE_TICKET_MIN) return manual ? 'El importe no puede ser menor de 5 €. Si no se repostó, no hace falta apuntarlo.'
+    : 'El importe no puede ser menor de 5 €. Si no ha repostado, usa «Devolver sin repostar».';
+  if (n > IMPORTE_TICKET_MAX) return `El importe no puede ser de más de 1.200 €. Revisa que esté bien escrito (por ejemplo, 145,30).`;
+  return '';
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 // RECIBIR LLAVES
 // ════════════════════════════════════════════════════════════════════════════
@@ -1279,8 +1293,8 @@ async function confirmarDevolucionDirecta() {
     document.getElementById('devdir-ticket-ref').focus();
     return;
   }
-  if (ticketImporte === '' || isNaN(parseFloat(ticketImporte)) || parseFloat(ticketImporte) <= 0) {
-    mostrarToast('El importe del ticket es obligatorio y debe ser mayor que 0', 'error');
+  if (importeTicketError(ticketImporte)) {
+    mostrarToast(importeTicketError(ticketImporte), 'error');
     document.getElementById('devdir-ticket-importe').focus();
     return;
   }
@@ -1648,8 +1662,8 @@ async function confirmarDevolucionRepostaje(id, matricula) {
     document.getElementById(`rp-ticket-ref-${id}`).focus();
     return;
   }
-  if (ticketImporte === '' || isNaN(parseFloat(ticketImporte)) || parseFloat(ticketImporte) <= 0) {
-    mostrarToast('El importe del ticket es obligatorio y debe ser mayor que 0', 'error');
+  if (importeTicketError(ticketImporte)) {
+    mostrarToast(importeTicketError(ticketImporte), 'error');
     document.getElementById(`rp-ticket-importe-${id}`).focus();
     return;
   }

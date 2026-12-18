@@ -139,11 +139,63 @@ _lstCaja.setAttribute('role', 'menu');
 document.body.appendChild(_lstCaja);
 let _lstAbierto = null;   // { boton, tr, ops }
 
+// Icono de cada opción del menú (como en ITTSTOCKS): se puede dar con `ico` o se elige por el texto
+const _LST_ICONOS = {
+  ver:      '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/>',
+  ficha:    '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h3.5M14.5 13.5h3.5"/>',
+  pdf:      '<path d="M7 8V3.5h10V8M7 17H4.5a1 1 0 0 1-1-1v-6.5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1H17"/><path d="M7 14h10v6.5H7z"/>',
+  editar:   '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  borrar:   '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
+  reloj:    '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4h4M12 7.5V12l3 2"/>',
+  mas:      '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',
+  enlace:   '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  copiar:   '<rect x="8.5" y="8.5" width="11" height="12" rx="1.5"/><path d="M15.5 8.5V5a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 5v10A1.5 1.5 0 0 0 6 16.5h2.5"/>',
+  devolver: '<path d="M9 14l-5-5 5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  candado:  '<rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0"/>',
+  abrir:    '<rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2"/>',
+  ok:       '<circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.7L16 9.5"/>',
+  baja:     '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+  alta:     '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20v-4.5h4.5"/>',
+  persona:  '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
+  quitar:   '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.3-5.5 6.5-5.5 1.6 0 3 .5 4.1 1.3M15.5 17.5h5"/>',
+  cambiar:  '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>',
+  llave:    '<circle cx="8" cy="14" r="4"/><path d="M11 11.5L19.5 3M16 6.5l2.5 2.5M14 8.5l2 2"/>',
+  lista:    '<path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11"/><circle cx="4.5" cy="6.5" r=".9"/><circle cx="4.5" cy="12" r=".9"/><circle cx="4.5" cy="17.5" r=".9"/>',
+  coche:    '<path d="M3.5 16.5V12l2-5h9l2.5 4h3v5.5z"/><circle cx="7.5" cy="16.8" r="1.8"/><circle cx="16.5" cy="16.8" r="1.8"/>',
+  punto:    '<circle cx="12" cy="12" r="3"/>'
+};
+function _lstIcono(o) {
+  if (o.ico && _LST_ICONOS[o.ico]) return _LST_ICONOS[o.ico];
+  const t = String(o.txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const k =
+    o.peligro || /^(eliminar|borrar)/.test(t) ? 'borrar' :
+    /pdf|justificante|imprimir/.test(t) ? 'pdf' :
+    /ficha|permisos/.test(t) ? 'ficha' :
+    /^(editar|corregir|cambiar los|modificar)/.test(t) ? 'editar' :
+    /contrasena/.test(t) ? 'llave' :
+    /^registrar|^anadir/.test(t) ? 'mas' :
+    /^vincular/.test(t) ? 'enlace' :
+    /^copiar/.test(t) ? 'copiar' :
+    /^devolver/.test(t) ? 'devolver' :
+    /^desbloquear/.test(t) ? 'abrir' :
+    /^bloquear/.test(t) ? 'candado' :
+    /resuelta|resolvio/.test(t) ? 'ok' :
+    /dar de baja/.test(t) ? 'baja' :
+    /dar de alta/.test(t) ? 'alta' :
+    /^quitar/.test(t) ? 'quitar' :
+    /^pasar a/.test(t) ? 'cambiar' :
+    /ultimos|dias/.test(t) ? 'reloj' :
+    /cobros|lista/.test(t) ? 'lista' :
+    /vehiculos/.test(t) ? 'coche' :
+    /^ver/.test(t) ? 'ver' : 'punto';
+  return _LST_ICONOS[k];
+}
+
 function abrirMenu(boton, tr, ops) {
   const era = _lstAbierto && _lstAbierto.boton === boton;
   cerrarMenuLista();
   if (era || !ops.length) return;
-  _lstCaja.innerHTML = ops.map((o, i) => `${o.peligro && i && !ops[i - 1].peligro ? '<hr>' : ''}<button type="button" role="menuitem" data-op="${i}"${o.peligro ? ' class="peligro"' : ''}>${esc(o.txt)}</button>`).join('');
+  _lstCaja.innerHTML = ops.map((o, i) => `<button type="button" role="menuitem" data-op="${i}"${o.peligro ? ' class="peligro"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${_lstIcono(o)}</svg><span>${esc(o.txt)}</span></button>`).join('');
   const r = boton.getBoundingClientRect(), alto = _lstCaja.offsetHeight;
   _lstCaja.style.left = Math.round(r.left) + 'px';
   _lstCaja.style.top = Math.round(r.bottom + 4 + alto > window.innerHeight - 8 ? Math.max(8, r.top - 4 - alto) : r.bottom + 4) + 'px';

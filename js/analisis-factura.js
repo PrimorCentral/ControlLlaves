@@ -367,11 +367,20 @@
   }
   function verCobrosDelDia(f) {
     const lineas = (_factura ? _factura.cobros : []).filter(c => c.pan === f.pan && c.fecha === f.fecha);
-    abrirDetalle(`Factura ${_res.cab.numero || ''} · ${lstFecha(f.fecha)}`, `Cobros con la tarjeta ${f.tarjeta || fin4(f.pan)}`, [
+    // Para cada línea, qué repostaje de la app le corresponde (o que no está apuntado)
+    const enApp = c => {
+      if (c.anulacion) return '<span class="an-cero">Anulación de la gasolinera</span>';
+      const o = _res.ops.find(o => o.pan === c.pan && o.fecha === c.fecha && o.hora === c.hora);
+      if (!o) return '<span class="an-cero">Anulado</span>';
+      if (!o.r) return lstPunto('mal', 'No está apuntado');
+      return `${esc(o.r.matricula)} · ${esc(o.r.usuario_chofer || '—')} · ${lstHora(o.r.hora_entrega)}–${lstHora(o.r.hora_devolucion)} · ${eur(parseFloat(o.r.ticket_importe))}`;
+    };
+    abrirDetalle(`Factura ${_res.cab.numero || ''} · ${lstFecha(f.fecha)} · lo que cobró la gasolinera`, `Cobros con la tarjeta ${f.tarjeta || fin4(f.pan)}`, [
       ['Hora', c => esc(c.hora)], ['Gasolinera', c => esc(c.establecimiento)], ['Producto', c => esc(c.concepto) + (c.anulacion ? ' <b class="lst-mal">(ANULACIÓN)</b>' : '')],
       ['Km', c => c.km ? c.km.toLocaleString('es-ES', { useGrouping: 'always' }) : '—', 'lst-num'],
       ['Litros', c => c.litros.toLocaleString('es-ES', { maximumFractionDigits: 2 }), 'lst-num'],
-      ['Importe ticket', c => eur(c.importe), 'lst-num'], ['A pagar (con dto.)', c => eur(c.total), 'lst-num']
+      ['Importe ticket', c => eur(c.importe), 'lst-num'], ['A pagar (con dto.)', c => eur(c.total), 'lst-num'],
+      ['En la app', enApp]
     ], lineas);
   }
   function copiar(t) {

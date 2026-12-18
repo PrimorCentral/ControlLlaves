@@ -19,7 +19,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   global: { fetch: (url, opts) => {
     const headers = new Headers((opts && opts.headers) || {});
     if (_flotaLlave) headers.set('x-client-info', 'flota/' + _flotaLlave);
-    return fetch(url, { ...opts, headers });
+    return fetchCancelable(url, { ...opts, headers });   // js/carga-global.js: ventana «Cargando…» y «Cancelar»
   } }
 });
 

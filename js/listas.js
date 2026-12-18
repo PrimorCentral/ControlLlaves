@@ -68,6 +68,7 @@ function listaPintar(id) {
 function listaAviso(id, txt) {
   const d = LISTAS[id];
   if (!d.buscado) return;
+  if (/^No se pudo/.test(txt) && consultaRecienCancelada()) txt = 'Búsqueda cancelada. Pulsa «Buscar» para volver a intentarlo.';
   d.tbody.innerHTML = `<tr><td colspan="${d.cols.length + 1}" class="lst-vacio">${esc(txt)}</td></tr>`;
   d.total.textContent = '';
 }

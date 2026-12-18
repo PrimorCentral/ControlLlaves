@@ -3,6 +3,8 @@
 // ════════════════════════════════════════════════════════════════════════════
 let toastTimer;
 function mostrarToast(msg, tipo='info') {
+  // Los errores que llegan por haber cancelado una búsqueda no se enseñan (js/carga-global.js)
+  if (tipo === 'error' && typeof consultaRecienCancelada === 'function' && consultaRecienCancelada()) return;
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.className = `toast ${tipo} show`;

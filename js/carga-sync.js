@@ -7,7 +7,7 @@ function mostrarCargando(subtitulo, paso, pct) {
   document.getElementById('carga-titulo').textContent = subtitulo || 'Espere un momento, por favor';
   document.getElementById('carga-paso').textContent   = paso  || '';
   document.getElementById('carga-barra').style.width  = (pct || 0) + '%';
-  modal.classList.add('visible');
+  cargaCuadranteEmpieza();   // js/carga-global.js
 }
 function actualizarCargando(paso, pct) {
   document.getElementById('carga-paso').textContent  = paso || '';
@@ -16,7 +16,7 @@ function actualizarCargando(paso, pct) {
 function ocultarCargando(callback) {
   document.getElementById('carga-barra').style.width = '100%';
   setTimeout(() => {
-    document.getElementById('modal-cargando').classList.remove('visible');
+    cargaCuadranteTermina();
     document.getElementById('carga-barra').style.width = '0%';
     if (typeof callback === 'function') callback();
   }, 300);
@@ -432,6 +432,7 @@ let _cargaCuadranteFallida = false;
 
 function mostrarErrorCarga(titulo, detalle, retryFn) {
   _ultimaCargaFallida = retryFn;
+  if (consultaRecienCancelada()) { titulo = 'Carga cancelada'; detalle = 'Has cancelado la carga. Pulsa «Reintentar» para volver a cargar.'; }
   const modal = document.getElementById('modal-error-carga');
   document.getElementById('err-carga-titulo').textContent  = titulo  || 'No se pudieron cargar los datos';
   document.getElementById('err-carga-detalle').textContent = detalle || 'Comprueba tu conexión a Internet e inténtalo de nuevo.';

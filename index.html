@@ -70,6 +70,14 @@
       <span></span><span></span><span></span>
     </div>
 
+    <!-- Fuera del cuadrante sale solo esto (js/carga-global.js) -->
+    <div class="carga-general" role="status" aria-live="polite">Cargando…</div>
+    <!-- A los 10 s -->
+    <div class="carga-lento">
+      <p>Está tardando más de lo normal</p>
+      <button type="button" onclick="cancelarCargaGlobal()">✕ Cancelar</button>
+    </div>
+
   </div>
 </div>
 
@@ -1980,6 +1988,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="js/carga-global.js"></script>
 <script src="js/config-supabase.js"></script>
 <script src="js/datos-estado.js"></script>
 <script src="js/init-sesion.js"></script>

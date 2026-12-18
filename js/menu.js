@@ -38,7 +38,7 @@
     { id: 'personal', txt: 'Personal', sub: [['conductores', 'Conductores'], ['asignaciones', 'Choferes habituales y turnos']] },
     { id: 'registros', txt: 'Registros', sub: [['historial', 'Historial del cuadrante'], ['log', 'Órdenes de trabajo impresas'],
       ['reasignaciones', 'Reasignaciones'], ['incidencias', 'Todas las incidencias'], ['repostajes', 'Repostajes']] },
-    { id: 'admin', txt: 'Configuración', sub: [['responsables', 'Usuarios y permisos'], ['activos', 'Usuarios conectados'], ['tarjetas', 'Tarjetas gasoil'], ['config', 'Ajustes generales']] }
+    { id: 'admin', txt: 'Config', titulo: 'Configuración', sub: [['responsables', 'Usuarios y permisos'], ['activos', 'Usuarios conectados'], ['tarjetas', 'Tarjetas gasoil'], ['config', 'Ajustes generales']] }
   ];
   const permitidas = g => g.sub.filter(([t]) => tienePermiso(...PERMISOS_PESTANAS[t]));
   const $ = id => document.getElementById(id);

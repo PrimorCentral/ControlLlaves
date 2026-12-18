@@ -159,7 +159,7 @@ function abrirFichaTaller(id) {
         <div class="cond-ficha-pie">
           ${t ? `<button type="button" class="adm-btn ${t.activo ? 'cond-btn-eliminar' : ''}" data-estado>${t.activo ? 'Dar de baja' : 'Volver a dar de alta'}</button>` : ''}
           <span style="flex:1"></span>
-          <button type="button" class="adm-btn" data-cerrar>Cancelar</button>
+          <button type="button" class="adm-btn" data-cerrar data-cancelar>Cancelar</button>
           <button type="submit" class="adm-btn adm-btn-primary">${t ? 'Guardar cambios' : 'Añadir taller'}</button>
         </div>
       </form>
@@ -172,6 +172,7 @@ function abrirFichaTaller(id) {
   if (bEstado) bEstado.onclick = () => _tallCambiarEstado(t);
   form.onsubmit = ev => { ev.preventDefault(); _tallGuardar(form); };
   document.addEventListener('keydown', _tallTeclas, true);
+  if (t) fichaSoloVer(ov.querySelector('.cond-ficha'), tienePermiso('panel_talleres'), () => abrirFichaTaller(t.id));   // js/listas.js
   setTimeout(() => (t ? ov.querySelector('.cond-ficha-x') : form.elements.nombre).focus(), 50);
 }
 

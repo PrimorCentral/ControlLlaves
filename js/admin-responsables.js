@@ -133,7 +133,7 @@ function abrirFichaUsuario(num) {
         <div class="cond-ficha-pie">
           ${r && !soyYo ? '<button type="button" class="adm-btn cond-btn-eliminar" data-eliminar>Eliminar usuario</button>' : ''}
           <span style="flex:1"></span>
-          <button type="button" class="adm-btn" data-cerrar>Cancelar</button>
+          <button type="button" class="adm-btn" data-cerrar data-cancelar>Cancelar</button>
           <button type="submit" class="adm-btn adm-btn-primary">${r ? 'Guardar cambios' : 'Añadir usuario'}</button>
         </div>
       </form>
@@ -169,6 +169,7 @@ function abrirFichaUsuario(num) {
   if (bElim) bElim.onclick = () => _usuEliminar(r);
   form.onsubmit = ev => { ev.preventDefault(); _usuGuardar(form); };
   document.addEventListener('keydown', _usuTeclas, true);
+  if (r) fichaSoloVer(ov.querySelector('.cond-ficha'), tienePermiso('panel_usuarios'), () => abrirFichaUsuario(r.numUsuario));   // js/listas.js
   setTimeout(() => (r ? ov.querySelector('.cond-ficha-x') : form.elements.nombre).focus(), 50);
 }
 

@@ -926,7 +926,7 @@
           <div id="ficha-cond-hab-sec">
             <div class="cond-ficha-lbl-fila">
               <span class="cond-ficha-lbl">Vehículos habituales</span>
-              <button type="button" class="adm-link" onclick="irAAsignacionesDesdeFicha()">Gestionar en Asignaciones</button>
+              <button type="button" class="adm-link" data-siempre onclick="irAAsignacionesDesdeFicha()">Gestionar en Asignaciones</button>
             </div>
             <div class="cond-ficha-habs" id="ficha-cond-habituales"></div>
           </div>
@@ -935,7 +935,7 @@
         <div class="cond-ficha-pie">
           <button type="button" class="adm-btn cond-btn-eliminar" onclick="eliminarDesdeFichaConductor()">Eliminar conductor</button>
           <span style="flex:1"></span>
-          <button type="button" class="adm-btn" onclick="cerrarFichaConductor()">Cancelar</button>
+          <button type="button" class="adm-btn" data-cancelar onclick="cerrarFichaConductor()">Cancelar</button>
           <button type="button" class="adm-btn adm-btn-primary" id="ficha-cond-guardar" onclick="guardarFichaConductor()">Guardar cambios</button>
         </div>
       </div>

@@ -215,3 +215,39 @@ function lstOpciones(id, todas, valores) {
 }
 /** Para los filtros de escribir: todas las palabras, sin mirar acentos ni mayúsculas. */
 const lstContiene = (texto, campos) => { const t = _lstNorm(campos.join(' ')); return _lstNorm(texto).split(/\s+/).filter(Boolean).every(p => t.includes(p)); };
+
+/**
+ * Las fichas que se abren al pulsar (tarjeta, taller, conductor, usuario) son para ver.
+ * El lápiz, junto a la ✕ y solo si tiene permiso, deja editarlas: se activan los campos y sale
+ * el pie (dar de baja, cancelar, guardar…). «Cancelar» vuelve a la ficha sin cambios (volver).
+ * Lo que tenga data-siempre (p. ej. un enlace a otra sección) se puede usar sin editar.
+ */
+function fichaSoloVer(ficha, puede, volver) {
+  if (ficha._editar) ficha._editar(true);   // la del conductor se reutiliza: se deja como estaba
+  const campos = [...ficha.querySelectorAll('input, select, textarea, button')]
+    .filter(c => !c.closest('.cond-ficha-head') && !c.closest('.cond-ficha-pie') && !c.hasAttribute('data-siempre'));
+  const antes = campos.map(c => c.disabled);
+  campos.forEach(c => { c.disabled = true; });
+  ficha.classList.add('viendo');
+  const editar = callado => {
+    ficha._editar = null;
+    ficha.classList.remove('viendo');
+    campos.forEach((c, i) => { c.disabled = antes[i]; });
+    const l = ficha.querySelector('.cond-ficha-lapiz');
+    if (l) l.remove();
+    if (callado) return;
+    const cancelar = ficha.querySelector('.cond-ficha-pie [data-cancelar]');
+    if (cancelar && volver) cancelar.onclick = volver;
+    const p = ficha.querySelector('.cond-ficha-body input:not([type=radio]):not([type=checkbox]):not(:disabled), .usu-cuerpo input:not([type=radio]):not([type=checkbox]):not(:disabled)');
+    if (p) p.focus();
+  };
+  ficha._editar = editar;
+  if (!puede) return;
+  const lapiz = document.createElement('button');
+  lapiz.type = 'button';
+  lapiz.className = 'cond-ficha-lapiz';
+  lapiz.title = lapiz.ariaLabel = 'Editar';
+  lapiz.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg><span>Editar</span>';
+  lapiz.onclick = () => editar();
+  ficha.querySelector('.cond-ficha-x').before(lapiz);
+}

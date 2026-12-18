@@ -137,7 +137,7 @@ function abrirFichaTarjeta(id) {
         <div class="cond-ficha-pie">
           ${t ? `<button type="button" class="adm-btn ${t.activa ? 'cond-btn-eliminar' : ''}" data-estado>${t.activa ? 'Dar de baja' : 'Volver a dar de alta'}</button>` : ''}
           <span style="flex:1"></span>
-          <button type="button" class="adm-btn" data-cerrar>Cancelar</button>
+          <button type="button" class="adm-btn" data-cerrar data-cancelar>Cancelar</button>
           <button type="submit" class="adm-btn adm-btn-primary">${t ? 'Guardar cambios' : 'Añadir tarjeta'}</button>
         </div>
       </form>
@@ -162,6 +162,7 @@ function abrirFichaTarjeta(id) {
   if (bEstado) bEstado.onclick = () => _tarjCambiarEstado(t);
   form.onsubmit = ev => { ev.preventDefault(); _tarjGuardar(form); };
   document.addEventListener('keydown', _tarjTeclas, true);
+  if (t) fichaSoloVer(ov.querySelector('.cond-ficha'), tienePermiso('panel_tarjetas'), () => abrirFichaTarjeta(t.id));   // js/listas.js
   setTimeout(() => { if (ov.isConnected) (t ? ov.querySelector('.cond-ficha-x') : el.codigo).focus(); }, 50);
 }
 

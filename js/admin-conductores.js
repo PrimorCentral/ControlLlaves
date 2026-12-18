@@ -87,6 +87,7 @@ function abrirFichaConductor(idx) {
   guardar.textContent = 'Guardar cambios';
 
   document.getElementById('modal-ficha-conductor').style.display = 'flex';
+  fichaSoloVer(document.querySelector('#modal-ficha-conductor .cond-ficha'), tienePermiso('panel_conductores'), () => abrirFichaConductor(CONDUCTORES.indexOf(c)));   // js/listas.js
   document.addEventListener('keydown', _condFichaTeclas, true);
   setTimeout(() => document.getElementById('ficha-cond-cerrar')?.focus(), 50);
 }

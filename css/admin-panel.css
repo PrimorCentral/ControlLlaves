@@ -174,6 +174,22 @@
   display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
 }
 .cond-ficha-x:hover { background: rgba(255,255,255,.2); }
+/* Ficha para ver; el lápiz la pone en editar (fichaSoloVer, js/listas.js) */
+.cond-ficha-lapiz {
+  height: 40px; padding: 0 14px; border-radius: 8px; border: none; background: rgba(255,255,255,.1); color: #fff;
+  display: flex; align-items: center; gap: 7px; font: 700 14px 'Barlow', sans-serif; cursor: pointer; flex-shrink: 0;
+}
+.cond-ficha-lapiz:hover { background: rgba(255,255,255,.2); }
+.cond-ficha-lapiz:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.cond-ficha-lapiz svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.cond-ficha.viendo .cond-ficha-pie { display: none; }
+.cond-ficha.viendo :is(input:not([type=radio]):not([type=checkbox]), select, textarea):disabled { opacity: 1; color: #0E1726; -webkit-text-fill-color: #0E1726; background: #f4f6f9; border-color: #e3e7ee; cursor: default; }
+.cond-ficha.viendo :is(input, select, textarea):disabled::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
+.cond-ficha.viendo .usu-ops input:disabled + span { opacity: .45; cursor: default; }
+.cond-ficha.viendo .usu-ops input:checked:disabled + span { opacity: 1; }
+.cond-ficha.viendo .usu-check:has(input:disabled) { cursor: default; }
+.cond-ficha.viendo .usu-check:has(input:checked:disabled) { opacity: 1; }
+.cond-ficha.viendo button:disabled { cursor: default; }
 .cond-ficha-x:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .cond-ficha-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 

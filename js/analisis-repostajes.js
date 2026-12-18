@@ -67,7 +67,7 @@
     const filas = [];
     for (let i = 0; ; i += 1000) {
       const { data, error } = await sb.from('repostajes')
-        .select('id, fecha, matricula, usuario_chofer, kilometraje, num_tarjeta, hora_entrega, hora_devolucion, gasoil_antes, adblue_antes, ticket_importe, sin_repostar, motivo_sin_repostar, estado')
+        .select('id, fecha, matricula, usuario_chofer, kilometraje, num_tarjeta, hora_entrega, hora_devolucion, gasoil_antes, adblue_antes, ticket_importe, ticket_ref, resp_recibe, sin_repostar, motivo_sin_repostar, estado')
         .gte('fecha', desde).lte('fecha', hasta).order('fecha').order('hora_entrega').range(i, i + 999);
       if (error) throw new Error(error.message);
       filas.push(...(data || []));
@@ -408,6 +408,8 @@
       ['Km', e => ent(e.km), 'lst-num'],
       ['Desde el anterior', e => e.kmDesde != null ? `${ent(e.kmDesde)} km · ${e.dias === 0 ? 'mismo día' : e.dias + ' día' + (e.dias === 1 ? '' : 's')}` : e.kmAtras ? '<span class="lst-mal">Km hacia atrás</span>' : '—', 'lst-num'],
       ['Importe', e => e.sinRep ? '—' : e.impMal ? `<span class="lst-mal">${eur(e.imp, 2)}</span>` : eur(e.imp, 2), 'lst-num'],
+      ['Nº ticket', e => e.sinRep ? '—' : e.ticket_ref ? esc(e.ticket_ref) : '<span class="lst-falta">Sin ticket</span>'],
+      ['Recibió', e => esc(e.resp_recibe || '—'), 'lst-nom'],
       ['Llegó con', e => e.dep == null ? '—' : e.dep + ' %', 'lst-num'],
       ['Tarjeta fuera', e => mins(e.fuera), 'lst-num'],
       ['Notas', e => e.sinRep ? lstPunto('aviso', 'Sin repostar' + (e.motivo_sin_repostar ? ': ' + e.motivo_sin_repostar : '')) : (e.avisosL || []).map(a => lstPunto(a.grave ? 'mal' : 'aviso', a.tipo)).join(' '), 'lst-texto']

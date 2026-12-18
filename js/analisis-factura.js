@@ -8,8 +8,9 @@
 //
 // · Cada línea del extracto es un cobro: tarjeta (PAN), fecha y hora, producto,
 //   litros e «IMPORTE OPERACIÓN» (lo que pone el ticket, sin el descuento, que es
-//   lo que se apunta en la app). Las líneas de la misma tarjeta y la misma hora
-//   (gasoil y AdBlue, o un gasoil partido en dos) son un solo repostaje.
+//   lo que se apunta en la app). Si se echa gasoil y AdBlue es UN ticket en la app,
+//   pero en la factura son dos líneas: las líneas de la misma tarjeta y la misma
+//   hora se suman y cuentan como un solo repostaje.
 // · La tarjeta se reconoce por su número (Tarjetas gasoil). Si una no está dada de
 //   alta, se deduce por los repostajes que cuadran y se ofrece guardar su número.
 // · Cruce: mismo día y mismo importe → «Cuadra». Mismo día, misma tarjeta y a menos
@@ -172,7 +173,7 @@
       o.notas = [];
       if (o.estado === 'importe') {
         const d = o.importe - imp(o.r);
-        if (o.adblue && Math.abs(imp(o.r) - (o.importe - o.adblue)) <= TOLERANCIA) o.notas.push(`En la app se apuntó solo el gasoil: falta el AdBlue (${eur(o.adblue)})`);
+        if (o.adblue && Math.abs(imp(o.r) - (o.importe - o.adblue)) <= TOLERANCIA) o.notas.push(`El ticket es gasoil ${eur(o.importe - o.adblue)} + AdBlue ${eur(o.adblue)} = ${eur(o.importe)}; en la app se apuntó solo lo del gasoil`);
         else o.notas.push(`La factura cobra ${eur(Math.abs(d))} ${d > 0 ? 'más' : 'menos'} que el ticket apuntado`);
       }
       if (o.estado === 'tarjeta') o.notas.push(`En la app pone la tarjeta ${o.r.num_tarjeta}; se cobró con la ${o.tarjeta}`);

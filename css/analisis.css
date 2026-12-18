@@ -7,8 +7,9 @@
 @media (min-width: 769px) {
   #tab-panel-anrepostajes.active > #an-cuerpo { flex: 1 1 auto; min-height: 0; }
   #an-cuerpo > * { flex-shrink: 0; }
-  #an-cuerpo > .an-tablas { flex: 1 1 auto; min-height: 150px; display: flex; flex-direction: column; }
-  .an-tablas > .an-tabla { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  #an-cuerpo > .an-tablas { flex: 1 1 auto; min-height: 190px; }
+  .an-tablas > .an-lista { flex: 1 1 auto; min-height: 0; }
+  .an-lista > .an-tabla { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .an-tabla .lst-tabla { flex: 1 1 auto; }
 }
 .an-aviso { padding: 28px 18px; background: #fff; border: 1px solid #dde3ec; border-radius: 6px; font-size: 14px; font-weight: 600; color: #5b6577; }
@@ -38,17 +39,15 @@
 .an-horiz em { display: block; height: 100%; background: #2f5fa8; }
 .an-horiz b { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-/* Pestañas y tablas */
-.an-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 6px 12px; background: #1a1a2e; }
-.an-tabs [role="tab"] { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border: none; border-radius: 5px; background: none; color: #c9cfdb; font: 700 13.5px 'Barlow', sans-serif; cursor: pointer; }
-.an-tabs [role="tab"]:hover { color: #fff; background: rgba(255,255,255,.08); }
-.an-tabs [role="tab"][aria-selected="true"] { background: #fff; color: #0E1726; }
-.an-tabs [role="tab"] em { padding: 0 6px; border-radius: 9px; background: rgba(255,255,255,.16); font-style: normal; font-size: 12px; }
-.an-tabs [role="tab"][aria-selected="true"] em { background: #e6eaf0; }
-.an-tabs [role="tab"].hay em { background: #d93636; color: #fff; }
-.an-tabs .lst-btn { height: 28px; background: none; border-color: rgba(255,255,255,.32); color: #fff; }
-.an-tabs .lst-btn:hover { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.5); }
-.an-tabs :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* Pestañas (como en ITTSTOCKS) y tabla */
+.an-tablas { display: flex; flex-direction: column; }
+.an-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 2px; border-bottom: 2px solid #d5dbe4; }
+.an-tabs [role="tab"] { display: inline-flex; align-items: center; gap: 7px; height: 32px; margin-bottom: -2px; padding: 0 16px; border: none; border-radius: 4px 4px 0 0; background: #3d4654; color: #dfe4ec; font: 700 13px 'Barlow', sans-serif; cursor: pointer; }
+.an-tabs [role="tab"]:hover { background: #4b5566; color: #fff; }
+.an-tabs [role="tab"][aria-selected="true"] { background: #fff; color: #0E1726; box-shadow: inset 0 0 0 1px #d5dbe4; border-bottom: 2px solid #fff; }
+.an-tabs [role="tab"] em { padding: 0 6px; border-radius: 9px; background: #d93636; color: #fff; font-style: normal; font-size: 11.5px; }
+.an-tabs :focus-visible { outline: 2px solid #1466d8; outline-offset: 2px; }
+.an-lista { margin-top: 10px; display: flex; flex-direction: column; }
 .an-tabla th button { padding: 0; border: none; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
 .an-tabla th.lst-num { text-align: right; }
 .an-tabla th button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -61,6 +60,6 @@
   .an-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .an-barras { gap: 4px; padding: 12px 8px 8px; }
   .an-barra b { font-size: 10px; }
-  .an-tabs [role="tab"] { height: 36px; }
+  .an-tabs [role="tab"] { height: 38px; }
 }
 @media print { #tab-panel-anrepostajes .lst-filtros, .an-tabs .lst-btn { display: none; } }

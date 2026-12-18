@@ -167,12 +167,15 @@
     };
     const vehiculos = agrupar(e => e.matricula);
     const hoy = iso(new Date()), dPeriodo = difDias(hasta, desde) + 1;
+    const enFlota = m => { for (const g of GRUPOS) { const x = g.vehiculos.find(v => v.matricula === m); if (x) return x; } return null; };
     vehiculos.forEach(v => {
       v.nave = v.l[0].nave;
+      const f = enFlota(v.k);
+      v.baja = !f ? 'Ya no está en la flota' : f.archivado ? 'Dado de baja' : '';
       v.kmDia = v.km ? v.km / dPeriodo : null;
       const ult = v.l.filter(e => !e.sinRep).map(e => e.fecha).sort().pop();
       v.ultimoLleno = ult;
-      if (ult && v.dias) {
+      if (ult && v.dias && !v.baja) {
         const proximo = new Date(dia(ult)); proximo.setDate(proximo.getDate() + Math.round(v.dias));
         v.falta = difDias(iso(proximo), hoy);
       }
@@ -211,15 +214,21 @@
         <section class="an-caja"><h3>Gasto por mes</h3>${graficaMeses(r)}</section>
         <section class="an-caja"><h3>Por día de la semana</h3>${graficaSemana(r)}</section>
       </div>
-      <section class="an-caja an-tablas">
+      <div class="an-tablas">
         <div class="an-tabs" role="tablist">
-          ${[['vehiculos', 'Por vehículo', r.vehiculos.length], ['choferes', 'Por chofer', r.choferes.length], ['tarjetas', 'Por tarjeta', r.tarjetas.length], ['avisos', 'Avisos', r.avisos.length]]
-            .map(([id, txt, n]) => `<button type="button" role="tab" data-pest="${id}" aria-selected="${id === _pestana}"${id === 'avisos' && n ? ' class="hay"' : ''}>${txt}<em>${n}</em></button>`).join('')}
-          <span class="lst-hueco"></span>
-          <button type="button" class="lst-btn" data-csv>Descargar CSV</button>
+          ${PESTANAS.map(([id, txt]) => `<button type="button" role="tab" data-pest="${id}" aria-selected="${id === _pestana}"${id === 'avisos' && r.avisos.length ? ' class="hay"' : ''}>${txt}${id === 'avisos' && r.avisos.length ? `<em>${r.avisos.length}</em>` : ''}</button>`).join('')}
         </div>
-        <div class="an-tabla" id="an-tabla"></div>
-      </section>`;
+        <section class="an-caja an-lista">
+          <div class="lst-barra">
+            <h2>${PESTANAS.find(p => p[0] === _pestana)[1]}</h2>
+            <span class="lst-hueco"></span>
+            <button type="button" class="lst-acc" data-csv>CSV</button>
+            <input type="search" class="lst-q" id="an-q" placeholder="Buscar en la lista…" aria-label="Buscar en la lista" autocomplete="off">
+            <span class="lst-total" role="status" id="an-total"></span>
+          </div>
+          <div class="an-tabla" id="an-tabla"></div>
+        </section>
+      </div>`;
     $('an-cuerpo').innerHTML = html;
     pintarTabla();
   }
@@ -246,7 +255,7 @@
   function columnas() {
     const avisosCelda = n => n ? `<span class="lst-mal">${n}</span>` : '<span class="an-cero">0</span>';
     const link = (ir, txt) => ir ? `<button type="button" class="lst-link" data-ir>${esc(txt)}</button>` : esc(txt);
-    const proximo = v => v.falta == null ? '—' : v.falta < -2 ? `<span class="lst-mal">Hace ${-v.falta} días que tocaba</span>`
+    const proximo = v => v.baja ? lstPunto('gris', v.baja) : v.falta == null ? '—' : v.falta < -2 ? `<span class="lst-mal">Hace ${-v.falta} días que tocaba</span>`
       : v.falta <= 0 ? '<span class="lst-falta">Toca ya</span>' : `En ${v.falta} día${v.falta === 1 ? '' : 's'}`;
     const comunes = [
       ['Repostajes', x => x.n, x => ent(x.n), 'lst-num'],
@@ -262,7 +271,7 @@
       ['Coste por 100 km', x => x.cien, x => eur(x.cien, 2), 'lst-num'],
       ['Llega con', x => x.dep, x => x.dep == null ? '—' : Math.round(x.dep) + ' %', 'lst-num'],
       ['Último', x => x.ultimoLleno || '', x => lstFecha(x.ultimoLleno)],
-      ['Próximo (previsto)', x => x.falta ?? 999, proximo],
+      ['Próximo (previsto)', x => x.baja ? 1e6 : x.falta ?? 999, proximo],
       ['Avisos', x => x.avisos, x => avisosCelda(x.avisos), 'lst-num']
     ];
     if (_pestana === 'choferes') return [
@@ -290,6 +299,7 @@
       ['Detalle', a => a.txt, a => esc(a.txt), 'lst-texto']
     ];
   }
+  const PESTANAS = [['vehiculos', 'Por vehículo'], ['choferes', 'Por chofer'], ['tarjetas', 'Por tarjeta'], ['avisos', 'Avisos']];
   const filasPestana = () => _pestana === 'avisos' ? _res.avisos : _res[_pestana];
   const ordenInicial = { vehiculos: [2, -1], choferes: [1, -1], tarjetas: [0, 1], avisos: [0, -1] };
 
@@ -305,17 +315,26 @@
     });
   }
 
+  /** Lo que se escribe en «Buscar en la lista»: todas las palabras, en cualquier columna. */
+  function filtrarTexto(cols, filas) {
+    const q = ($('an-q') || {}).value || '';
+    if (!q.trim()) return filas;
+    const d = document.createElement('div');
+    return filas.filter(f => lstContiene(q, cols.map(c => { d.innerHTML = String(c[2](f)); return d.textContent; })));
+  }
+
   function pintarTabla() {
-    const cols = columnas(), filas = filasOrdenadas(cols), [c, dir] = _orden[_pestana] || ordenInicial[_pestana];
+    const cols = columnas(), todas = filasOrdenadas(cols), filas = filtrarTexto(cols, todas), [c, dir] = _orden[_pestana] || ordenInicial[_pestana];
+    $('an-total').innerHTML = filas.length === todas.length ? `Total <b>${todas.length}</b>` : `<b>${filas.length}</b> de ${todas.length}`;
     $('an-tabla').innerHTML = `<div class="lst-tabla"><table><thead><tr>${cols.map(([t, , , cls], i) =>
       `<th class="${cls || ''}" aria-sort="${i === c ? (dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-ord="${i}">${t}${i === c ? (dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
       <tbody>${filas.length ? filas.map((f, i) => `<tr data-i="${i}">${cols.map(([, , h, cls]) => `<td class="${cls || ''}">${h(f)}</td>`).join('')}</tr>`).join('')
-        : `<tr><td colspan="${cols.length}" class="lst-vacio">${_pestana === 'avisos' ? 'Nada que no cuadre en este periodo.' : 'Nada en este periodo.'}</td></tr>`}</tbody></table></div>`;
+        : `<tr><td colspan="${cols.length}" class="lst-vacio">${todas.length ? 'Nada de la lista coincide con lo que has escrito.' : _pestana === 'avisos' ? 'Nada que no cuadre en este periodo.' : 'Nada en este periodo.'}</td></tr>`}</tbody></table></div>`;
     $('an-tabla')._filas = filas;
   }
 
   function csv() {
-    const cols = columnas(), filas = filasOrdenadas(cols);
+    const cols = columnas(), filas = filtrarTexto(cols, filasOrdenadas(cols));
     const txt = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.trim(); };
     const linea = a => a.map(x => `"${String(x).replace(/"/g, '""')}"`).join(';');
     const contenido = '\ufeff' + [linea(cols.map(c => c[0])), ...filas.map(f => linea(cols.map(c => txt(String(c[2](f))))))].join('\r\n');
@@ -335,6 +354,7 @@
     $('an-periodo').onchange = e => ponerPeriodo(e.target.value);
     ['an-desde', 'an-hasta'].forEach(id => $(id).addEventListener('input', () => { $('an-periodo').value = 'otro'; }));
     $('an-nave').onchange = () => { $('an-vehiculo').value = ''; rellenarFiltros(); };
+    $('an-cuerpo').addEventListener('input', e => { if (e.target.id === 'an-q') pintarTabla(); });
     p.querySelector('.lst-filtros').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); buscar(); } });
     $('an-cuerpo').addEventListener('click', e => {
       const b = e.target.closest('button');

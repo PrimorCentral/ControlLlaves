@@ -7,15 +7,23 @@
 
 /* ── Filtros ── */
 .lst-filtros { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px 12px; padding: 10px 14px 12px; background: #fff; border: 1px solid #dde3ec; border-radius: 6px; flex-shrink: 0; }
-.lst-filtros label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 700; color: #4a5366; }
+.lst-filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #4a5366; }
 .lst-filtros label[hidden] { display: none; }
-.lst-filtros input, .lst-filtros select { height: 32px; min-width: 130px; max-width: 220px; box-sizing: border-box; padding: 0 8px; border: 1px solid #c3ccd9; border-radius: 5px; background: #fff; font: 600 13px 'Barlow', sans-serif; color: #0E1726; }
+.lst-filtros input, .lst-filtros select { height: 31px; min-width: 130px; max-width: 220px; box-sizing: border-box; padding: 0 9px; border: 1px solid #c9d1dc; border-radius: 3px; background: #fff; font: 500 13px 'Barlow', sans-serif; color: #0E1726; }
 .lst-filtros input::placeholder { color: #6b7585; }
 .lst-hueco { flex: 1; }
 .lst-btn { height: 32px; padding: 0 14px; border: 1px solid #c3ccd9; border-radius: 5px; background: #fff; color: #333c4d; font: 700 13px 'Barlow', sans-serif; cursor: pointer; }
 .lst-btn:hover { border-color: #1a1a2e; }
 .lst-btn.pri { border-color: #1a1a2e; background: #1a1a2e; color: #fff; }
 .lst-btn.pri:hover { background: #2f3350; }
+/* Buscar y Limpiar: botones redondos con icono, como en ITTSTOCKS */
+.lst-redondo { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; padding: 0; border: none; border-radius: 50%; color: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(10,20,40,.25); transition: filter .12s, transform .12s; }
+.lst-redondo svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.lst-redondo.buscar { background: #1592a8; }
+.lst-redondo.limpiar { background: #6b7685; }
+.lst-redondo:hover { filter: brightness(1.12); }
+.lst-redondo:active { transform: scale(.94); }
+.lst-redondo:focus-visible { outline: 2px solid #1466d8; outline-offset: 2px; }
 .lst-filtros :focus-visible { outline: 2px solid #1466d8; outline-offset: 1px; }
 
 /* ── Barra de la tabla ── */
@@ -109,6 +117,7 @@
   .lst-filtros input, .lst-filtros select { width: 100%; min-width: 0; max-width: none; height: 42px; font-size: 16px; }
   .lst-filtros .lst-hueco { display: none; }
   .lst-btn { flex: 1 1 100px; height: 42px; font-size: 14px; }
+  .lst-redondo { width: 44px; height: 44px; }
   .lst-barra { flex-wrap: wrap; gap: 8px; }
   .lst-barra .lst-hueco { flex: 1; }
   .lst-cuentas { order: 6; width: 100%; margin-left: 0; }

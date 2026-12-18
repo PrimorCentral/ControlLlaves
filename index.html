@@ -1813,29 +1813,23 @@
         onmouseover="this.style.borderColor='#e84545';this.style.color='#e84545'" onmouseout="this.style.borderColor='#2a2a4a';this.style.color='#6b7a94'">✕</button>
     </div>
 
-    <!-- FILTROS -->
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:16px 26px 0;flex-shrink:0;">
-      <input type="text" id="incid-pend-filtro-matricula" placeholder="🔎 Matrícula…"
-        style="padding:8px 12px;border:1.5px solid #e8eaf0;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:600;color:#1a1a2e;width:150px;"
-        onkeydown="if(event.key==='Enter') cargarIncidenciasPendientesModal()">
-      <input type="date" id="incid-pend-filtro-desde"
-        style="padding:8px 10px;border:1.5px solid #e8eaf0;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:600;color:#1a1a2e;">
-      <span style="font-size:11px;color:#8899aa;font-weight:700;">a</span>
-      <input type="date" id="incid-pend-filtro-hasta"
-        style="padding:8px 10px;border:1.5px solid #e8eaf0;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:600;color:#1a1a2e;">
-      <button onclick="cargarIncidenciasPendientesModal()"
-        style="padding:8px 16px;background:#1a1a2e;color:#fff;border:none;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:800;cursor:pointer;">🔍 Filtrar</button>
-      <button onclick="limpiarFiltroIncidenciasPendientesModal()"
-        style="padding:8px 14px;background:#f4f5f8;color:#556;border:none;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:800;cursor:pointer;">✕ Limpiar</button>
-      <div style="flex:1"></div>
-      <button id="btn-imprimir-incid" onclick="imprimirIncidenciasActivas()"
-        style="padding:8px 16px;background:#1a1a2e;color:#fff;border:1.5px solid #1a1a2e;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">🖨️ Imprimir listado</button>
-      <button id="btn-toggle-incid-resueltas" onclick="toggleIncidenciasResueltasModal()"
-        style="padding:8px 16px;background:#eafaf1;color:#1a6635;border:1.5px solid #a9dfbf;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">📋 Ver incidencias resueltas</button>
+    <!-- FILTROS (js/incidencias-lista.js) -->
+    <div class="lst-filtros inc-filtros">
+      <label>Matrícula<input type="text" id="incid-pend-filtro-matricula" placeholder="Matrícula" autocomplete="off" onkeydown="if(event.key==='Enter') cargarIncidenciasPendientesModal()"></label>
+      <label>Fecha inicio<input type="date" id="incid-pend-filtro-desde"></label>
+      <label>Fecha final<input type="date" id="incid-pend-filtro-hasta"></label>
+      <label>Ver<select id="incid-pend-ver"><option value="activas">Activas</option><option value="resueltas">Resueltas</option></select></label>
+      <label>Tipo<select id="incid-pend-tipo"><option value="">Todos</option><option value="averia">Averías</option><option value="accidente">Accidentes</option><option value="revision">Revisiones</option><option value="otro">Otros</option><option value="sin">Sin tipo</option></select></label>
+      <label id="incid-pend-estado-lbl">Estado<select id="incid-pend-estado"><option value="">Todas</option><option value="sin">Sin gestionar</option><option value="taller">En reparación</option></select></label>
+      <span class="lst-hueco"></span>
+      <button type="button" class="lst-redondo limpiar" onclick="limpiarFiltroIncidenciasPendientesModal()" title="Limpiar los filtros" aria-label="Limpiar los filtros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13l-5 6v6l-3 2v-8z"/><path d="M16 14l5 5M21 14l-5 5"/></svg></button>
+      <button type="button" class="lst-redondo buscar" onclick="cargarIncidenciasPendientesModal()" title="Buscar" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+      <button id="btn-imprimir-incid" hidden onclick="imprimirIncidenciasActivas()">Imprimir listado</button>
+      <button id="btn-toggle-incid-resueltas" hidden onclick="toggleIncidenciasResueltasModal()">Ver incidencias resueltas</button>
     </div>
 
     <!-- LISTA -->
-    <div id="incidencias-pendientes-lista" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;min-height:0;padding:16px 26px 20px;">
+    <div id="incidencias-pendientes-lista" class="inc-lista">
       <div style="text-align:center;padding:40px;color:#8899aa;font-size:13px">⏳ Cargando datos un momento por favor…</div>
     </div>
 
@@ -2468,6 +2462,7 @@
 <script src="js/analisis-incidencias.js"></script>
 <script src="js/analisis-factura.js"></script>
 <script src="js/analisis-acciones.js"></script>
+<script src="js/incidencias-lista.js"></script>
 <script src="js/nave.js"></script>
 </body>
 </html>

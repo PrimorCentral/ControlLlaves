@@ -58,7 +58,7 @@
   /** De las líneas, la cabecera de la factura y los cobros del extracto. */
   function leerFactura(lineas) {
     const sin = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
-    const cab = { numero: '', fecha: '', hasta: '', total: null, descuento: null };
+    const cab = { numero: '', fecha: '', hasta: '', total: null, descuento: null, subtotal: null };
     const cobros = [];
     let pan = null;
     lineas.forEach(l => {
@@ -66,6 +66,7 @@
       let m;
       if (!cab.numero && (m = /\b(BA\d{10,})\s+(\d{2}-\d{2}-\d{4})/.exec(s))) { cab.numero = m[1]; cab.fecha = m[2]; }
       if (!cab.hasta && (m = /(?:RECIBIDAS|EXTRACTO) HASTA:?\s*(\d{2}-\d{2}-\d{4})/i.exec(s))) cab.hasta = m[1];
+      if (cab.subtotal == null && (m = /^SUBTOTAL\s+([\d.]+,\d{2})$/.exec(s))) cab.subtotal = num(m[1]);
       if (cab.total == null && (m = /TOTAL DOCUMENTO\s+EUR\s+([\d.]+,\d{2})/.exec(s))) cab.total = num(m[1]);
       if (cab.descuento == null && (m = /^DESCUENTO\s+[\d,]+\s+(-[\d.]+,\d{2})/.exec(s))) cab.descuento = num(m[1]);
       if (/^TOTAL\b/.test(s)) return;
@@ -84,7 +85,10 @@
       if (antes.length === 6) km = num(antes.shift());
       if (antes.length < 5) return;
       const totalLinea = despues.filter(esNum)[1];
-      cobros.push({ pan, establecimiento: m[1].trim(), fecha: iso(m[2]), hora: m[3], concepto, km, litros: num(antes[0]),
+      // Anulación (devolución): la gasolinera la pone con el mismo importe en positivo, pero el
+      // descuento en positivo y el total en negativo
+      const anulacion = totalLinea != null && num(totalLinea) < 0;
+      cobros.push({ anulacion, pan, establecimiento: m[1].trim(), fecha: iso(m[2]), hora: m[3], concepto, km, litros: num(antes[0]),
         importe: num(antes[2]), total: totalLinea != null ? num(totalLinea) : null });
     });
     return { cab, cobros };
@@ -112,9 +116,17 @@
   function cruzar(factura, app) {
     const fechas = factura.cobros.map(c => c.fecha).sort();
     const desde = fechas[0], hasta = fechas[fechas.length - 1];
+    // Las anulaciones se quitan junto con el cobro que anulan (misma tarjeta, día, litros e importe)
+    const anuladas = [];
+    const cobros = factura.cobros.filter(c => !c.anulacion);
+    factura.cobros.filter(c => c.anulacion).forEach(a => {
+      const i = cobros.map((c, j) => [c, j]).filter(([c]) => c.pan === a.pan && c.fecha === a.fecha && c.litros === a.litros && Math.abs(c.importe - a.importe) < 0.005 && c.hora <= a.hora).map(([, j]) => j).pop();
+      if (i != null) anuladas.push({ cobro: cobros.splice(i, 1)[0], anulacion: a });
+      else cobros.push({ ...a, importe: -a.importe, concepto: a.concepto + ' (ANULACIÓN)' });
+    });
     // Un repostaje = las líneas de la misma tarjeta a la misma hora
     const ops = [];
-    factura.cobros.forEach(c => {
+    cobros.forEach(c => {
       let o = ops.find(o => o.pan === c.pan && o.fecha === c.fecha && o.hora === c.hora);
       if (!o) ops.push(o = { pan: c.pan, fecha: c.fecha, hora: c.hora, lineas: [], km: null });
       o.lineas.push(c);
@@ -171,6 +183,8 @@
     ops.forEach(o => {
       if (!o.r) o.estado = 'sinapp';
       o.notas = [];
+      o.info = anuladas.filter(x => x.anulacion.pan === o.pan && x.anulacion.fecha === o.fecha && x.anulacion.hora === o.hora)
+        .map(x => `La gasolinera anuló un cobro de ${eur(x.cobro.importe)} de las ${x.cobro.hora} y cobró de nuevo`);
       if (o.estado === 'importe') {
         const d = o.importe - imp(o.r);
         if (o.adblue && Math.abs(imp(o.r) - (o.importe - o.adblue)) <= TOLERANCIA) o.notas.push(`El ticket es gasoil ${eur(o.importe - o.adblue)} + AdBlue ${eur(o.adblue)} = ${eur(o.importe)}; en la app se apuntó solo lo del gasoil`);
@@ -194,7 +208,8 @@
 
     const sumaFactura = ops.reduce((s, o) => s + o.importe, 0);
     const sumaApp = reps.filter(r => codigos.has(r.num_tarjeta)).reduce((s, r) => s + (imp(r) || 0), 0);
-    return { cab: factura.cab, desde, hasta, ops, tarjetas, sinCobrar, sumaFactura, sumaApp,
+    return { cab: factura.cab, desde, hasta, ops, tarjetas, sinCobrar, sumaFactura, sumaApp, anuladas,
+      leidaMal: factura.cab.subtotal != null && Math.abs(sumaFactura - factura.cab.subtotal) > 0.05,
       totalLineas: factura.cobros.reduce((s, c) => s + (c.total || 0), 0) };
   }
 
@@ -234,6 +249,7 @@
         ${c.descuento != null ? `<div><span>Descuento</span><b>${eur(c.descuento)}</b></div>` : ''}
         <div class="af-veredicto ${raro ? 'mal' : 'ok'}">${raro ? `⚠ Hay ${raro} cosa${raro === 1 ? '' : 's'} que mirar` : '✓ Todo cuadra con la app'}</div>
       </div>
+      ${r.leidaMal ? `<div class="af-nota af-mal">Ojo: la suma de los cobros leídos (${eur(r.sumaFactura)}) no coincide con el subtotal de la factura (${eur(c.subtotal)}). Puede que el PDF no se haya leído bien.</div>` : ''}
       ${sinAlta.map(t => `<div class="af-nota">${t.deducida
         ? `La tarjeta que acaba en <b>${fin4(t.pan)}</b> no tiene su número en Tarjetas gasoil. Por los repostajes es la <b>Tarjeta ${esc(t.codigo)}</b> (${t.votos} de ${t.total} cobros cuadran)${t.otroNumero ? `, que ahora tiene guardado otro número (acaba en ${fin4(t.otroNumero)})` : ''}.
            ${tienePermiso('panel_tarjetas') && t.tarjeta ? `<button type="button" class="lst-btn" data-guardar-pan="${esc(t.pan)}">Guardar este número en la Tarjeta ${esc(t.codigo)}</button>` : ''}`
@@ -289,7 +305,7 @@
       ['Chofer', f => f.r ? f.r.usuario_chofer || '' : '', f => esc(f.r ? f.r.usuario_chofer || '—' : '—'), 'lst-nom'],
       ['Entrega en la app', f => f.r ? f.r.hora_entrega || '' : '', f => f.r ? [lstHora(f.r.hora_entrega), lstHora(f.r.hora_devolucion)].filter(Boolean).join(' – ') : '—'],
       ['Nº ticket', f => f.r ? f.r.ticket_ref || '' : '', f => esc(f.r ? f.r.ticket_ref || '—' : '—')],
-      ['Qué pasa', f => f.estado, f => lstPunto(...ESTADO[f.estado]) + (f.notas.length ? `<div class="af-notas">${f.notas.map(esc).join('<br>')}</div>` : ''), 'lst-texto']
+      ['Qué pasa', f => f.estado, f => lstPunto(...ESTADO[f.estado]) + ([...f.notas, ...(f.info || [])].length ? `<div class="af-notas">${[...f.notas, ...(f.info || [])].map(esc).join('<br>')}</div>` : ''), 'lst-texto']
     ];
   }
   const ordenInicial = { raro: [0, 1], ok: [0, 1], todo: [0, 1], tarjetas: [0, 1] };
@@ -457,7 +473,7 @@
       ['Vehículo', 20, f => f.r ? f.r.matricula : '-'],
       ['Chofer', 30, f => f.r ? f.r.usuario_chofer || '-' : '-'],
       ['Nº ticket', 16, f => f.r ? f.r.ticket_ref || '-' : '-'],
-      ['Qué pasa', 60, f => ESTADO[f.estado][1] + (f.notas.length ? '. ' + f.notas.join('. ') : ''), null, f => ESTADO[f.estado][0] === 'mal' ? ROJO : NARANJA]
+      ['Qué pasa', 60, f => ESTADO[f.estado][1] + ([...f.notas, ...(f.info || [])].length ? '. ' + [...f.notas, ...(f.info || [])].join('. ') : ''), null, f => ESTADO[f.estado][0] === 'mal' ? ROJO : NARANJA]
     ], lista);
 
     // Pie en todas las páginas

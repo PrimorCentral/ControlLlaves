@@ -306,8 +306,12 @@ function detenerSync() {
   document.removeEventListener('visibilitychange', _onVisibilityChange);
 }
 
-function _onVisibilityChange() {
-  if (!document.hidden) syncSilencioso(); // vuelve el foco → sincronizar ya
+async function _onVisibilityChange() {
+  if (document.hidden) return;
+  // Vuelve el foco: primero se mira que la sesión siga viva (con la app oculta no se
+  // alarga) y luego se sincroniza
+  await enviarHeartbeat();
+  if (usuarioActual) syncSilencioso();
 }
 
 let _syncCiclo = 0; // contador de ciclos para sincronizar flota cada N ciclos
@@ -445,6 +449,7 @@ function ocultarErrorCarga() {
 // condición de carrera de tener dos llamadas independientes a mostrarErrorCarga/
 // ocultarErrorCarga pisándose entre sí, y reintenta solo lo que haya fallado.
 function mostrarErrorCargaFlotaConductores(faltaFlota, faltaConductores) {
+  if (!usuarioActual) return;   // p. ej. la sesión había caducado: ya está en la pantalla de entrada
   let detalle;
   if (faltaFlota && faltaConductores) {
     detalle = 'No se pudo cargar la flota de vehículos ni la lista de conductores. Comprueba tu conexión e inténtalo de nuevo.';
@@ -511,6 +516,7 @@ async function cargarFlotaDesdeSheets(mostrarError = true) {
       if (mostrarError) ocultarErrorCarga();
       return true;
     } else {
+      if (await sesionPerdida()) return false;
       if (mostrarError) mostrarErrorCarga('No se pudo cargar la flota', 'La hoja "Vehiculos" está vacía o no respondió correctamente.', cargarFlotaDesdeSheets);
       return false;
     }
@@ -561,6 +567,7 @@ async function cargarConductoresDesdeSheets(mostrarError = true) {
       if (mostrarError) ocultarErrorCarga();
       return true;
     } else {
+      if (await sesionPerdida()) return false;
       if (mostrarError) mostrarErrorCarga('No se pudo cargar conductores', 'La hoja "Conductores" está vacía o no respondió correctamente.', cargarConductoresDesdeSheets);
       return false;
     }

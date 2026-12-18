@@ -1795,9 +1795,12 @@ async function imprimirCuadrante() {
   // ════════════════════════════════════════════════════════════════════════════
 // CERRAR PESTAÑA — cerrar sesión automáticamente
 // ════════════════════════════════════════════════════════════════════════════
+// La sesión se cierra en el servidor cuando de verdad se sale (pagehide), no al
+// preguntar «¿Desea salir?»: si se pulsaba «Cancelar», la app seguía abierta pero
+// ya sin sesión, y dejaba de cargar la flota.
+window.addEventListener('pagehide', e => { if (usuarioActual && !e.persisted) enviarDesconexion(); });
 window.addEventListener('beforeunload', e => {
   if (usuarioActual) {
-    enviarDesconexion();
     // Recarga hecha por la propia app (actualización a una versión nueva):
     // sin la pregunta «¿Desea salir de la aplicación?»
     if (window._recargaSinAviso) return;

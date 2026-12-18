@@ -75,9 +75,9 @@ function cerrarAdmin() {
 let _heartbeatInterval = null;
 
 /** Envía un heartbeat en Supabase para registrar que este usuario sigue activo */
-async function enviarHeartbeat() {
+async function enviarHeartbeat(aunqueOculta) {
   if (!API_URL || !usuarioActual) return;
-  if (document.hidden) return;
+  if (document.hidden && !aunqueOculta) return;
   try {
     const _appVersion = document.querySelector('meta[name="app-version"]')?.getAttribute('content') || '—';
     const params = new URLSearchParams({
@@ -92,8 +92,9 @@ async function enviarHeartbeat() {
     if (j.sesionPerdida) {
       // La han cerrado desde Usuarios (inactivo, contraseña cambiada, eliminado) o ha caducado
       _cerrarSesionInterno();
+      ocultarErrorCarga();
       const errEl = document.getElementById('mlr-error');
-      errEl.textContent = 'Tu sesión se ha cerrado. Vuelve a entrar.';
+      errEl.textContent = 'Tu sesión se ha cerrado (12 horas sin usar la app, o la han cerrado desde Usuarios). Vuelve a entrar.';
       errEl.style.display = 'block';
     } else if (j.sesion && JSON.stringify([j.sesion.admin, j.sesion.permisos]) !== JSON.stringify([usuarioActual.admin, usuarioActual.permisos])) {
       // Le han cambiado los permisos: se aplican sin tener que volver a entrar
@@ -105,6 +106,17 @@ async function enviarHeartbeat() {
   } catch(e) {
     // silencioso — no interrumpir la app si falla
   }
+}
+
+/**
+ * Si una carga llega vacía, puede ser que la sesión haya caducado (12 horas sin latido,
+ * p. ej. el equipo toda la noche con la app minimizada): el servidor ya no enseña nada.
+ * Lo comprueba y, si es así, lleva a la pantalla de entrada en vez de enseñar un error.
+ */
+async function sesionPerdida() {
+  if (!usuarioActual || typeof _flotaLlave === 'undefined' || !_flotaLlave) return false;
+  await enviarHeartbeat(true);
+  return !usuarioActual;
 }
 
 /** Marca al usuario como desconectado en Supabase */

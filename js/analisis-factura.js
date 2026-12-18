@@ -20,7 +20,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const TOLERANCIA = 0.02, MARGEN_MIN = 180;
-  let _res = null, _pestana = 'raro', _estado = null;   // _estado: solo ese tipo (al pinchar una cifra)
+  let _res = null, _factura = null, _filas = [], _pestana = 'raro', _estado = null;   // _estado: solo ese tipo (al pinchar una cifra)
   const _orden = {};
 
   const eur = (v, d = 2) => v == null || isNaN(v) ? '—' : v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' }) + ' €';
@@ -328,10 +328,12 @@
   function pintarTabla() {
     const cols = columnas(), todas = ordenadas(cols), filas = filtrarTexto(cols, todas), [c, dir] = _orden[_pestana] || ordenInicial[_pestana];
     $('af-total').innerHTML = filas.length === todas.length ? `Total <b>${todas.length}</b>` : `<b>${filas.length}</b> de ${todas.length}`;
-    $('af-tabla').innerHTML = `<div class="lst-tabla"><table><thead><tr>${cols.map(([t, , , cls], i) =>
+    const conMenu = _pestana !== 'tarjetas';
+    _filas = filas;
+    $('af-tabla').innerHTML = `<div class="lst-tabla"><table><thead><tr>${conMenu ? '<th class="lst-m"></th>' : ''}${cols.map(([t, , , cls], i) =>
       `<th class="${cls || ''}" aria-sort="${i === c ? (dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-ord="${i}">${t}${i === c ? (dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
-      <tbody>${filas.length ? filas.map(f => `<tr>${cols.map(([, , h, cls]) => `<td class="${cls || ''}">${h(f)}</td>`).join('')}</tr>`).join('')
-        : `<tr><td colspan="${cols.length}" class="lst-vacio">${todas.length ? 'Nada de la lista coincide con lo que has escrito.' : _pestana === 'raro' ? 'Todo cuadra: cada cobro de la factura está apuntado en la app con el mismo importe.' : 'Nada.'}</td></tr>`}</tbody></table></div>`;
+      <tbody>${filas.length ? filas.map((f, i) => `<tr data-i="${i}">${conMenu ? '<td class="lst-m"><button type="button" class="lst-menu" aria-label="Menú de la fila" aria-haspopup="menu"><i></i><i></i><i></i></button></td>' : ''}${cols.map(([, , h, cls]) => `<td class="${cls || ''}">${h(f)}</td>`).join('')}</tr>`).join('')
+        : `<tr><td colspan="${cols.length + (conMenu ? 1 : 0)}" class="lst-vacio">${todas.length ? 'Nada de la lista coincide con lo que has escrito.' : _pestana === 'raro' ? 'Todo cuadra: cada cobro de la factura está apuntado en la app con el mismo importe.' : 'Nada.'}</td></tr>`}</tbody></table></div>`;
   }
   function csv() {
     const cols = columnas(), filas = filtrarTexto(cols, ordenadas(cols));
@@ -343,6 +345,128 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
+
+  // ── Menú de cada fila (☰) ──────────────────────────────────────────────────
+  function opcionesFila(f) {
+    if (!f) return [];
+    const r = f.r, ops = [];
+    if (f.estado === 'importe' && tienePermiso('gasoil_manual'))
+      ops.push({ txt: `Corregir el importe (en la factura: ${eur(f.importe)})`, hacer: () => abrirCorregir(f) });
+    if (f.estado === 'sinapp' && tienePermiso('gasoil_manual'))
+      ops.push({ txt: 'Registrar el repostaje (como ticket antiguo)', hacer: () => registrarDesdeFactura(f) });
+    if (r) ops.push({ txt: 'Ver el repostaje (justificante PDF)', hacer: () => verJustificante(r) });
+    if (r) { const ir = irAVehiculo(r.matricula); if (ir) ops.push({ txt: 'Ver la ficha del vehículo', hacer: ir }); }
+    if (f.tipo === 'op') ops.push({ txt: 'Ver los cobros de la factura de ese día con esa tarjeta', hacer: () => verCobrosDelDia(f) });
+    if (r && r.ticket_ref) ops.push({ txt: 'Copiar el nº de ticket', hacer: () => copiar(r.ticket_ref) });
+    return ops;
+  }
+  async function verJustificante(r) {
+    const { data, error } = await sb.from('repostajes').select('*').eq('id', r.id).maybeSingle();
+    if (error || !data) { mostrarToast('No se pudo cargar el repostaje' + (error ? ': ' + error.message : ''), 'error'); return; }
+    generarPDFRepostajeDirecto(data);
+  }
+  function verCobrosDelDia(f) {
+    const lineas = (_factura ? _factura.cobros : []).filter(c => c.pan === f.pan && c.fecha === f.fecha);
+    abrirDetalle(`Factura ${_res.cab.numero || ''} · ${lstFecha(f.fecha)}`, `Cobros con la tarjeta ${f.tarjeta || fin4(f.pan)}`, [
+      ['Hora', c => esc(c.hora)], ['Gasolinera', c => esc(c.establecimiento)], ['Producto', c => esc(c.concepto) + (c.anulacion ? ' <b class="lst-mal">(ANULACIÓN)</b>' : '')],
+      ['Km', c => c.km ? c.km.toLocaleString('es-ES', { useGrouping: 'always' }) : '—', 'lst-num'],
+      ['Litros', c => c.litros.toLocaleString('es-ES', { maximumFractionDigits: 2 }), 'lst-num'],
+      ['Importe ticket', c => eur(c.importe), 'lst-num'], ['A pagar (con dto.)', c => eur(c.total), 'lst-num']
+    ], lineas);
+  }
+  function copiar(t) {
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => mostrarToast('✓ Copiado: ' + t, 'success'), () => mostrarToast(t, 'info'));
+  }
+  /** Vuelve a cruzar la factura con lo que haya ahora en la app (tras corregir o registrar). */
+  async function recomprobar() {
+    if (!_factura) return;
+    const fechas = _factura.cobros.map(c => c.fecha).sort();
+    try {
+      const app = await datosApp(fechas[0], fechas[fechas.length - 1]);
+      _res = cruzar(_factura, app);
+      if (_estado && !filasDe(_pestana).length) _estado = null;
+      if ($('tab-panel-anfactura').classList.contains('active') || $('af-cuerpo').childElementCount) pintar();
+    } catch (e) { mostrarToast('No se pudo volver a comprobar: ' + e.message, 'error'); }
+  }
+
+  // Corregir el importe: una ventanita con el importe de la factura ya puesto
+  let _corrigiendo = null;
+  function cerrarCorregir() { const m = $('af-corregir'); if (m) m.remove(); _corrigiendo = null; }
+  function abrirCorregir(f) {
+    cerrarCorregir();
+    _corrigiendo = f;
+    const r = f.r, ant = parseFloat(r.ticket_importe);
+    const m = document.createElement('div');
+    m.id = 'af-corregir';
+    m.className = 'af-modal';
+    m.innerHTML = `<div class="af-modal-caja" role="dialog" aria-modal="true" aria-labelledby="af-corregir-t">
+      <h3 id="af-corregir-t">Corregir el importe del ticket</h3>
+      <dl class="af-modal-datos">
+        <dt>Vehículo</dt><dd>${esc(r.matricula)}</dd>
+        <dt>Fecha</dt><dd>${lstFecha(r.fecha)} · entrega ${lstHora(r.hora_entrega) || '—'}</dd>
+        <dt>Chofer</dt><dd>${esc(r.usuario_chofer || '—')}</dd>
+        <dt>Nº ticket</dt><dd>${esc(r.ticket_ref || '—')}</dd>
+        <dt>Apuntado</dt><dd>${eur(ant)}</dd>
+        <dt>En la factura</dt><dd><b>${eur(f.importe)}</b>${f.adblue ? ` <small>(gasoil ${eur(f.importe - f.adblue)} + AdBlue ${eur(f.adblue)})</small>` : ''}</dd>
+      </dl>
+      <label class="af-modal-campo">Importe correcto (€)<input type="number" id="af-corregir-importe" step="0.01" min="0" inputmode="decimal" value="${f.importe.toFixed(2)}"></label>
+      <p class="af-modal-error" id="af-corregir-error" role="alert"></p>
+      <div class="af-modal-pie">
+        <button type="button" class="lst-btn" data-cancelar>Cancelar</button>
+        <button type="button" class="lst-btn pri" data-guardar>Guardar</button>
+      </div></div>`;
+    document.body.appendChild(m);
+    const inp = $('af-corregir-importe');
+    inp.focus(); inp.select();
+    m.querySelector('[data-cancelar]').onclick = cerrarCorregir;
+    m.querySelector('[data-guardar]').onclick = guardarCorregir;
+    m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); cerrarCorregir(); } if (e.key === 'Enter' && e.target === inp) guardarCorregir(); });
+  }
+  async function guardarCorregir() {
+    const f = _corrigiendo;
+    if (!f) return;
+    const v = parseFloat(String($('af-corregir-importe').value).replace(',', '.'));
+    const err = importeTicketError(v, true);
+    if (err) { $('af-corregir-error').textContent = err; $('af-corregir-importe').focus(); return; }
+    const r = f.r, ant = parseFloat(r.ticket_importe);
+    if (Math.abs(v - ant) < 0.005) { cerrarCorregir(); return; }
+    const b = $('af-corregir').querySelector('[data-guardar]');
+    b.disabled = true; b.textContent = 'Guardando…';
+    const { error } = await sb.from('repostajes').update({ ticket_importe: Math.round(v * 100) / 100 }).eq('id', r.id);
+    if (error) { b.disabled = false; b.textContent = 'Guardar'; $('af-corregir-error').textContent = 'No se pudo guardar: ' + error.message; return; }
+    registrarAccion('REPOSTAJE', 'Corregir importe del ticket', `${r.matricula} · ${r.fecha} · ticket ${r.ticket_ref || '—'} · ${eur(ant)} → ${eur(v)} (factura ${_res.cab.numero || ''})`);
+    cerrarCorregir();
+    mostrarToast(`✓ Importe corregido: ${eur(v)}`, 'success');
+    await recomprobar();
+  }
+
+  // Registrar un cobro que no está en la app: el formulario de «ticket antiguo» con lo que dice la factura
+  let _registrando = null;
+  async function registrarDesdeFactura(f) {
+    _registrando = f;
+    await abrirModalRegistroManual();
+    if (!document.getElementById('modal-registro-manual').classList.contains('open')) { _registrando = null; return; }
+    const poner = (id, v) => { const el = document.getElementById(id); if (el && v != null && v !== '') { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } };
+    poner('manual-repo-fecha', f.fecha);
+    poner('manual-repo-tarjeta', f.tarjeta || '');
+    poner('manual-repo-importe', f.importe.toFixed(2));
+    poner('manual-hora-entrega', f.hora);
+    poner('manual-hora-devolucion', f.hora);
+    if (f.km) poner('manual-repo-km', String(Math.round(f.km)));
+    mostrarToast('Datos de la factura puestos. Completa el vehículo, el chofer y quién entrega.', 'info');
+    setTimeout(() => { const m = document.getElementById('manual-repo-matricula'); if (m) m.focus(); }, 150);
+  }
+  // Al guardar el ticket antiguo (o cerrarlo), se vuelve a comprobar la factura
+  addEventListener('load', () => {
+    const guardar = window.guardarRegistroManual;
+    if (typeof guardar !== 'function') return;
+    window.guardarRegistroManual = async function (...a) {
+      const r = await guardar.apply(this, a);
+      const m = document.getElementById('modal-registro-manual');
+      if (_registrando && m && !m.classList.contains('open')) { _registrando = null; await recomprobar(); }
+      return r;
+    };
+  });
 
   // ── Resumen en PDF (jsPDF, como el resto de PDF de la app) ─────────────────
   function pdf() {
@@ -503,6 +627,7 @@
       if (!factura.cobros.length) { $('af-cuerpo').innerHTML = '<div class="an-aviso">No encuentro los cobros en este PDF. ¿Es la factura de Moeve con su extracto?</div>' + blanco(); return; }
       const fechas = factura.cobros.map(c => c.fecha).sort();
       const app = await datosApp(fechas[0], fechas[fechas.length - 1]);
+      _factura = factura;
       _res = cruzar(factura, app);
       _pestana = 'raro'; _estado = null;
       pintar();
@@ -533,7 +658,7 @@
     if (!p) return;
     const inp = $('af-archivo');
     inp.onchange = () => { comprobar(inp.files[0]); inp.value = ''; };
-    $('af-limpiar').onclick = () => { _res = null; _estado = null; $('af-nombre').textContent = 'Ninguna'; $('af-cuerpo').innerHTML = blanco(); };
+    $('af-limpiar').onclick = () => { _res = null; _factura = null; _estado = null; $('af-nombre').textContent = 'Ninguna'; $('af-cuerpo').innerHTML = blanco(); };
     $('af-cuerpo').addEventListener('dragover', e => { e.preventDefault(); $('af-cuerpo').classList.add('af-encima'); });
     $('af-cuerpo').addEventListener('dragleave', () => $('af-cuerpo').classList.remove('af-encima'));
     $('af-cuerpo').addEventListener('drop', e => { e.preventDefault(); $('af-cuerpo').classList.remove('af-encima'); comprobar(e.dataTransfer.files[0]); });
@@ -541,6 +666,7 @@
     $('af-cuerpo').addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b || !_res) return;
+      if (b.classList.contains('lst-menu')) { const tr = b.closest('tr'); abrirMenu(b, tr, opcionesFila(_filas[+tr.dataset.i])); return; }
       if ('quitarEstado' in b.dataset) { _estado = null; pintar(); return; }
       if (b.dataset.pest || b.dataset.irPest) {
         const misma = b.dataset.irPest && b.dataset.irPest === _pestana && (b.dataset.irEstado || null) === _estado;
@@ -562,7 +688,7 @@
   }
 
   window.analisisFacturaAbrir = function () { if (_res) pintar(); else $('af-cuerpo').innerHTML = blanco(); };
-  window.analisisFacturaOlvidar = function () { _res = null; _estado = null; if ($('af-cuerpo')) { $('af-cuerpo').innerHTML = ''; $('af-nombre').textContent = 'Ninguna'; } };
+  window.analisisFacturaOlvidar = function () { _res = null; _factura = null; _estado = null; cerrarCorregir(); if ($('af-cuerpo')) { $('af-cuerpo').innerHTML = ''; $('af-nombre').textContent = 'Ninguna'; } };
   // Para las pruebas: leer el texto ya sacado del PDF
   window._afLeerFactura = leerFactura;
 

@@ -1,0 +1,371 @@
+// ════════════════════════════════════════════════════════════════════════════
+// FLOTA PRIMOR · js/analisis-repostajes.js — Análisis › Repostajes
+// ════════════════════════════════════════════════════════════════════════════
+// Con los repostajes ya apuntados (tabla repostajes) saca:
+//  · Cifras del periodo: gasto, ticket medio, km, coste por 100 km, cada cuántos días…
+//  · Gasto por mes y por día de la semana.
+//  · Por vehículo, por chofer y por tarjeta (tablas que se ordenan pulsando la cabecera).
+//  · Avisos: cosas que no cuadran (km hacia atrás, importes raros, repostar con el
+//    depósito medio lleno, pocos o demasiados km desde el anterior, tarjeta mucho rato fuera…).
+// Los intervalos (días y km desde el anterior) se calculan con el repostaje anterior del
+// mismo vehículo, aunque sea de antes del periodo: por eso se piden 90 días más.
+// No hay litros, así que el consumo se da en euros: coste por 100 km.
+// Lo que no se puede saber bien (importe absurdo, km hacia atrás) no cuenta en las cuentas.
+// No busca solo: hay que pulsar «Buscar», como las listas.
+// ════════════════════════════════════════════════════════════════════════════
+(function () {
+  const $ = id => document.getElementById(id);
+  const IMPORTE_MAX = 1000;          // más que esto en un ticket es un error al escribirlo
+  const TARJETA_MUCHO = 180;         // minutos con la tarjeta fuera (3 h)
+  const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+  const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+  let _res = null;                   // resultado de la última búsqueda
+  let _pestana = 'vehiculos';
+  const _orden = {};                 // { pestaña: [columna, 1 | -1] }
+
+  // ── Utilidades ────────────────────────────────────────────────────────────
+  const iso = d => d.toLocaleDateString('sv');
+  const dia = s => new Date(s + 'T12:00:00');
+  const difDias = (a, b) => Math.round((dia(a) - dia(b)) / 864e5);
+  const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : null; };
+  const media = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+  const mediana = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const eur = (v, dec = 0) => v == null ? '—' : v.toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + ' €';
+  const ent = v => v == null ? '—' : Math.round(v).toLocaleString('es-ES');
+  const dec1 = v => v == null ? '—' : v.toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  const mins = v => v == null ? '—' : v < 60 ? Math.round(v) + ' min' : Math.floor(v / 60) + ' h ' + String(Math.round(v % 60)).padStart(2, '0');
+  const minutosEntre = (a, b) => { const x = /^(\d+):(\d+)/.exec(a || ''), y = /^(\d+):(\d+)/.exec(b || ''); if (!x || !y) return null; const m = (+y[1] * 60 + +y[2]) - (+x[1] * 60 + +x[2]); return m >= 0 ? m : null; };
+
+  // ── Filtros ───────────────────────────────────────────────────────────────
+  function ponerPeriodo(p) {
+    const h = new Date(), d = new Date();
+    if (p === 'mes') d.setMonth(d.getMonth() - 1);
+    else if (p === '3m') d.setMonth(d.getMonth() - 3);
+    else if (p === '6m') d.setMonth(d.getMonth() - 6);
+    else if (p === 'ano') d.setMonth(0, 1);
+    else return;
+    $('an-desde').value = iso(d);
+    $('an-hasta').value = iso(h);
+  }
+  function rellenarFiltros() {
+    const grupos = gruposVisibles().filter(g => g.vehiculos.length);
+    lstOpciones('an-nave', 'Todas', grupos.map(g => g.nombre));
+    const nave = $('an-nave').value;
+    lstOpciones('an-vehiculo', 'Todos', grupos.filter(g => !nave || g.nombre === nave).flatMap(g => g.vehiculos.filter(v => !v.archivado).map(v => v.matricula)).sort());
+    $('an-vehiculo').closest('label').hidden = false;
+  }
+  function filtrosInicio() {
+    $('an-periodo').value = '3m';
+    ponerPeriodo('3m');
+    $('an-nave').value = '';
+    $('an-vehiculo').value = '';
+  }
+
+  // ── Datos ─────────────────────────────────────────────────────────────────
+  async function pedir(desde, hasta) {
+    const filas = [];
+    for (let i = 0; ; i += 1000) {
+      const { data, error } = await sb.from('repostajes')
+        .select('id, fecha, matricula, usuario_chofer, kilometraje, num_tarjeta, hora_entrega, hora_devolucion, gasoil_antes, adblue_antes, ticket_importe, sin_repostar, estado')
+        .gte('fecha', desde).lte('fecha', hasta).order('fecha').order('hora_entrega').range(i, i + 999);
+      if (error) throw new Error(error.message);
+      filas.push(...(data || []));
+      if (!data || data.length < 1000) return filas;
+    }
+  }
+
+  async function buscar() {
+    const desde = $('an-desde').value, hasta = $('an-hasta').value;
+    if (!desde || !hasta || desde > hasta) { mostrarToast('Pon bien las fechas: «Desde» no puede ser después de «Hasta».', 'error'); return; }
+    const antes = new Date(dia(desde)); antes.setDate(antes.getDate() - 90);
+    $('an-cuerpo').innerHTML = '<div class="an-aviso">Buscando…</div>';
+    let filas;
+    try { filas = await pedir(iso(antes), hasta); }
+    catch (e) {
+      $('an-cuerpo').innerHTML = `<div class="an-aviso">${consultaRecienCancelada() ? 'Búsqueda cancelada. Pulsa «Buscar» para volver a intentarlo.' : 'No se pudieron cargar los repostajes: ' + esc(e.message)}</div>`;
+      return;
+    }
+    const nave = $('an-nave').value, veh = $('an-vehiculo').value;
+    const vale = m => puedeVerVehiculo(m) && (!nave || _registroGrupoActual(m) === nave) && (!veh || m === veh);
+    _res = calcular(filas.filter(r => r.estado === 'COMPLETADO' && vale(r.matricula)), desde, hasta);
+    pintar();
+  }
+
+  // ── Cálculos ──────────────────────────────────────────────────────────────
+  function calcular(todas, desde, hasta) {
+    const porVeh = {};
+    todas.forEach(r => (porVeh[r.matricula] = porVeh[r.matricula] || []).push(r));
+    const reps = [], avisos = [];
+    Object.values(porVeh).forEach(lista => {
+      let ant = null;
+      lista.forEach(r => {
+        const e = { ...r, km: num(r.kilometraje), imp: num(r.ticket_importe), dep: num(r.gasoil_antes), fuera: minutosEntre(r.hora_entrega, r.hora_devolucion), nave: _registroGrupoActual(r.matricula) || '—' };
+        if (r.sin_repostar) { e.sinRep = true; if (r.fecha >= desde) reps.push(e); return; }
+        e.impMal = e.imp != null && (e.imp < 5 || e.imp > IMPORTE_MAX);
+        if (ant) {
+          e.dias = difDias(r.fecha, ant.fecha);
+          if (e.km != null && ant.km != null) {
+            e.kmAtras = e.km < ant.km;
+            if (!e.kmAtras) e.kmDesde = e.km - ant.km;
+          }
+        }
+        ant = e;
+        if (r.fecha >= desde) reps.push(e);
+      });
+    });
+
+    // Lo normal de cada vehículo, para saber qué se sale
+    const normal = {};
+    reps.filter(e => !e.sinRep).forEach(e => (normal[e.matricula] = normal[e.matricula] || []).push(e));
+    Object.entries(normal).forEach(([m, l]) => {
+      normal[m] = {
+        km: mediana(l.filter(e => e.kmDesde > 0).map(e => e.kmDesde)),
+        imp: mediana(l.filter(e => e.imp != null && !e.impMal).map(e => e.imp)),
+        cien: mediana(l.filter(e => e.kmDesde >= 50 && e.imp != null && !e.impMal).map(e => e.imp / e.kmDesde * 100))
+      };
+    });
+    const aviso = (e, tipo, txt, grave) => avisos.push({ e, tipo, txt, grave });
+    reps.forEach(e => {
+      if (e.sinRep) return;
+      const n = normal[e.matricula] || {};
+      if (e.kmAtras) aviso(e, 'Km hacia atrás', `Pone ${ent(e.km)} km, menos que en el repostaje anterior`, 1);
+      if (e.impMal) aviso(e, 'Importe que no cuadra', `Ticket de ${eur(e.imp, 2)}. No cuenta en el gasto`, 1);
+      else if (e.imp != null && n.imp && e.imp > n.imp * 1.8) aviso(e, 'Importe alto', `${eur(e.imp, 2)}; lo normal en este vehículo es ${eur(n.imp, 2)}`);
+      if (e.dep != null && e.dep >= 50) aviso(e, 'Depósito medio lleno', `Llegó con el depósito al ${e.dep} %`);
+      if (e.kmDesde != null && e.kmDesde < 100) aviso(e, 'Pocos km', `Solo ${ent(e.kmDesde)} km desde el repostaje anterior (${e.dias === 0 ? 'el mismo día' : 'hace ' + e.dias + ' día' + (e.dias === 1 ? '' : 's')})`);
+      if (e.kmDesde != null && n.km && e.kmDesde > n.km * 2.2 && e.kmDesde > 600) aviso(e, 'Demasiados km', `${ent(e.kmDesde)} km desde el anterior; lo normal son ${ent(n.km)}. ¿Falta algún repostaje por apuntar?`);
+      if (e.kmDesde >= 50 && e.imp != null && !e.impMal && n.cien && e.imp / e.kmDesde * 100 > n.cien * 1.8) aviso(e, 'Gasto alto para los km', `${eur(e.imp / e.kmDesde * 100, 2)} por 100 km; lo normal en este vehículo es ${eur(n.cien, 2)}`);
+      if (e.fuera != null && e.fuera > TARJETA_MUCHO) aviso(e, 'Tarjeta mucho rato fuera', `${mins(e.fuera)} desde que se dio hasta que se devolvió`);
+    });
+    avisos.sort((a, b) => b.e.fecha.localeCompare(a.e.fecha) || (b.grave ? 1 : 0) - (a.grave ? 1 : 0));
+    reps.forEach(e => { e.avisos = avisos.filter(a => a.e === e).length; });
+
+    // Agrupar
+    const llenos = reps.filter(e => !e.sinRep);
+    const cuentaImp = e => e.imp != null && !e.impMal;
+    const resumen = l => {
+      const ok = l.filter(e => !e.sinRep), conImp = ok.filter(cuentaImp), conKm = ok.filter(e => e.kmDesde > 0);
+      const par = conKm.filter(cuentaImp);   // con km y con importe: para el coste por km
+      const kmPar = par.reduce((s, e) => s + e.kmDesde, 0);
+      return {
+        n: ok.length, sinRep: l.length - ok.length,
+        gasto: conImp.reduce((s, e) => s + e.imp, 0), ticket: media(conImp.map(e => e.imp)),
+        km: conKm.reduce((s, e) => s + e.kmDesde, 0), kmEntre: media(conKm.map(e => e.kmDesde)),
+        dias: media(ok.filter(e => e.dias != null).map(e => e.dias)),
+        cien: kmPar ? par.reduce((s, e) => s + e.imp, 0) / kmPar * 100 : null,
+        dep: media(ok.filter(e => e.dep != null).map(e => e.dep)),
+        fuera: media(l.filter(e => e.fuera != null).map(e => e.fuera)),
+        avisos: l.reduce((s, e) => s + (e.avisos || 0), 0),
+        ultimo: l.map(e => e.fecha).sort().pop()
+      };
+    };
+    const agrupar = clave => {
+      const g = {};
+      reps.forEach(e => { const k = clave(e); if (k) (g[k] = g[k] || []).push(e); });
+      return Object.entries(g).map(([k, l]) => ({ k, l, ...resumen(l) }));
+    };
+    const vehiculos = agrupar(e => e.matricula);
+    const hoy = iso(new Date()), dPeriodo = difDias(hasta, desde) + 1;
+    vehiculos.forEach(v => {
+      v.nave = v.l[0].nave;
+      v.kmDia = v.km ? v.km / dPeriodo : null;
+      const ult = v.l.filter(e => !e.sinRep).map(e => e.fecha).sort().pop();
+      v.ultimoLleno = ult;
+      if (ult && v.dias) {
+        const proximo = new Date(dia(ult)); proximo.setDate(proximo.getDate() + Math.round(v.dias));
+        v.falta = difDias(iso(proximo), hoy);
+      }
+    });
+    const choferes = agrupar(e => String(e.usuario_chofer || '').trim().toUpperCase());
+    const tarjetas = agrupar(e => e.num_tarjeta ? String(e.num_tarjeta).trim() : '');
+    const meses = {}, semana = DIAS.map(() => ({ n: 0, gasto: 0 }));
+    llenos.forEach(e => {
+      const m = e.fecha.slice(0, 7);
+      meses[m] = meses[m] || { n: 0, gasto: 0 };
+      meses[m].n++;
+      const d = semana[(dia(e.fecha).getDay() + 6) % 7];
+      d.n++;
+      if (cuentaImp(e)) { meses[m].gasto += e.imp; d.gasto += e.imp; }
+    });
+    return { desde, hasta, total: resumen(reps), vehiculos, choferes, tarjetas, avisos, meses, semana, malos: reps.filter(e => e.impMal || e.kmAtras).length };
+  }
+
+  // ── Pintar ────────────────────────────────────────────────────────────────
+  function pintar() {
+    const r = _res, t = r.total;
+    if (!t.n && !t.sinRep) { $('an-cuerpo').innerHTML = '<div class="an-aviso">No hay repostajes con estos filtros.</div>'; return; }
+    const tile = (lbl, val, sub, cls) => `<div class="an-kpi${cls ? ' ' + cls : ''}"><span>${lbl}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+    const html = `
+      <div class="an-kpis">
+        ${tile('Repostajes', ent(t.n), t.sinRep ? `${t.sinRep} sin repostar` : `${r.vehiculos.length} vehículos`)}
+        ${tile('Gasto', eur(t.gasto), `Ticket medio ${eur(t.ticket, 2)}`)}
+        ${tile('Km recorridos', ent(t.km), `${ent(t.kmEntre)} km entre repostajes`)}
+        ${tile('Coste por 100 km', eur(t.cien, 2), 'Gasoil, según tickets')}
+        ${tile('Cada cuántos días', t.dias == null ? '—' : dec1(t.dias) + ' días', 'Por vehículo, de media')}
+        ${tile('Tarjeta fuera', mins(t.fuera), 'De media, por repostaje')}
+        ${tile('Llegan con', t.dep == null ? '—' : Math.round(t.dep) + ' %', 'De depósito, de media')}
+        ${tile('Avisos', ent(r.avisos.length), r.malos ? `${r.malos} con datos mal apuntados` : 'Cosas que no cuadran', r.avisos.length ? 'mal' : '')}
+      </div>
+      <div class="an-graficas">
+        <section class="an-caja"><h3>Gasto por mes</h3>${graficaMeses(r)}</section>
+        <section class="an-caja"><h3>Por día de la semana</h3>${graficaSemana(r)}</section>
+      </div>
+      <section class="an-caja an-tablas">
+        <div class="an-tabs" role="tablist">
+          ${[['vehiculos', 'Por vehículo', r.vehiculos.length], ['choferes', 'Por chofer', r.choferes.length], ['tarjetas', 'Por tarjeta', r.tarjetas.length], ['avisos', 'Avisos', r.avisos.length]]
+            .map(([id, txt, n]) => `<button type="button" role="tab" data-pest="${id}" aria-selected="${id === _pestana}"${id === 'avisos' && n ? ' class="hay"' : ''}>${txt}<em>${n}</em></button>`).join('')}
+          <span class="lst-hueco"></span>
+          <button type="button" class="lst-btn" data-csv>Descargar CSV</button>
+        </div>
+        <div class="an-tabla" id="an-tabla"></div>
+      </section>`;
+    $('an-cuerpo').innerHTML = html;
+    pintarTabla();
+  }
+
+  function graficaMeses(r) {
+    const d1 = dia(r.desde), d2 = dia(r.hasta), lista = [];
+    for (let d = new Date(d1.getFullYear(), d1.getMonth(), 1); d <= d2; d.setMonth(d.getMonth() + 1)) {
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      lista.push({ k, txt: MESES[d.getMonth()] + (d.getMonth() === 0 || !lista.length ? ' ' + String(d.getFullYear()).slice(2) : ''), ...(r.meses[k] || { n: 0, gasto: 0 }) });
+    }
+    const max = Math.max(...lista.map(x => x.gasto), 1);
+    return `<div class="an-barras" style="--n:${lista.length}">${lista.map(x => `
+      <div class="an-barra" title="${x.txt}: ${eur(x.gasto)} en ${x.n} repostajes">
+        <b>${x.gasto ? eur(x.gasto) : ''}</b><i style="height:${Math.max(x.gasto / max * 100, x.gasto ? 2 : 0)}%"></i><span>${x.txt}</span><small>${x.n} rep.</small>
+      </div>`).join('')}</div>`;
+  }
+  function graficaSemana(r) {
+    const max = Math.max(...r.semana.map(x => x.n), 1);
+    return `<div class="an-horiz">${r.semana.map((x, i) => `
+      <div><span>${DIAS[i]}</span><i><em style="width:${x.n / max * 100}%"></em></i><b>${x.n}</b></div>`).join('')}</div>`;
+  }
+
+  // Columnas de cada pestaña: [título, valor para ordenar, html, clase]
+  function columnas() {
+    const avisosCelda = n => n ? `<span class="lst-mal">${n}</span>` : '<span class="an-cero">0</span>';
+    const link = (ir, txt) => ir ? `<button type="button" class="lst-link" data-ir>${esc(txt)}</button>` : esc(txt);
+    const proximo = v => v.falta == null ? '—' : v.falta < -2 ? `<span class="lst-mal">Hace ${-v.falta} días que tocaba</span>`
+      : v.falta <= 0 ? '<span class="lst-falta">Toca ya</span>' : `En ${v.falta} día${v.falta === 1 ? '' : 's'}`;
+    const comunes = [
+      ['Repostajes', x => x.n, x => ent(x.n), 'lst-num'],
+      ['Gasto', x => x.gasto, x => eur(x.gasto), 'lst-num'],
+      ['Ticket medio', x => x.ticket, x => eur(x.ticket, 2), 'lst-num']
+    ];
+    if (_pestana === 'vehiculos') return [
+      ['Vehículo', x => x.k, x => link(irAVehiculo(x.k), x.k)], ['Nave', x => x.nave, x => esc(x.nave)],
+      ...comunes,
+      ['Cada cuántos días', x => x.dias, x => x.dias == null ? '—' : dec1(x.dias), 'lst-num'],
+      ['Km entre repostajes', x => x.kmEntre, x => ent(x.kmEntre), 'lst-num'],
+      ['Km al día', x => x.kmDia, x => ent(x.kmDia), 'lst-num'],
+      ['Coste por 100 km', x => x.cien, x => eur(x.cien, 2), 'lst-num'],
+      ['Llega con', x => x.dep, x => x.dep == null ? '—' : Math.round(x.dep) + ' %', 'lst-num'],
+      ['Último', x => x.ultimoLleno || '', x => lstFecha(x.ultimoLleno)],
+      ['Próximo (previsto)', x => x.falta ?? 999, proximo],
+      ['Avisos', x => x.avisos, x => avisosCelda(x.avisos), 'lst-num']
+    ];
+    if (_pestana === 'choferes') return [
+      ['Chofer', x => x.k, x => link(irAConductor(x.k), x.k)],
+      ...comunes,
+      ['Vehículos', x => new Set(x.l.map(e => e.matricula)).size, x => new Set(x.l.map(e => e.matricula)).size, 'lst-num'],
+      ['Tarjeta fuera (media)', x => x.fuera, x => mins(x.fuera), 'lst-num'],
+      ['Llega con', x => x.dep, x => x.dep == null ? '—' : Math.round(x.dep) + ' %', 'lst-num'],
+      ['Sin repostar', x => x.sinRep, x => ent(x.sinRep), 'lst-num'],
+      ['Último', x => x.ultimo || '', x => lstFecha(x.ultimo)],
+      ['Avisos', x => x.avisos, x => avisosCelda(x.avisos), 'lst-num']
+    ];
+    if (_pestana === 'tarjetas') return [
+      ['Tarjeta', x => +x.k || x.k, x => link(irATarjeta(x.k), 'Tarjeta ' + x.k)],
+      ...comunes,
+      ['Vehículos', x => new Set(x.l.map(e => e.matricula)).size, x => new Set(x.l.map(e => e.matricula)).size, 'lst-num'],
+      ['Tarjeta fuera (media)', x => x.fuera, x => mins(x.fuera), 'lst-num'],
+      ['Último uso', x => x.ultimo || '', x => lstFecha(x.ultimo)]
+    ];
+    return [
+      ['Fecha', a => a.e.fecha + (a.e.hora_entrega || ''), a => lstFecha(a.e.fecha)],
+      ['Vehículo', a => a.e.matricula, a => link(irAVehiculo(a.e.matricula), a.e.matricula)],
+      ['Chofer', a => a.e.usuario_chofer || '', a => esc(a.e.usuario_chofer || '—'), 'lst-nom'],
+      ['Aviso', a => a.tipo, a => lstPunto(a.grave ? 'mal' : 'aviso', a.tipo)],
+      ['Detalle', a => a.txt, a => esc(a.txt), 'lst-texto']
+    ];
+  }
+  const filasPestana = () => _pestana === 'avisos' ? _res.avisos : _res[_pestana];
+  const ordenInicial = { vehiculos: [2, -1], choferes: [1, -1], tarjetas: [0, 1], avisos: [0, -1] };
+
+  function filasOrdenadas(cols) {
+    const [c, dir] = _orden[_pestana] || ordenInicial[_pestana];
+    const val = cols[c][1];
+    return [...filasPestana()].sort((a, b) => {
+      const x = val(a), y = val(b);
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'es', { numeric: true })) * dir;
+    });
+  }
+
+  function pintarTabla() {
+    const cols = columnas(), filas = filasOrdenadas(cols), [c, dir] = _orden[_pestana] || ordenInicial[_pestana];
+    $('an-tabla').innerHTML = `<div class="lst-tabla"><table><thead><tr>${cols.map(([t, , , cls], i) =>
+      `<th class="${cls || ''}" aria-sort="${i === c ? (dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-ord="${i}">${t}${i === c ? (dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
+      <tbody>${filas.length ? filas.map((f, i) => `<tr data-i="${i}">${cols.map(([, , h, cls]) => `<td class="${cls || ''}">${h(f)}</td>`).join('')}</tr>`).join('')
+        : `<tr><td colspan="${cols.length}" class="lst-vacio">${_pestana === 'avisos' ? 'Nada que no cuadre en este periodo.' : 'Nada en este periodo.'}</td></tr>`}</tbody></table></div>`;
+    $('an-tabla')._filas = filas;
+  }
+
+  function csv() {
+    const cols = columnas(), filas = filasOrdenadas(cols);
+    const txt = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.trim(); };
+    const linea = a => a.map(x => `"${String(x).replace(/"/g, '""')}"`).join(';');
+    const contenido = '\ufeff' + [linea(cols.map(c => c[0])), ...filas.map(f => linea(cols.map(c => txt(String(c[2](f))))))].join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([contenido], { type: 'text/csv;charset=utf-8' }));
+    a.download = `Analisis repostajes ${_pestana} ${_res.desde} a ${_res.hasta}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  // ── Eventos ───────────────────────────────────────────────────────────────
+  function enganchar() {
+    const p = $('tab-panel-anrepostajes');
+    if (!p) return;
+    $('an-buscar').onclick = buscar;
+    $('an-limpiar').onclick = () => { filtrosInicio(); rellenarFiltros(); _res = null; $('an-cuerpo').innerHTML = blanco(); };
+    $('an-periodo').onchange = e => ponerPeriodo(e.target.value);
+    ['an-desde', 'an-hasta'].forEach(id => $(id).addEventListener('input', () => { $('an-periodo').value = 'otro'; }));
+    $('an-nave').onchange = () => { $('an-vehiculo').value = ''; rellenarFiltros(); };
+    p.querySelector('.lst-filtros').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); buscar(); } });
+    $('an-cuerpo').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || !_res) return;
+      if (b.dataset.pest) { _pestana = b.dataset.pest; pintar(); $('an-cuerpo').querySelector(`[data-pest="${_pestana}"]`).focus(); return; }
+      if ('csv' in b.dataset) { csv(); return; }
+      if (b.dataset.ord) {
+        const i = +b.dataset.ord, [c, dir] = _orden[_pestana] || ordenInicial[_pestana];
+        _orden[_pestana] = [i, i === c ? -dir : (typeof columnas()[i][1](filasPestana()[0] || {}) === 'number' ? -1 : 1)];
+        pintarTabla();
+        $('an-tabla').querySelector(`[data-ord="${i}"]`).focus();
+        return;
+      }
+      if ('ir' in b.dataset) {
+        const f = $('an-tabla')._filas[+b.closest('tr').dataset.i], k = _pestana === 'avisos' ? f.e.matricula : f.k;
+        const ir = _pestana === 'choferes' ? irAConductor(k) : _pestana === 'tarjetas' ? irATarjeta(k) : irAVehiculo(k);
+        if (ir) ir();
+      }
+    });
+  }
+  const blanco = () => '<div class="an-aviso">Elige el periodo y pulsa «Buscar».</div>';
+
+  /** Al entrar en la sección (js/admin-login-presencia.js, cambiarTab). */
+  window.analisisRepostajesAbrir = function () {
+    if (!$('an-desde').value) filtrosInicio();
+    rellenarFiltros();
+    if (_res) pintar(); else $('an-cuerpo').innerHTML = blanco();
+  };
+  /** Al cambiar de nave arriba (js/nave.js) se repite lo buscado; al salir, se olvida. */
+  window.analisisRepostajesNave = function () { if (!$('an-desde')) return; rellenarFiltros(); if (_res) buscar(); };
+  window.analisisRepostajesOlvidar = function () { _res = null; if ($('an-cuerpo')) { $('an-desde').value = ''; $('an-cuerpo').innerHTML = ''; } };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', enganchar); else enganchar();
+})();

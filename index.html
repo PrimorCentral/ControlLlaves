@@ -527,6 +527,8 @@
       <button class="admin-tab" id="tab-btn-responsables" onclick="cambiarTab('responsables')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3"/></svg><span>Usuarios y permisos</span></button>
       <button class="admin-tab" id="tab-btn-activos" onclick="cambiarTab('activos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Usuarios activos</span></button>
       <button class="admin-tab" id="tab-btn-tarjetas" onclick="cambiarTab('tarjetas')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M7 15h4"/></svg><span>Tarjetas gasoil</span></button>
+      <div class="admin-nav-grupo">Análisis</div>
+      <button class="admin-tab" id="tab-btn-anrepostajes" onclick="cambiarTab('anrepostajes')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Análisis de repostajes</span></button>
       <button class="admin-tab" id="tab-btn-config" onclick="abrirLoginConfig()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4"/></svg><span>Configuración</span></button>
       </nav>
       <button class="btn-cerrar-admin" onclick="cerrarAdmin()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Cerrar panel</span></button>
@@ -1002,6 +1004,21 @@
     </div>
 
     <!-- TAB: CONFIG -->
+    <!-- TAB: ANÁLISIS · REPOSTAJES (js/analisis-repostajes.js) -->
+    <div class="admin-tab-panel lst an" id="tab-panel-anrepostajes">
+      <div class="lst-filtros">
+        <label>Periodo<select id="an-periodo"><option value="mes">Último mes</option><option value="3m">Últimos 3 meses</option><option value="6m">Últimos 6 meses</option><option value="ano">Este año</option><option value="otro">Otras fechas</option></select></label>
+        <label>Desde<input type="date" id="an-desde"></label>
+        <label>Hasta<input type="date" id="an-hasta"></label>
+        <label>Nave<select id="an-nave"><option value="">Todas</option></select></label>
+        <label>Vehículo<select id="an-vehiculo"><option value="">Todos</option></select></label>
+        <span class="lst-hueco"></span>
+        <button type="button" class="lst-btn" id="an-limpiar">Limpiar</button>
+        <button type="button" class="lst-btn pri" id="an-buscar">Buscar</button>
+      </div>
+      <div id="an-cuerpo"></div>
+    </div>
+
     <div class="admin-tab-panel" id="tab-panel-config">
 
       <!-- PANTALLA DE BLOQUEO CONFIG -->
@@ -2394,6 +2411,8 @@
 <link rel="stylesheet" href="css/menu.css">
 <script src="js/menu.js"></script>
 <link rel="stylesheet" href="css/nave.css">
+<link rel="stylesheet" href="css/analisis.css">
+<script src="js/analisis-repostajes.js"></script>
 <script src="js/nave.js"></script>
 </body>
 </html>

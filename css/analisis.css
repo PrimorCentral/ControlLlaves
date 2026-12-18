@@ -1,0 +1,59 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   FLOTA PRIMOR · css/analisis.css — Análisis › Repostajes (js/analisis-repostajes.js)
+   Filtros y tablas con el estilo de las listas (css/listas.css)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.admin-main #tab-panel-anrepostajes.active { overflow-y: auto; }
+#an-cuerpo { display: flex; flex-direction: column; gap: 12px; }
+.an-aviso { padding: 28px 18px; background: #fff; border: 1px solid #dde3ec; border-radius: 6px; font-size: 14px; font-weight: 600; color: #5b6577; }
+
+/* Cifras */
+.an-kpis { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+.an-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 14px; background: #fff; border: 1px solid #dde3ec; border-radius: 6px; }
+.an-kpi span { font-size: 12px; font-weight: 700; color: #4a5366; }
+.an-kpi b { font-size: 22px; font-weight: 800; color: #0E1726; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.an-kpi small { font-size: 12px; font-weight: 500; color: #5b6577; }
+.an-kpi.mal b { color: #c0271d; }
+
+/* Gráficas */
+.an-caja { background: #fff; border: 1px solid #dde3ec; border-radius: 6px; overflow: hidden; }
+.an-caja h3 { margin: 0; padding: 10px 14px; background: #1a1a2e; color: #fff; font-size: 14px; font-weight: 800; }
+.an-graficas { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+.an-barras { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 10px; align-items: end; height: 220px; padding: 14px 16px 10px; }
+.an-barra { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+.an-barra b { font-size: 12px; font-weight: 700; color: #333c4d; white-space: nowrap; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.an-barra i { width: 70%; max-width: 54px; border-radius: 4px 4px 0 0; background: #2f5fa8; }
+.an-barra span { margin-top: 6px; font-size: 12.5px; font-weight: 700; color: #0E1726; }
+.an-barra small { font-size: 11.5px; color: #5b6577; }
+.an-horiz { display: flex; flex-direction: column; justify-content: center; gap: 9px; height: 220px; padding: 10px 16px; box-sizing: border-box; }
+.an-horiz > div { display: grid; grid-template-columns: 78px 1fr 34px; align-items: center; gap: 10px; font-size: 13px; }
+.an-horiz span { font-weight: 600; color: #333c4d; }
+.an-horiz i { height: 12px; border-radius: 3px; background: #eef1f6; overflow: hidden; }
+.an-horiz em { display: block; height: 100%; background: #2f5fa8; }
+.an-horiz b { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Pestañas y tablas */
+.an-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 6px 12px; background: #1a1a2e; }
+.an-tabs [role="tab"] { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border: none; border-radius: 5px; background: none; color: #c9cfdb; font: 700 13.5px 'Barlow', sans-serif; cursor: pointer; }
+.an-tabs [role="tab"]:hover { color: #fff; background: rgba(255,255,255,.08); }
+.an-tabs [role="tab"][aria-selected="true"] { background: #fff; color: #0E1726; }
+.an-tabs [role="tab"] em { padding: 0 6px; border-radius: 9px; background: rgba(255,255,255,.16); font-style: normal; font-size: 12px; }
+.an-tabs [role="tab"][aria-selected="true"] em { background: #e6eaf0; }
+.an-tabs [role="tab"].hay em { background: #d93636; color: #fff; }
+.an-tabs .lst-btn { height: 28px; background: none; border-color: rgba(255,255,255,.32); color: #fff; }
+.an-tabs .lst-btn:hover { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.5); }
+.an-tabs :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.an-tabla .lst-tabla { max-height: 560px; }
+.an-tabla th button { padding: 0; border: none; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+.an-tabla th.lst-num { text-align: right; }
+.an-tabla th button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.an-cero { color: #9aa3b2; }
+
+@media (max-width: 1500px) { .an-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .an-graficas { grid-template-columns: 1fr; } }
+@media (max-width: 768px) {
+  .an-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .an-barras { gap: 4px; padding: 12px 8px 8px; }
+  .an-barra b { font-size: 10px; }
+  .an-tabs [role="tab"] { height: 36px; }
+}
+@media print { #tab-panel-anrepostajes .lst-filtros, .an-tabs .lst-btn { display: none; } }

@@ -183,7 +183,7 @@ function cambiarTab(tab) {
   }
   const homeWatermark = document.getElementById('admin-home-watermark');
   if (homeWatermark) homeWatermark.style.display = tab ? 'none' : 'flex';
-  ['vehiculos','conductores','asignaciones','talleres','historial','log','reasignaciones','incidencias','repostajes','responsables','config','activos','tarjetas'].forEach(t => {
+  ['vehiculos','conductores','asignaciones','talleres','historial','log','reasignaciones','incidencias','repostajes','responsables','config','activos','tarjetas','anrepostajes'].forEach(t => {
     document.getElementById('tab-btn-'+t).classList.toggle('active', t===tab);
     document.getElementById('tab-panel-'+t).classList.toggle('active', t===tab);
   });
@@ -217,6 +217,7 @@ function cambiarTab(tab) {
       document.getElementById('repo-tab-fecha-hasta').value = fechaActual;
     }
   }
+  if (tab === 'anrepostajes') analisisRepostajesAbrir();
   if (LISTAS[tab]) listaAlAbrir(tab);   // ninguna busca hasta pulsar «Buscar» (js/listas.js)
   if (tab === 'config') cargarEstadoPassAdmin();
 }

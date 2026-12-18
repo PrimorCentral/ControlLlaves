@@ -48,7 +48,9 @@ const CATALOGO_PERMISOS = [
     ['panel_incidencias',  'Incidencias y repostajes', 'Listados completos y eliminar'],
     ['panel_usuarios',     'Usuarios y permisos', 'Crear, editar y dar permisos'],
     ['panel_tarjetas',     'Tarjetas gasoil', 'Ver y cambiar el número, la ubicación y la caducidad'],
-    ['panel_config',       'Configuración', 'Correos, rutas y contraseñas'] ] }
+    ['panel_config',       'Configuración', 'Correos, rutas y contraseñas'] ] },
+  { grupo: 'Análisis', items: [
+    ['analisis_repostajes', 'Repostajes', 'Gasto, km, cada cuántos días y avisos de lo que no cuadra'] ] }
 ];
 const PERMISOS_CLAVES = CATALOGO_PERMISOS.flatMap(g => g.items.map(i => i[0]));
 // Con lo que empieza un responsable nuevo (igual que el valor por defecto en Supabase)
@@ -80,13 +82,14 @@ const PERMISOS_PESTANAS = {
   vehiculos: ['panel_vehiculos'], conductores: ['panel_conductores'], asignaciones: ['panel_asignaciones'], talleres: ['panel_talleres'],
   historial: ['panel_historial'], log: ['panel_historial'], reasignaciones: ['panel_historial'],
   incidencias: ['panel_incidencias'], repostajes: ['panel_incidencias', 'gasoil_manual'],
-  responsables: ['panel_usuarios'], activos: ['panel_usuarios'], tarjetas: ['panel_tarjetas'], config: ['panel_config']
+  responsables: ['panel_usuarios'], activos: ['panel_usuarios'], tarjetas: ['panel_tarjetas'], config: ['panel_config'],
+  anrepostajes: ['analisis_repostajes']
 };
 function puedeAbrirPanel() { return Object.values(PERMISOS_PESTANAS).some(p => tienePermiso(...p)); }
 
 /** Esconde o enseña lo que toca según el usuario conectado. Se llama al entrar, al salir y si cambian sus permisos. */
 function aplicarPermisosUI() {
-  if (!usuarioActual) listasReiniciar();
+  if (!usuarioActual) { listasReiniciar(); if (window.analisisRepostajesOlvidar) analisisRepostajesOlvidar(); }
   PERMISOS_CLAVES.forEach(k => document.body.classList.toggle('sin-' + k, !!usuarioActual && !tienePermiso(k)));
   const btn = document.getElementById('btn-panel-admin');
   if (btn) btn.style.display = puedeAbrirPanel() ? 'block' : 'none';

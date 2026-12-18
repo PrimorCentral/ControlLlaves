@@ -587,7 +587,7 @@ function abrirModalNuevoVehiculo() {
   });
   document.getElementById('modal-add-tipo').value = 'FURGONETA';
   // Nave, propiedad y sociedad: desplegables (se rellenan cada vez, con las naves y sociedades actuales)
-  const est = 'width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;outline:none;';
+  const est = '';   // el estilo lo pone .cond-campo (css/admin-panel.css)
   document.getElementById('modal-add-grupo-wrap').innerHTML = _vehCampoNave('modal-add-grupo', '', est);
   document.getElementById('modal-add-nota-wrap').innerHTML = _vehCampoPropiedad('modal-add-nota', 'PROPIEDAD', est);
   document.getElementById('modal-add-soc-wrap').innerHTML = _vehCampoSociedad('modal-add-soc', '', est);
@@ -621,7 +621,7 @@ async function confirmarNuevoVehiculo() {
   const nuevo = { matricula: mat, tipo, nota, sociedad, orden: maxOrden + 1, restringido: false, itv_fin, seguro_aseguradora, seguro_nombre, seguro_cif, seguro_poliza, seguro_vencimiento, seguro_tel };
   g.vehiculos.push(nuevo);
 
-  const btn = document.querySelector('#modal-nuevo-vehiculo button[onclick*="confirmarNuevoVehiculo"]');
+  const btn = document.querySelector('#modal-nuevo-vehiculo button[type=submit]');
   const txtBtn = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
   const ok = await sincronizarVehiculosConSheets();

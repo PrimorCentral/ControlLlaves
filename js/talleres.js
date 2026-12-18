@@ -208,7 +208,7 @@ async function _tallGuardar(form) {
   if (repetido) return fallo(`Ya existe «${repetido.nombre}»${repetido.activo ? '' : ' (está de baja: ábrelo y vuelve a darlo de alta)'}.`);
   if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return fallo('El correo no parece correcto.');
 
-  const btn = form.querySelector('[type=submit]');
+  const btn = fichaBotonGuardar(form);
   const txt = btn.textContent;
   btn.disabled = true; btn.textContent = 'Guardando…';
   try {

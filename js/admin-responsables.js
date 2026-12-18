@@ -207,7 +207,7 @@ async function _usuGuardar(form) {
     if (clave.length < 4) { el.clave.focus(); return fallo('La contraseña tiene que tener al menos 4 caracteres.'); }
     u.hashClave = await hashStr(clave);
   }
-  const btn = form.querySelector('[type=submit]'), txt = btn.textContent;
+  const btn = fichaBotonGuardar(form), txt = btn.textContent;
   btn.disabled = true; btn.textContent = 'Guardando…';
   const json = await _usuApi({ accion: 'guardarUsuario', original, usuario: u });
   btn.disabled = false; btn.textContent = txt;
@@ -259,7 +259,7 @@ function _usuCambiarClave(r) {
     ev.preventDefault();
     const clave = form.elements.clave.value.trim();
     if (clave.length < 4) { err.textContent = 'Tiene que tener al menos 4 caracteres.'; err.hidden = false; return; }
-    const b = form.querySelector('[type=submit]');
+    const b = fichaBotonGuardar(form);
     b.disabled = true;
     const hash = await hashStr(clave), json = await _usuApi({ accion: 'claveUsuario', numUsuario: r.numUsuario, hash });
     b.disabled = false;

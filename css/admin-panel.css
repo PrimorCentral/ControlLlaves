@@ -176,7 +176,7 @@
 .cond-ficha-x:hover { background: rgba(255,255,255,.2); }
 /* Ficha para ver; el lápiz la pone en editar (fichaSoloVer, js/listas.js) */
 .cond-ficha-lapiz {
-  height: 40px; padding: 0 14px; border-radius: 8px; border: none; background: rgba(255,255,255,.1); color: #fff;
+  width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 8px; border: none; background: rgba(255,255,255,.1); color: #fff;
   display: flex; align-items: center; gap: 7px; font: 700 14px 'Barlow', sans-serif; cursor: pointer; flex-shrink: 0;
 }
 .cond-ficha-lapiz:hover { background: rgba(255,255,255,.2); }
@@ -241,4 +241,48 @@
   .cond-ficha-body { padding: 18px; }
   .cond-ficha-pie { padding: 14px 18px; }
   .cond-btn-eliminar { width: 100%; justify-content: center; order: 3; }
+}
+
+/* Botones de la ficha arriba, junto a la ✕ (fichaBotonesArriba, js/listas.js) */
+.cond-ficha-head { flex-wrap: wrap; }
+.cond-ficha-head .cond-ficha-pie.en-cabecera { padding: 0; border: none; background: none; flex-wrap: nowrap; gap: 8px; margin-left: auto; }
+.cond-ficha-head .cond-ficha-pie > span[style*="flex"] { display: none; }
+.cond-ficha-head .cond-ficha-pie .adm-btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); color: #fff; font: 700 14px 'Barlow', sans-serif; white-space: nowrap; cursor: pointer; }
+.cond-ficha-head .cond-ficha-pie .adm-btn:hover { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.5); }
+.cond-ficha-head .cond-ficha-pie .adm-btn-primary { background: #fff; border-color: #fff; color: #1a1a2e; }
+.cond-ficha-head .cond-ficha-pie .adm-btn-primary:hover { background: #e9edf5; border-color: #e9edf5; }
+.cond-ficha-head .cond-ficha-pie .cond-btn-eliminar { color: #ffb4ab; border-color: rgba(255,140,128,.55); background: none; }
+.cond-ficha-head .cond-ficha-pie .cond-btn-eliminar:hover { background: rgba(232,69,69,.22); color: #fff; }
+.cond-ficha-head .cond-ficha-pie .adm-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 768px) {
+  .cond-ficha-head .cond-ficha-pie.en-cabecera { order: 10; width: 100%; flex-wrap: wrap; margin-left: 0; }
+  .cond-ficha-head .cond-ficha-pie .adm-btn { flex: 1 1 auto; }
+  .cond-ficha-head .cond-btn-eliminar { width: auto; order: 0; }
+}
+
+/* Altas de vehículo y conductor (index.html), con el aspecto de las fichas */
+.cond-campo select { height: 42px; padding: 0 10px; border: 1px solid #c3c9d4; border-radius: 8px; box-sizing: border-box; font: 700 15px 'Barlow', sans-serif; color: #1a1a2e; background: #fff; outline: none; width: 100%; }
+.cond-campo select:focus { border-color: #1a1a2e; box-shadow: 0 0 0 3px rgba(26,26,46,.12); }
+.cond-campo div > input { margin-top: 6px; }
+.alta-ficha { max-width: 720px; }
+.alta-ficha.alta-estrecha { max-width: 560px; }
+.alta-ficha .cond-ficha-ini svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.alta-opc { font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #6b7585; }
+.alta-ficha .cond-ficha-body { gap: 18px; }
+/* Con los botones arriba la cabecera necesita más sitio: algo más ancha y el título en una línea */
+.cond-ficha[data-arriba]:not(.usu-ficha):not(.det-ficha):not(.alta-ficha) { max-width: 780px; }
+.alta-ficha.alta-estrecha { max-width: 680px; }
+.cond-ficha-head .cond-ficha-tit { min-width: 150px; }
+.cond-ficha-head .cond-ficha-tit h2, .cond-ficha-head .cond-ficha-sup { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 768px) { .cond-ficha-head .cond-ficha-tit h2 { white-space: normal; } }
+
+/* Botones de la cabecera: solo icono, del tamaño de la ✕ */
+.cond-ficha-head .cond-ficha-pie .adm-btn.ficha-ico { width: 40px; padding: 0; }
+.cond-ficha-head .cond-ficha-pie .ficha-ico svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.cond-ficha-head .cond-ficha-pie .ficha-ico.ico-guardar { background: #16a34a; border-color: #16a34a; color: #fff; }
+.cond-ficha-head .cond-ficha-pie .ficha-ico.ico-guardar:hover { background: #15803d; border-color: #15803d; }
+.cond-ficha-head .cond-ficha-pie .ficha-ico.ico-borrar, .cond-ficha-head .cond-ficha-pie .ficha-ico.ico-baja { color: #ffb4ab; }
+@media (max-width: 768px) {
+  .cond-ficha-head .cond-ficha-pie.en-cabecera { order: 0; width: auto; flex-wrap: nowrap; margin-left: auto; }
+  .cond-ficha-head .cond-ficha-pie .adm-btn.ficha-ico { flex: none; }
 }

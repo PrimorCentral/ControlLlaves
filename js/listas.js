@@ -299,7 +299,7 @@ function fichaSoloVer(ficha, puede, volver) {
   lapiz.type = 'button';
   lapiz.className = 'cond-ficha-lapiz';
   lapiz.title = lapiz.ariaLabel = 'Editar';
-  lapiz.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg><span>Editar</span>';
+  lapiz.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>';
   lapiz.onclick = () => editar();
   ficha.querySelector('.cond-ficha-x').before(lapiz);
 }
@@ -342,3 +342,76 @@ function abrirDetalle(sup, titulo, cols, filas, pie) {
   return ov;
 }
 function cerrarDetalle() { const ov = document.getElementById('modal-detalle'); if (ov) ov._cerrar(); }
+
+// ── Fichas: los botones (Eliminar, Cancelar, Guardar…) arriba, junto a la ✕ ──────
+// Cada ficha trae su pie (.cond-ficha-pie) abajo; al aparecer se pasa a la cabecera. Los de enviar
+// el formulario siguen enviándolo (atributo form). Con la ficha en «solo ver» no salen.
+let _fichaN = 0;
+/** El botón de guardar de una ficha (puede estar ya en la cabecera, fuera del formulario). */
+function fichaBotonGuardar(form) {
+  return form.querySelector('[type=submit]') || (form.id ? document.querySelector(`[type=submit][form="${form.id}"]`) : null);
+}
+function fichaBotonesArriba(ficha) {
+  if (!ficha || ficha.dataset.arriba) return;
+  const head = ficha.querySelector('.cond-ficha-head'), pie = ficha.querySelector('.cond-ficha-pie');
+  if (!head || !pie) return;
+  ficha.dataset.arriba = '1';
+  const form = pie.closest('form');
+  if (form) {
+    if (!form.id) form.id = 'ficha-form-' + (++_fichaN);
+    pie.querySelectorAll('button').forEach(b => { if ((b.getAttribute('type') || 'submit') === 'submit') b.setAttribute('form', form.id); });
+  }
+  pie.classList.add('en-cabecera');
+  pie.querySelectorAll('button').forEach(_fichaBotonIcono);
+  head.insertBefore(pie, head.querySelector('.cond-ficha-lapiz') || head.querySelector('.cond-ficha-x'));
+}
+
+// Arriba los botones van solo con icono; el texto queda de título (al pasar el ratón) y para lectores.
+// Si el código cambia el texto (p. ej. «Guardando…»), sale un reloj; al volver, el icono.
+const _FICHA_ICONOS = {
+  guardar:  '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  cancelar: '<path d="M9 14l-5-5 5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  borrar:   '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
+  alta:     '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20v-4.5h4.5"/>',
+  baja:     '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+  espera:   '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  otro:     '<circle cx="12" cy="12" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>'
+};
+function _fichaIconoDe(b, txt) {
+  const t = txt.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return (b.getAttribute('type') === 'submit' || /^(guardar|anadir|crear|aceptar)/.test(t)) ? 'guardar'
+    : /cancelar/.test(t) ? 'cancelar'
+    : /eliminar|borrar/.test(t) ? 'borrar'
+    : /dar de baja/.test(t) ? 'baja'
+    : /dar de alta|reactivar/.test(t) ? 'alta' : 'otro';
+}
+function _fichaBotonIcono(b) {
+  const txt = b.textContent.trim();
+  if (!txt) return;
+  const ico = _fichaIconoDe(b, txt);
+  const poner = (k, etiqueta) => {
+    b._icoPoniendo = true;
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${_FICHA_ICONOS[k]}</svg>`;
+    b.title = etiqueta; b.setAttribute('aria-label', etiqueta);
+    b._icoPoniendo = false;
+  };
+  b.classList.add('ficha-ico', 'ico-' + ico);
+  poner(ico, txt);
+  new MutationObserver(() => {
+    if (b._icoPoniendo || b.querySelector(':scope > svg')) return;
+    const nuevo = b.textContent.trim();
+    if (!nuevo) poner(ico, txt);                       // lo vuelven a dejar como estaba
+    else if (nuevo === txt) poner(ico, txt);
+    else poner(/…|\.\.\./.test(nuevo) ? 'espera' : _fichaIconoDe(b, nuevo), nuevo);   // «Guardando…» u otro texto
+  }).observe(b, { childList: true, characterData: true, subtree: true });
+}
+(function () {
+  const mirar = n => {
+    if (n.nodeType !== 1) return;
+    if (n.matches('.cond-ficha')) fichaBotonesArriba(n);
+    n.querySelectorAll('.cond-ficha').forEach(fichaBotonesArriba);
+  };
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(mirar))).observe(document.body, { childList: true, subtree: true });
+  const ya = () => document.querySelectorAll('.cond-ficha').forEach(fichaBotonesArriba);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ya); else ya();
+})();

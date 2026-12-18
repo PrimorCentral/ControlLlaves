@@ -808,78 +808,40 @@
     </div>
 
 <!-- MODAL: NUEVO VEHÍCULO -->
-    <div id="modal-nuevo-vehiculo" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:4000;align-items:center;justify-content:center;">
-      <div style="background:white;border-radius:14px;padding:28px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.25);font-family:Barlow,sans-serif;">
-        <div style="font-size:15px;font-weight:900;color:#1a1a2e;margin-bottom:18px;">🚛 Añadir nuevo vehículo</div>
-        <div style="display:flex;flex-direction:column;gap:12px;">
-          <div>
-            <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Matrícula <span style="color:#e84545">*</span></label>
-            <input type="text" id="modal-add-matricula" placeholder="Ej: IVECO 1234 ABC" oninput="this.value=this.value.toUpperCase()"
-              style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;outline:none;">
-          </div>
-          <div>
-            <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Tipo <span style="color:#e84545">*</span></label>
-            <select id="modal-add-tipo" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;outline:none;">
-              <option value="FURGONETA">Furgoneta</option>
-              <option value="CAMION 8P">Camión 8P</option>
-              <option value="CAMION 15P">Camión 15P</option>
-              <option value="CAMION 24P">Camión 24P</option>
-            </select>
-          </div>
-          <div>
-            <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Nave <span style="color:#e84545">*</span></label>
-            <div id="modal-add-grupo-wrap"></div>
-          </div>
-          <div>
-            <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Propiedad</label>
-            <div id="modal-add-nota-wrap"></div>
-          </div>
-          <div>
-            <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Sociedad</label>
-            <div id="modal-add-soc-wrap"></div>
-          </div>
-          <div>
-            <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Fecha fin ITV <span style="color:#e84545">*</span></label>
-            <input type="date" id="modal-add-itv-fin"
-              style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;outline:none;">
-          </div>
-
-          <!-- ── DATOS SEGURO ── -->
-          <div style="border-top:2px solid #f0f2f5;padding-top:14px;margin-top:2px;">
-            <div style="font-size:9px;font-weight:800;letter-spacing:2px;color:#3b5bdb;text-transform:uppercase;margin-bottom:10px;">🛡️ Seguro</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <div>
-                <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Aseguradora</label>
-                <input type="text" id="modal-add-seguro-nombre" placeholder="Ej: Mapfre"
-                  style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:600;outline:none;">
-              </div>
-              <div>
-                <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">CIF</label>
-                <input type="text" id="modal-add-seguro-cif" placeholder="Ej: A12345678" oninput="this.value=this.value.toUpperCase()"
-                  style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:600;outline:none;">
-              </div>
-              <div>
-                <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Nº Póliza</label>
-                <input type="text" id="modal-add-seguro-poliza" placeholder="Ej: POL-2024-XXXX"
-                  style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:600;outline:none;">
-              </div>
-              <div>
-                <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Vencimiento</label>
-                <input type="date" id="modal-add-seguro-vencimiento"
-                  style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:600;outline:none;">
-              </div>
-              <div style="grid-column:1/-1">
-                <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">📞 Tel. Asistencia / Grúa</label>
-                <input type="tel" id="modal-add-seguro-tel" placeholder="Ej: 900 123 456"
-                  style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;outline:none;color:#e84545;">
+    <div id="modal-nuevo-vehiculo" class="cond-ficha-overlay" style="display:none">
+      <div class="cond-ficha alta-ficha" role="dialog" aria-modal="true" aria-labelledby="alta-veh-tit">
+        <div class="cond-ficha-head">
+          <div class="cond-ficha-ini" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 16.5V12l2-5h9l2.5 4h3v5.5z"/><circle cx="7.5" cy="16.8" r="1.8"/><circle cx="16.5" cy="16.8" r="1.8"/></svg></div>
+          <div class="cond-ficha-tit"><div class="cond-ficha-sup">Vehículo · Nuevo</div><h2 id="alta-veh-tit">Añadir vehículo</h2></div>
+          <button type="button" class="cond-ficha-x" onclick="cerrarModalNuevoVehiculo()" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <form novalidate onsubmit="event.preventDefault();confirmarNuevoVehiculo()">
+          <div class="cond-ficha-body">
+            <div class="cond-ficha-grid">
+              <label class="cond-campo"><span>Matrícula *</span><input type="text" id="modal-add-matricula" placeholder="IVECO 1234 ABC" autocomplete="off" oninput="this.value=this.value.toUpperCase()"></label>
+              <label class="cond-campo"><span>Tipo *</span><select id="modal-add-tipo"><option value="FURGONETA">Furgoneta</option><option value="CAMION 8P">Camión 8P</option><option value="CAMION 15P">Camión 15P</option><option value="CAMION 24P">Camión 24P</option></select></label>
+              <div class="cond-campo"><span>Nave *</span><div id="modal-add-grupo-wrap"></div></div>
+              <label class="cond-campo"><span>Fecha fin ITV *</span><input type="date" id="modal-add-itv-fin"></label>
+              <div class="cond-campo"><span>Propiedad</span><div id="modal-add-nota-wrap"></div></div>
+              <div class="cond-campo"><span>Sociedad</span><div id="modal-add-soc-wrap"></div></div>
+            </div>
+            <div>
+              <div class="cond-ficha-lbl">Seguro <small class="alta-opc">(opcional, se puede poner luego en la ficha)</small></div>
+              <div class="cond-ficha-grid">
+                <label class="cond-campo"><span>Aseguradora</span><input type="text" id="modal-add-seguro-nombre" placeholder="Mapfre" autocomplete="off"></label>
+                <label class="cond-campo"><span>CIF</span><input type="text" id="modal-add-seguro-cif" placeholder="A12345678" autocomplete="off" oninput="this.value=this.value.toUpperCase()"></label>
+                <label class="cond-campo"><span>Nº póliza</span><input type="text" id="modal-add-seguro-poliza" placeholder="POL-2026-XXXX" autocomplete="off"></label>
+                <label class="cond-campo"><span>Vencimiento</span><input type="date" id="modal-add-seguro-vencimiento"></label>
+                <label class="cond-campo cond-campo-ancho"><span>Teléfono de asistencia / grúa</span><input type="tel" id="modal-add-seguro-tel" placeholder="900 123 456" autocomplete="off"></label>
               </div>
             </div>
           </div>
-        </div>
-        <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
-          <button onclick="cerrarModalNuevoVehiculo()" style="padding:9px 20px;background:#f4f5f8;color:#556;border:none;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:700;cursor:pointer;">Cancelar</button>
-          <button onclick="confirmarNuevoVehiculo()" style="padding:9px 20px;background:#2ecc71;color:white;border:none;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">✓ Añadir vehículo</button>
-        </div>
+          <div class="cond-ficha-pie">
+            <span style="flex:1"></span>
+            <button type="button" class="adm-btn" onclick="cerrarModalNuevoVehiculo()">Cancelar</button>
+            <button type="submit" class="adm-btn adm-btn-primary">Añadir vehículo</button>
+          </div>
+        </form>
       </div>
     </div>
 
@@ -945,44 +907,29 @@
     </div>
 
     <!-- MODAL: NUEVO CONDUCTOR -->
-    <div id="modal-nuevo-conductor" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:4000;align-items:center;justify-content:center;">
-      <div style="background:white;border-radius:14px;padding:28px;width:100%;max-width:460px;box-shadow:0 20px 60px rgba(0,0,0,0.25);font-family:Barlow,sans-serif;">
-        <div style="font-size:15px;font-weight:900;color:#1a1a2e;margin-bottom:18px;">🧑‍✈️ Añadir nuevo conductor</div>
-        <div style="display:flex;flex-direction:column;gap:12px;">
-          <div>
-            <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Nombre completo <span style="color:#e84545">*</span></label>
-            <input type="text" id="modal-cond-nombre" placeholder="Nombre y apellidos" oninput="this.value=this.value.toUpperCase()"
-              style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;outline:none;">
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <div>
-              <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">DNI / NIE <span style="color:#e84545">*</span></label>
-              <input type="text" id="modal-cond-dni" placeholder="12345678A" oninput="this.value=this.value.toUpperCase()"
-                style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;outline:none;">
-            </div>
-            <div>
-              <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Nº Usuario <span style="color:#e84545">*</span></label>
-              <input type="text" id="modal-cond-num" placeholder="Ej: 1234"
-                style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;outline:none;">
-            </div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <div>
-              <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Sociedad</label>
-              <input type="text" id="modal-cond-sociedad" placeholder="Empresa" oninput="this.value=this.value.toUpperCase()"
-                style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;outline:none;">
-            </div>
-            <div>
-              <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Nave</label>
-              <input type="text" id="modal-cond-nave" placeholder="GAITE / PTA…" oninput="this.value=this.value.toUpperCase()"
-                style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;outline:none;">
-            </div>
-          </div>
+    <div id="modal-nuevo-conductor" class="cond-ficha-overlay" style="display:none">
+      <div class="cond-ficha alta-ficha alta-estrecha" role="dialog" aria-modal="true" aria-labelledby="alta-cond-tit">
+        <div class="cond-ficha-head">
+          <div class="cond-ficha-ini" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></div>
+          <div class="cond-ficha-tit"><div class="cond-ficha-sup">Conductor · Nuevo</div><h2 id="alta-cond-tit">Añadir conductor</h2></div>
+          <button type="button" class="cond-ficha-x" onclick="cerrarModalNuevoConductor()" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
-        <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
-          <button onclick="cerrarModalNuevoConductor()" style="padding:9px 20px;background:#f4f5f8;color:#556;border:none;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:700;cursor:pointer;">Cancelar</button>
-          <button onclick="confirmarNuevoConductor()" style="padding:9px 20px;background:#2ecc71;color:white;border:none;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:800;cursor:pointer;">✓ Añadir conductor</button>
-        </div>
+        <form novalidate onsubmit="event.preventDefault();confirmarNuevoConductor()">
+          <div class="cond-ficha-body">
+            <div class="cond-ficha-grid">
+              <label class="cond-campo cond-campo-ancho"><span>Nombre completo *</span><input type="text" id="modal-cond-nombre" placeholder="NOMBRE Y APELLIDOS" autocomplete="off" oninput="this.value=this.value.toUpperCase()"></label>
+              <label class="cond-campo"><span>DNI / NIE *</span><input type="text" id="modal-cond-dni" placeholder="12345678A" autocomplete="off" oninput="this.value=this.value.toUpperCase()"></label>
+              <label class="cond-campo"><span>Nº usuario *</span><input type="text" id="modal-cond-num" placeholder="1234" inputmode="numeric" autocomplete="off"></label>
+              <label class="cond-campo"><span>Sociedad</span><input type="text" id="modal-cond-sociedad" list="modal-cond-sociedades" placeholder="EMPRESA" autocomplete="off" oninput="this.value=this.value.toUpperCase()"><datalist id="modal-cond-sociedades"></datalist></label>
+              <label class="cond-campo"><span>Nave</span><select id="modal-cond-nave"><option value="">Sin nave</option></select></label>
+            </div>
+          </div>
+          <div class="cond-ficha-pie">
+            <span style="flex:1"></span>
+            <button type="button" class="adm-btn" onclick="cerrarModalNuevoConductor()">Cancelar</button>
+            <button type="submit" class="adm-btn adm-btn-primary">Añadir conductor</button>
+          </div>
+        </form>
       </div>
     </div>
 

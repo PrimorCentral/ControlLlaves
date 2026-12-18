@@ -192,7 +192,7 @@ async function _tarjGuardar(form) {
   const igual = d.numero && TARJETAS.find(t => t.id !== id && t.numero === d.numero);
   if (igual) return fallo(`Ese número ya lo tiene la tarjeta ${igual.codigo}.`, el.num);
   if (!d.ubicacion) return fallo('Elige dónde está la tarjeta.');
-  const btn = form.querySelector('[type=submit]'), txt = btn.textContent;
+  const btn = fichaBotonGuardar(form), txt = btn.textContent;
   btn.disabled = true; btn.textContent = 'Guardando…';
   try {
     const { data, error } = id

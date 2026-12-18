@@ -577,7 +577,14 @@ function exportarFlotaPDF() {
 }
 
 function abrirModalNuevoConductor() {
+  // Naves de la flota y sociedades que ya tienen otros conductores
+  const naves = (typeof GRUPOS !== 'undefined' ? GRUPOS : []).map(g => String(g.nombre).toUpperCase());
+  document.getElementById('modal-cond-nave').innerHTML = '<option value="">Sin nave</option>' + naves.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  const socs = [...new Set(CONDUCTORES.map(x => String(x.sociedad || '').trim().toUpperCase()).filter(Boolean))].sort();
+  document.getElementById('modal-cond-sociedades').innerHTML = socs.map(x => `<option value="${esc(x)}">`).join('');
   ['modal-cond-nombre','modal-cond-dni','modal-cond-num','modal-cond-sociedad','modal-cond-nave'].forEach(id => document.getElementById(id).value = '');
+  // Con una nave elegida arriba, sale esa
+  if (typeof naveElegida === 'function' && naveElegida() && naves.includes(naveElegida().toUpperCase())) document.getElementById('modal-cond-nave').value = naveElegida().toUpperCase();
   document.getElementById('modal-nuevo-conductor').style.display = 'flex';
   setTimeout(() => document.getElementById('modal-cond-nombre').focus(), 100);
 }

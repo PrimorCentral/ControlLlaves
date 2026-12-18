@@ -90,7 +90,8 @@ function abrirFichaUsuario(num) {
   const perm = r ? (r.permisos || {}) : Object.fromEntries(PERMISOS_BASE.map(k => [k, true]));
   const adm = !!r && _usuAdmin(r), nave = String((r && r.rol) || '').toUpperCase();
   const op = (name, val, txt, on, dis) => `<label><input type="radio" name="${name}" value="${esc(val)}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span>${esc(txt)}</span></label>`;
-  const check = (attrs, tit, txt) => `<label class="usu-check"><input type="checkbox" ${attrs}><span><b>${esc(tit)}</b>${esc(txt)}</span></label>`;
+  // La explicación va en una línea (entera al pasar el ratón), para que quepan todos los permisos sin scroll
+  const check = (attrs, tit, txt) => `<label class="usu-check"${txt ? ` title="${esc(tit + ': ' + txt)}"` : ''}><input type="checkbox" ${attrs}><span><b>${esc(tit)}</b>${txt ? `<i>${esc(txt)}</i>` : ''}</span></label>`;
 
   const ov = document.createElement('div');
   ov.id = 'modal-ficha-usuario';

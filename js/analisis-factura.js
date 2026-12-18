@@ -153,7 +153,7 @@
       const t = { pan, codigo: alta || mas || null, alta: !!alta, deducida: !alta && !!mas, votos: n || 0, total: ops.filter(o => o.pan === pan).length };
       if (t.deducida) { const x = app.tar.find(z => z.codigo === mas); t.tarjeta = x || null; t.otroNumero = x && x.numero && x.numero !== pan ? x.numero : null; }
       return t;
-    });
+    }).sort((a, b) => String(a.codigo || 'z').localeCompare(String(b.codigo || 'z'), 'es', { numeric: true }));
     const codigo = pan => (tarjetas.find(t => t.pan === pan) || {}).codigo;
     ops.forEach(o => {
       o.tarjeta = codigo(o.pan);
@@ -246,6 +246,7 @@
             <h2>${PESTANAS.find(p => p[0] === _pestana)[1]}</h2>
             <span class="lst-hueco"></span>
             <button type="button" class="lst-acc" data-csv>CSV</button>
+            <button type="button" class="lst-acc" data-pdf>PDF</button>
             <input type="search" class="lst-q" id="af-q" placeholder="Buscar en la lista…" aria-label="Buscar en la lista" autocomplete="off">
             <span class="lst-total" role="status" id="af-total"></span>
           </div>
@@ -317,6 +318,149 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
+  // ── Resumen en PDF (jsPDF, como el resto de PDF de la app) ─────────────────
+  function pdf() {
+    if (!window.jspdf) { mostrarToast('No se pudo cargar el generador de PDF. Comprueba la conexión.', 'error'); return; }
+    const r = _res, c = r.cab;
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const W = 297, H = 210, M = 12, AN = W - M * 2;
+    const TINTA = [26, 26, 46], GRIS = [91, 101, 119], LINEA = [210, 216, 226];
+    const ROJO = [192, 39, 29], NARANJA = [180, 83, 9], VERDE = [21, 115, 71];
+    const pdfTxt = v => String(v == null ? '' : v).replace(/≠/g, '<>').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\u00A0-\u00FF€…]/g, '');
+    const n = e => r.ops.filter(o => o.estado === e).length;
+    let y = 0;
+
+    function cabecera() {
+      doc.setFillColor(...TINTA); doc.rect(0, 0, W, 16, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(255, 255, 255);
+      doc.text('COMPROBACIÓN DE LA FACTURA DEL GASOIL', M, 10.5);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+      doc.text(pdfTxt(`Factura ${c.numero || '-'}  ·  ${c.fecha || ''}`), W - M, 10.5, { align: 'right' });
+      y = 24;
+    }
+    function nuevaPagina() { doc.addPage(); cabecera(); }
+    function cabe(alto) { if (y + alto > H - 12) { nuevaPagina(); return false; } return true; }
+    function titulo(t) {
+      cabe(14);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...TINTA);
+      doc.text(pdfTxt(t), M, y); y += 3;
+    }
+    /** Tabla: cols = [[título, ancho, fila=>texto, 'r' si a la derecha, fila=>color]] */
+    function tabla(cols, filas) {
+      const total = cols.reduce((a, x) => a + x[1], 0), k = AN / total;
+      const cab = () => {
+        doc.setFillColor(...TINTA); doc.rect(M, y, AN, 7, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(255, 255, 255);
+        let x = M;
+        cols.forEach(([t, w, , al]) => { doc.text(pdfTxt(t), al === 'r' ? x + w * k - 2 : x + 2, y + 4.8, al === 'r' ? { align: 'right' } : undefined); x += w * k; });
+        y += 7;
+      };
+      cabe(16); cab();
+      filas.forEach((f, i) => {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+        const lineas = cols.map(([, w, v]) => doc.splitTextToSize(pdfTxt(v(f)), w * k - 4));
+        const alto = Math.max(...lineas.map(l => l.length)) * 3.6 + 3;
+        if (y + alto > H - 12) { nuevaPagina(); cab(); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); }
+        if (i % 2) { doc.setFillColor(246, 248, 251); doc.rect(M, y, AN, alto, 'F'); }
+        let x = M;
+        cols.forEach(([, w, , al, color], j) => {
+          doc.setTextColor(...(color && color(f) || TINTA));
+          doc.text(lineas[j], al === 'r' ? x + w * k - 2 : x + 2, y + 4.4, al === 'r' ? { align: 'right' } : undefined);
+          x += w * k;
+        });
+        y += alto;
+        doc.setDrawColor(...LINEA); doc.setLineWidth(0.2); doc.line(M, y, M + AN, y);
+      });
+      y += 7;
+    }
+
+    cabecera();
+    // Datos de la factura y veredicto
+    const raro = filasDe('raro').length;
+    const datos = [['Factura', c.numero || '-'], ['Fecha', c.fecha || '-'], ['Cobros', `${lstFecha(r.desde)} a ${lstFecha(r.hasta)}`], ['Total a pagar', eur(c.total)], ['Descuento', eur(c.descuento)]];
+    let x = M;
+    datos.forEach(([l, v]) => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...GRIS); doc.text(l.toUpperCase(), x, y);
+      doc.setFontSize(11); doc.setTextColor(...TINTA); doc.text(pdfTxt(v), x, y + 5.5);
+      x += Math.max(36, doc.getTextWidth(pdfTxt(v)) + 10);
+    });
+    doc.setFillColor(...(raro ? [253, 236, 234] : [227, 244, 234])); doc.roundedRect(W - M - 70, y - 4, 70, 11, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...(raro ? ROJO : VERDE));
+    doc.text(raro ? `Hay ${raro} cosa${raro === 1 ? '' : 's'} que mirar` : 'Todo cuadra con la app', W - M - 35, y + 2.8, { align: 'center' });
+    y += 14;
+
+    // Cifras
+    const dif = r.sumaFactura - r.sumaApp;
+    const cifras = [
+      ['Repostajes cobrados', r.ops.length, TINTA], ['Cuadran', n('ok'), VERDE], ['Importe distinto', n('importe'), n('importe') ? ROJO : TINTA],
+      ['Cobrado y no apuntado', n('sinapp'), n('sinapp') ? ROJO : TINTA], ['Apuntado y no cobrado', r.sinCobrar.length, r.sinCobrar.length ? NARANJA : TINTA],
+      ['Otra tarjeta', n('tarjeta'), n('tarjeta') ? NARANJA : TINTA], ['Factura (sin dto.)', eur(r.sumaFactura), TINTA], ['En la app', eur(r.sumaApp), TINTA],
+      ['Diferencia', (dif >= 0 ? '+' : '') + eur(dif), Math.abs(dif) > 1 ? NARANJA : TINTA]
+    ];
+    const cw = AN / cifras.length;
+    cifras.forEach(([l, v, col], i) => {
+      const cx = M + i * cw;
+      doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.roundedRect(cx + 0.8, y, cw - 1.6, 19, 1.5, 1.5);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...GRIS); doc.text(doc.splitTextToSize(pdfTxt(l), cw - 6), cx + 3, y + 4.5);
+      doc.setFontSize(12); doc.setTextColor(...col); doc.text(pdfTxt(v), cx + 3, y + 15.5);
+    });
+    y += 26;
+
+    // Tarjetas sin número en la app
+    r.tarjetas.filter(t => !t.alta).forEach(t => {
+      cabe(8);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(92, 68, 0);
+      const txt = t.deducida ? `La tarjeta que acaba en ${fin4(t.pan)} no tiene su número en Tarjetas gasoil. Por los repostajes es la Tarjeta ${t.codigo} (${t.votos} de ${t.total} cobros cuadran)${t.otroNumero ? `, que tiene guardado otro número (acaba en ${fin4(t.otroNumero)})` : ''}.`
+        : `La tarjeta que acaba en ${fin4(t.pan)} no está en Tarjetas gasoil y ningún cobro suyo cuadra con la app.`;
+      doc.text(pdfTxt('• ' + txt), M, y); y += 5;
+    });
+    if (r.tarjetas.some(t => !t.alta)) y += 3;
+
+    // Por tarjeta
+    const de = t => _res.ops.filter(o => o.pan === t.pan);
+    titulo('Por tarjeta');
+    tabla([
+      ['Tarjeta', 16, t => t.codigo ? 'Tarjeta ' + t.codigo : 'Sin identificar'],
+      ['Número', 16, t => fin4(t.pan)],
+      ['Repostajes', 12, t => de(t).length, 'r'],
+      ['Cuadran', 12, t => de(t).filter(o => o.estado === 'ok').length, 'r'],
+      ['No cuadran', 12, t => de(t).filter(o => o.estado !== 'ok').length, 'r', t => de(t).some(o => o.estado !== 'ok') ? ROJO : null],
+      ['Litros', 14, t => de(t).reduce((a, o) => a + o.litros, 0).toLocaleString('es-ES', { maximumFractionDigits: 2, useGrouping: 'always' }), 'r'],
+      ['Factura (sin dto.)', 18, t => eur(de(t).reduce((a, o) => a + o.importe, 0)), 'r'],
+      ['A pagar (con dto.)', 18, t => eur(de(t).reduce((a, o) => a + o.total, 0)), 'r']
+    ], r.tarjetas);
+
+    // Lo que no cuadra
+    const lista = filasDe('raro').sort((a, b) => (a.fecha + (a.hora || '99')).localeCompare(b.fecha + (b.hora || '99')));
+    titulo(lista.length ? `Lo que no cuadra (${lista.length})` : 'Lo que no cuadra');
+    if (!lista.length) {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...VERDE);
+      doc.text('Todo cuadra: cada cobro de la factura está apuntado en la app con el mismo importe.', M, y + 4);
+    } else tabla([
+      ['Fecha', 15, f => lstFecha(f.fecha)],
+      ['Hora', 9, f => f.tipo === 'op' ? f.hora : '-'],
+      ['Tarjeta', 13, f => f.tipo === 'op' ? (f.tarjeta ? 'Tarjeta ' + f.tarjeta : fin4(f.pan)) : 'Tarjeta ' + f.r.num_tarjeta],
+      ['Producto', 25, f => f.tipo === 'op' ? f.concepto : '-'],
+      ['Factura', 14, f => f.tipo === 'op' ? eur(f.importe) : '-', 'r'],
+      ['App', 14, f => f.r ? eur(parseFloat(f.r.ticket_importe)) : '-', 'r'],
+      ['Vehículo', 20, f => f.r ? f.r.matricula : '-'],
+      ['Chofer', 30, f => f.r ? f.r.usuario_chofer || '-' : '-'],
+      ['Nº ticket', 16, f => f.r ? f.r.ticket_ref || '-' : '-'],
+      ['Qué pasa', 60, f => ESTADO[f.estado][1] + (f.notas.length ? '. ' + f.notas.join('. ') : ''), null, f => ESTADO[f.estado][0] === 'mal' ? ROJO : NARANJA]
+    ], lista);
+
+    // Pie en todas las páginas
+    const paginas = doc.getNumberOfPages(), ahora = new Date();
+    for (let i = 1; i <= paginas; i++) {
+      doc.setPage(i);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
+      doc.text(pdfTxt(`Flota Primor · Generado el ${ahora.toLocaleDateString('es-ES')} a las ${ahora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}${usuarioActual ? ' por ' + (usuarioActual.nombre || '') : ''}`), M, H - 6);
+      doc.text(`Página ${i} de ${paginas}`, W - M, H - 6, { align: 'right' });
+    }
+    doc.save(`Comprobación factura gasoil ${c.numero || ''}.pdf`);
+  }
+
   // ── Subir y comprobar ─────────────────────────────────────────────────────
   const blanco = () => `<label class="af-subir" for="af-archivo">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
@@ -373,6 +517,7 @@
       if (!b || !_res) return;
       if (b.dataset.pest || b.dataset.irPest) { _pestana = b.dataset.pest || b.dataset.irPest; pintar(); const t = $('af-cuerpo').querySelector(`[data-pest="${_pestana}"]`); if (t) t.focus(); return; }
       if ('csv' in b.dataset) { csv(); return; }
+      if ('pdf' in b.dataset) { pdf(); return; }
       if (b.dataset.guardarPan) { guardarPan(b.dataset.guardarPan, b); return; }
       if (b.dataset.veh) { const ir = irAVehiculo(b.dataset.veh); if (ir) ir(); return; }
       if (b.dataset.ord) {

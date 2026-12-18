@@ -1043,7 +1043,7 @@
         <label>Factura<span class="af-nombre" id="af-nombre">Ninguna</span></label>
         <span class="lst-hueco"></span>
         <button type="button" class="lst-redondo limpiar" id="af-limpiar" title="Quitar la factura" aria-label="Quitar la factura"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-        <label class="lst-btn pri af-elegir" for="af-archivo">Subir factura (PDF)</label>
+        <button type="button" class="lst-btn pri af-elegir" onclick="document.getElementById('af-archivo').click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Subir factura</button>
         <input type="file" id="af-archivo" accept="application/pdf,.pdf" hidden>
       </div>
       <div id="af-cuerpo" class="an-cuerpo"></div>

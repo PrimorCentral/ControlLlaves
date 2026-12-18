@@ -105,7 +105,11 @@ button.an-barra:hover i { filter: brightness(1.2); }
 .an-kpi.ok b, button.an-kpi.ok b { color: #157347; }
 button.an-kpi.aviso b { color: #b45309; }
 .af-nombre { display: block; min-width: 220px; max-width: 420px; padding: 8px 0; font-size: 14px; font-weight: 600; color: #0E1726; text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.af-elegir { cursor: pointer; display: inline-flex; align-items: center; }
+.af-elegir { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; font-size: 14px; }
+.af-elegir svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#tab-panel-anfactura .lst-filtros { align-items: center; }
+#tab-panel-anfactura .lst-filtros label { gap: 0; }
+.af-nombre { padding: 2px 0 0 !important; }
 #af-cuerpo.af-encima .af-subir { border-color: #1466d8; background: #eef4fd; }
 .af-subir { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 220px; padding: 28px; border: 2px dashed #b8c3d4; border-radius: 8px; background: #fff; text-align: center; cursor: pointer; }
 .af-subir:hover { border-color: #1466d8; }

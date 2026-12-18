@@ -146,3 +146,15 @@ button.an-kpi.af-marcada { border-color: #1466d8; box-shadow: 0 0 0 2px #1466d8 
 .af-modal-error { min-height: 18px; margin: 6px 0 0; font-size: 13px; font-weight: 600; color: #c0271d; }
 .af-modal-pie { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .af-modal-pie .lst-btn { height: 38px; padding: 0 18px; font-size: 14px; }
+.af-modal-caja.af-ancha { width: min(720px, 100%); }
+.af-modal-txt { margin: 0 0 12px; font-size: 14px; line-height: 1.45; color: #333c4d; }
+.af-vinc-lista { display: flex; flex-direction: column; gap: 6px; max-height: min(52vh, 420px); overflow-y: auto; }
+.af-vinc-op { display: grid; grid-template-columns: auto 88px 1fr auto; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid #dde3ec; border-radius: 7px; cursor: pointer; font-size: 14px; }
+.af-vinc-op:hover { border-color: #1466d8; }
+.af-vinc-op:has(input:checked) { border-color: #1466d8; box-shadow: 0 0 0 1px #1466d8 inset; background: #f3f7fe; }
+.af-vinc-op.otra { opacity: .75; }
+.af-vinc-op input { width: 18px; height: 18px; margin: 0; accent-color: #1466d8; }
+.af-vinc-h { font-weight: 700; font-variant-numeric: tabular-nums; color: #0E1726; }
+.af-vinc-m small, .af-vinc-i small { display: block; font-size: 12px; color: #5b6577; font-weight: 500; }
+.af-vinc-i { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; color: #0E1726; }
+.af-vinc-i small { color: #157347; font-weight: 700; }

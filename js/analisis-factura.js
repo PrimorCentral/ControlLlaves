@@ -171,6 +171,22 @@
       o.tarjeta = codigo(o.pan);
       if (o.r) o.estado = o.r.num_tarjeta === o.tarjeta || !o.tarjeta ? 'ok' : 'tarjeta';
     });
+    // Pasada 1b: varios cobros que son un mismo ticket en la app (p. ej. el AdBlue pagado aparte,
+    // a otra hora, y sumado al ticket con «Vincular a un ticket»): misma tarjeta, mismo día, y la
+    // suma de 2 o 3 cobros da el importe apuntado
+    reps.filter(r => !usados.has(r.id)).forEach(r => {
+      const libres = ops.filter(o => !o.r && o.fecha === r.fecha && o.tarjeta && o.tarjeta === r.num_tarjeta);
+      if (libres.length < 2 || libres.length > 12) return;
+      let combo = null;
+      for (let i = 0; i < libres.length && !combo; i++) for (let j = i + 1; j < libres.length && !combo; j++) {
+        if (Math.abs(libres[i].importe + libres[j].importe - imp(r)) <= TOLERANCIA) combo = [libres[i], libres[j]];
+        for (let k = j + 1; k < libres.length && !combo; k++)
+          if (Math.abs(libres[i].importe + libres[j].importe + libres[k].importe - imp(r)) <= TOLERANCIA) combo = [libres[i], libres[j], libres[k]];
+      }
+      if (!combo) return;
+      usados.add(r.id);
+      combo.forEach(o => { o.r = r; o.estado = 'ok'; o.juntos = combo.filter(x => x !== o); });
+    });
     // Pasada 2: mismo día, misma tarjeta y cerca en la hora, pero otro importe
     ops.filter(o => !o.r && o.tarjeta).forEach(o => {
       const c = reps.filter(r => !usados.has(r.id) && r.fecha === o.fecha && r.num_tarjeta === o.tarjeta && Math.abs(minutos(r.hora_entrega) - minutos(o.hora)) <= MARGEN_MIN);
@@ -183,8 +199,9 @@
     ops.forEach(o => {
       if (!o.r) o.estado = 'sinapp';
       o.notas = [];
-      o.info = anuladas.filter(x => x.anulacion.pan === o.pan && x.anulacion.fecha === o.fecha && x.anulacion.hora === o.hora)
-        .map(x => `La gasolinera anuló un cobro de ${eur(x.cobro.importe)} de las ${x.cobro.hora} y cobró de nuevo`);
+      o.info = (o.juntos || []).map(x => `Mismo ticket que el cobro de las ${x.hora} (${eur(x.importe)}): suman ${eur(parseFloat(o.r.ticket_importe))}`);
+      o.info.push(...anuladas.filter(x => x.anulacion.pan === o.pan && x.anulacion.fecha === o.fecha && x.anulacion.hora === o.hora)
+        .map(x => `La gasolinera anuló un cobro de ${eur(x.cobro.importe)} de las ${x.cobro.hora} y cobró de nuevo`));
       if (o.estado === 'importe') {
         const d = o.importe - imp(o.r);
         if (o.adblue && Math.abs(imp(o.r) - (o.importe - o.adblue)) <= TOLERANCIA) o.notas.push(`El ticket es gasoil ${eur(o.importe - o.adblue)} + AdBlue ${eur(o.adblue)} = ${eur(o.importe)}; en la app se apuntó solo lo del gasoil`);
@@ -352,8 +369,10 @@
     const r = f.r, ops = [];
     if (f.estado === 'importe' && tienePermiso('gasoil_manual'))
       ops.push({ txt: `Corregir el importe (en la factura: ${eur(f.importe)})`, hacer: () => abrirCorregir(f) });
-    if (f.estado === 'sinapp' && tienePermiso('gasoil_manual'))
+    if (f.estado === 'sinapp' && tienePermiso('gasoil_manual')) {
+      ops.push({ txt: 'Vincular a un ticket ya apuntado (sumar a su importe)', hacer: () => abrirVincular(f) });
       ops.push({ txt: 'Registrar el repostaje (como ticket antiguo)', hacer: () => registrarDesdeFactura(f) });
+    }
     if (r) ops.push({ txt: 'Ver el repostaje (justificante PDF)', hacer: () => verJustificante(r) });
     if (r) { const ir = irAVehiculo(r.matricula); if (ir) ops.push({ txt: 'Ver la ficha del vehículo', hacer: ir }); }
     if (f.tipo === 'op') ops.push({ txt: 'Ver los cobros de la factura de ese día con esa tarjeta', hacer: () => verCobrosDelDia(f) });
@@ -446,6 +465,69 @@
     registrarAccion('REPOSTAJE', 'Corregir importe del ticket', `${r.matricula} · ${r.fecha} · ticket ${r.ticket_ref || '—'} · ${eur(ant)} → ${eur(v)} (factura ${_res.cab.numero || ''})`);
     cerrarCorregir();
     mostrarToast(`✓ Importe corregido: ${eur(v)}`, 'success');
+    await recomprobar();
+  }
+
+  // Vincular un cobro suelto a un ticket ya apuntado: p. ej. el AdBlue pagado aparte y que no se
+  // sumó al ticket. Se suma su importe al del repostaje elegido
+  async function abrirVincular(f) {
+    cerrarCorregir();
+    let reps;
+    try {
+      const { data, error } = await sb.from('repostajes')
+        .select('id, fecha, matricula, usuario_chofer, num_tarjeta, hora_entrega, hora_devolucion, ticket_ref, ticket_importe, sin_repostar, estado')
+        .eq('fecha', f.fecha);
+      if (error) throw new Error(error.message);
+      reps = (data || []).filter(r => r.estado === 'COMPLETADO' && !r.sin_repostar);
+    } catch (e) { mostrarToast('No se pudieron cargar los tickets de ese día: ' + e.message, 'error'); return; }
+    if (!reps.length) { mostrarToast(`No hay ningún repostaje apuntado el ${lstFecha(f.fecha)}. Usa «Registrar el repostaje».`, 'info'); return; }
+    const dist = r => Math.abs((minutos(r.hora_entrega) ?? 0) - minutos(f.hora));
+    reps.sort((a, b) => ((a.num_tarjeta !== f.tarjeta) - (b.num_tarjeta !== f.tarjeta)) || dist(a) - dist(b));
+    const conQue = r => _res.ops.filter(o => o.r && o.r.id === r.id);
+    _corrigiendo = { vincular: f, reps };
+    const m = document.createElement('div');
+    m.id = 'af-corregir';
+    m.className = 'af-modal';
+    m.innerHTML = `<div class="af-modal-caja af-ancha" role="dialog" aria-modal="true" aria-labelledby="af-vinc-t">
+      <h3 id="af-vinc-t">Vincular a un ticket</h3>
+      <p class="af-modal-txt">Cobro de la factura: <b>${lstFecha(f.fecha)} a las ${esc(f.hora)}</b> · Tarjeta ${esc(f.tarjeta || fin4(f.pan))} · ${esc(f.concepto)} · <b>${eur(f.importe)}</b><br>
+      Elige el repostaje al que pertenece. Su importe pasará a ser el apuntado más este cobro.</p>
+      <div class="af-vinc-lista" role="radiogroup" aria-label="Repostajes de ese día">
+        ${reps.map((r, i) => {
+          const otra = r.num_tarjeta !== f.tarjeta, ya = conQue(r);
+          return `<label class="af-vinc-op${otra ? ' otra' : ''}"><input type="radio" name="af-vinc" value="${i}"${i === 0 && !otra ? ' checked' : ''}>
+            <span class="af-vinc-h">${lstHora(r.hora_entrega) || '—'}–${lstHora(r.hora_devolucion) || '—'}</span>
+            <span class="af-vinc-m"><b>${esc(r.matricula)}</b> · ${esc(r.usuario_chofer || '—')}<small>Tarjeta ${esc(r.num_tarjeta || '—')}${otra ? ' (otra tarjeta)' : ''} · ticket ${esc(r.ticket_ref || '—')}${ya.length ? ` · ya cuadra con el cobro de las ${ya.map(o => o.hora).join(', ')}` : ''}</small></span>
+            <span class="af-vinc-i">${eur(parseFloat(r.ticket_importe))}<small>→ ${eur(parseFloat(r.ticket_importe) + f.importe)}</small></span></label>`;
+        }).join('')}
+      </div>
+      <p class="af-modal-error" id="af-corregir-error" role="alert"></p>
+      <div class="af-modal-pie">
+        <button type="button" class="lst-btn" data-cancelar>Cancelar</button>
+        <button type="button" class="lst-btn pri" data-guardar>Vincular</button>
+      </div></div>`;
+    document.body.appendChild(m);
+    const prim = m.querySelector('input:checked') || m.querySelector('input');
+    prim.focus();
+    m.querySelector('[data-cancelar]').onclick = cerrarCorregir;
+    m.querySelector('[data-guardar]').onclick = guardarVincular;
+    m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); cerrarCorregir(); } });
+  }
+  async function guardarVincular() {
+    const c = _corrigiendo;
+    if (!c || !c.vincular) return;
+    const sel = document.querySelector('#af-corregir input[name="af-vinc"]:checked');
+    if (!sel) { $('af-corregir-error').textContent = 'Elige un repostaje de la lista.'; return; }
+    const f = c.vincular, r = c.reps[+sel.value], ant = parseFloat(r.ticket_importe), nuevo = Math.round((ant + f.importe) * 100) / 100;
+    const err = importeTicketError(nuevo, true);
+    if (err) { $('af-corregir-error').textContent = err; return; }
+    const b = $('af-corregir').querySelector('[data-guardar]');
+    b.disabled = true; b.textContent = 'Guardando…';
+    const { error } = await sb.from('repostajes').update({ ticket_importe: nuevo }).eq('id', r.id);
+    if (error) { b.disabled = false; b.textContent = 'Vincular'; $('af-corregir-error').textContent = 'No se pudo guardar: ' + error.message; return; }
+    registrarAccion('REPOSTAJE', 'Vincular cobro de la factura a un ticket', `${r.matricula} · ${r.fecha} · ticket ${r.ticket_ref || '—'} · ${eur(ant)} + ${eur(f.importe)} (${f.concepto} de las ${f.hora}) = ${eur(nuevo)} (factura ${_res.cab.numero || ''})`);
+    cerrarCorregir();
+    mostrarToast(`✓ Vinculado al ticket ${r.ticket_ref || ''} de ${r.matricula}: ahora ${eur(nuevo)}`, 'success');
     await recomprobar();
   }
 

@@ -43,6 +43,7 @@ function naveElegida() {
     renderAdminResponsables();
     renderUsuariosActivos();
     if (window.analisisRepostajesNave) analisisRepostajesNave();
+    if (window.analisisIncidenciasNave) analisisIncidenciasNave();
     Object.values(LISTAS).forEach(d => { if (d.vaciar && d.buscado) d.buscar(); });   // las de Registros se piden al servidor: se repite lo buscado
   }
 

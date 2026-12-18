@@ -2,12 +2,12 @@
    FLOTA PRIMOR · css/analisis.css — Análisis › Repostajes (js/analisis-repostajes.js)
    Filtros y tablas con el estilo de las listas (css/listas.css)
    ═══════════════════════════════════════════════════════════════════════════ */
-#an-cuerpo { display: flex; flex-direction: column; gap: 12px; }
+.an-cuerpo { display: flex; flex-direction: column; gap: 12px; }
 /* En el ordenador no se desplaza la página: solo la tabla */
 @media (min-width: 769px) {
-  #tab-panel-anrepostajes.active > #an-cuerpo { flex: 1 1 auto; min-height: 0; }
-  #an-cuerpo > * { flex-shrink: 0; }
-  #an-cuerpo > .an-tablas { flex: 1 1 auto; min-height: 190px; }
+  .an.active > .an-cuerpo { flex: 1 1 auto; min-height: 0; }
+  .an-cuerpo > * { flex-shrink: 0; }
+  .an-cuerpo > .an-tablas { flex: 1 1 auto; min-height: 190px; }
   .an-tablas > .an-lista { flex: 1 1 auto; min-height: 0; }
   .an-lista > .an-tabla { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .an-tabla .lst-tabla { flex: 1 1 auto; }
@@ -21,6 +21,7 @@
 .an-kpi b { font-size: 22px; font-weight: 800; color: #0E1726; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .an-kpi small { font-size: 12px; font-weight: 500; color: #5b6577; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .an-kpi.mal b { color: #c0271d; }
+.an-kpi.aviso b { color: #b45309; }
 
 /* Gráficas */
 .an-caja { background: #fff; border: 1px solid #dde3ec; border-radius: 6px; overflow: hidden; }
@@ -62,4 +63,11 @@
   .an-barra b { font-size: 10px; }
   .an-tabs [role="tab"] { height: 38px; }
 }
-@media print { #tab-panel-anrepostajes .lst-filtros, .an-tabs .lst-btn { display: none; } }
+@media print { .an .lst-filtros, .an-tabs .lst-btn { display: none; } }
+
+/* Análisis › Incidencias: barras por tipo */
+.ai-leyenda { float: right; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #c9cfdb; }
+.ai-leyenda i { width: 10px; height: 10px; border-radius: 2px; margin-left: 8px; }
+.ai-pila { display: flex; flex-direction: column; overflow: hidden; background: none !important; }
+.ai-pila u { display: block; min-height: 2px; text-decoration: none; }
+.ai-c-averia { background: #2f5fa8; } .ai-c-accidente { background: #d93636; } .ai-c-otras { background: #9aa3b2; }

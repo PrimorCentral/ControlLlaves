@@ -2,7 +2,7 @@
 // FLOTA PRIMOR · js/tarjetas.js — TARJETAS GASOIL
 //
 // · Admin → Tarjetas gasoil: alta, modificación y baja (tabla `tarjetas_gasoil`): el
-//   nº con el que se conoce (1, 2, 3…), dónde está, su número de 16 cifras y la caducidad.
+//   nº con el que se conoce (1, 2, 3…), dónde está, su número de 18 cifras (XXXXXX-XXXXXXXXXXXX) y la caducidad.
 // · La lista dice también dónde está cada una ahora: en la nave o qué vehículo la tiene.
 // · En la lista solo se ven las 4 últimas cifras; el número entero, al abrir la ficha.
 //   Solo lo puede leer quien tenga el permiso «Tarjetas gasoil» (lo comprueba Supabase).
@@ -21,7 +21,9 @@ function _tarjFinDeMes(mmaa) {
   const m = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(mmaa);
   return m ? `20${m[2]}-${m[1]}-${String(new Date(2000 + +m[2], +m[1], 0).getDate()).padStart(2, '0')}` : null;
 }
-const _tarjGuiones = n => String(n || '').replace(/\D/g, '').slice(0, 16).replace(/(.{4})(?=.)/g, '$1-');
+const _tarjGuiones = n => String(n || '').replace(/\D/g, '').slice(0, 18).replace(/^(.{6})(?=.)/, '$1-');
+/** Solo se enseñan las 4 últimas cifras. */
+const _tarjOculto = n => '••••••-••••••••' + String(n).slice(-4);
 function _tarjDias(f) {
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
   return Math.round((new Date(f + 'T00:00:00') - hoy) / 86400000);
@@ -78,7 +80,7 @@ listaDefinir('tarjetas', {
   cols: [
     { t: 'Tarjeta', v: t => 'Tarjeta ' + t.codigo, link: t => () => abrirFichaTarjeta(t.id) },
     { t: 'Ubicación', v: t => t.ubicacion },
-    { t: 'Número', v: t => t.numero ? '•••• •••• •••• ' + t.numero.slice(-4) : 'Sin poner', h: t => t.numero ? `<span class="lst-cifras">•••• •••• •••• ${esc(t.numero.slice(-4))}</span>` : '<span class="lst-falta">Sin poner</span>' },
+    { t: 'Número', v: t => t.numero ? _tarjOculto(t.numero) : 'Sin poner', h: t => t.numero ? `<span class="lst-cifras">${esc(_tarjOculto(t.numero))}</span>` : '<span class="lst-falta">Sin poner</span>' },
     { t: 'Caducidad', v: t => _tarjCaducidad(t.caducidad), h: t => `<span class="${_tarjAvisoCad(t.caducidad)}">${_tarjCaducidad(t.caducidad)}</span>` },
     { t: 'Dónde está ahora', v: t => { const u = _tarjUso(t); return u ? u.matricula : 'En la nave'; }, h: t => { const u = _tarjUso(t); return u ? lstPunto('aviso', u.matricula) : lstPunto('ok', 'En la nave'); }, link: t => { const u = _tarjUso(t); return u ? irAVehiculo(u.matricula) : null; } },
     { t: 'Chofer', v: t => (_tarjUso(t) || {}).usuario_chofer, link: t => irAConductor((_tarjUso(t) || {}).usuario_chofer), cls: 'lst-nom', tit: 1 },
@@ -126,7 +128,7 @@ function abrirFichaTarjeta(id) {
           <div class="cond-ficha-grid">
             <label class="cond-campo"><span>Tarjeta nº *</span><input type="text" name="codigo" value="${esc(t ? t.codigo : '')}" maxlength="10" placeholder="7" autocomplete="off"></label>
             <label class="cond-campo"><span>Caducidad (mes/año)</span><input type="text" name="cad" class="mono" value="${_tarjMMAA(t && t.caducidad)}" maxlength="5" inputmode="numeric" placeholder="MM/AA" autocomplete="off"></label>
-            <label class="cond-campo cond-campo-ancho"><span>Número de tarjeta</span><input type="text" name="num" class="mono" value="${_tarjGuiones(t && t.numero)}" maxlength="19" inputmode="numeric" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" data-lpignore="true" data-1p-ignore="true"></label>
+            <label class="cond-campo cond-campo-ancho"><span>Número de tarjeta</span><input type="text" name="num" class="mono" value="${_tarjGuiones(t && t.numero)}" maxlength="19" inputmode="numeric" placeholder="XXXXXX-XXXXXXXXXXXX" autocomplete="off" data-lpignore="true" data-1p-ignore="true"></label>
           </div>
           <div><span class="cond-ficha-lbl">Ubicación *</span><div class="usu-ops tarj-ops">${naves.map(n =>
             `<label><input type="radio" name="ubic" value="${esc(n)}"${n === ubic ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('')}</div></div>
@@ -185,7 +187,7 @@ async function _tarjGuardar(form) {
   if (!/^[0-9A-Z]{1,10}$/.test(d.codigo)) return fallo(d.codigo ? 'El nº de la tarjeta solo puede llevar cifras y letras.' : 'Pon el nº con el que se conoce la tarjeta (1, 2, 3…).', el.codigo);
   if (TARJETAS.some(t => t.id !== id && t.codigo === d.codigo)) return fallo(`Ya hay una tarjeta ${d.codigo}.`, el.codigo);
   if (el.cad.value && !(d.caducidad = _tarjFinDeMes(el.cad.value))) return fallo('La caducidad va como en la tarjeta: mes y año, por ejemplo 03/28.', el.cad);
-  if (d.numero && d.numero.length !== 16) return fallo(`El número de tarjeta tiene que tener 16 cifras. Has puesto ${d.numero.length}.`, el.num);
+  if (d.numero && d.numero.length !== 18) return fallo(`El número de tarjeta tiene que tener 18 cifras (XXXXXX-XXXXXXXXXXXX). Has puesto ${d.numero.length}.`, el.num);
   const igual = d.numero && TARJETAS.find(t => t.id !== id && t.numero === d.numero);
   if (igual) return fallo(`Ese número ya lo tiene la tarjeta ${igual.codigo}.`, el.num);
   if (!d.ubicacion) return fallo('Elige dónde está la tarjeta.');

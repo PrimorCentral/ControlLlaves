@@ -67,7 +67,7 @@
     const filas = [];
     for (let i = 0; ; i += 1000) {
       const { data, error } = await sb.from('repostajes')
-        .select('id, fecha, matricula, usuario_chofer, kilometraje, num_tarjeta, hora_entrega, hora_devolucion, gasoil_antes, adblue_antes, ticket_importe, sin_repostar, estado')
+        .select('id, fecha, matricula, usuario_chofer, kilometraje, num_tarjeta, hora_entrega, hora_devolucion, gasoil_antes, adblue_antes, ticket_importe, sin_repostar, motivo_sin_repostar, estado')
         .gte('fecha', desde).lte('fecha', hasta).order('fecha').order('hora_entrega').range(i, i + 999);
       if (error) throw new Error(error.message);
       filas.push(...(data || []));
@@ -139,7 +139,7 @@
       if (e.fuera != null && e.fuera > TARJETA_MUCHO) aviso(e, 'Tarjeta mucho rato fuera', `${mins(e.fuera)} desde que se dio hasta que se devolvió`);
     });
     avisos.sort((a, b) => b.e.fecha.localeCompare(a.e.fecha) || (b.grave ? 1 : 0) - (a.grave ? 1 : 0));
-    reps.forEach(e => { e.avisos = avisos.filter(a => a.e === e).length; });
+    reps.forEach(e => { e.avisosL = avisos.filter(a => a.e === e); e.avisos = e.avisosL.length; });
 
     // Agrupar
     const llenos = reps.filter(e => !e.sinRep);
@@ -191,24 +191,24 @@
       d.n++;
       if (cuentaImp(e)) { meses[m].gasto += e.imp; d.gasto += e.imp; }
     });
-    return { desde, hasta, total: resumen(reps), vehiculos, choferes, tarjetas, avisos, meses, semana, malos: reps.filter(e => e.impMal || e.kmAtras).length };
+    return { desde, hasta, reps, total: resumen(reps), vehiculos, choferes, tarjetas, avisos, meses, semana, malos: reps.filter(e => e.impMal || e.kmAtras).length };
   }
 
   // ── Pintar ────────────────────────────────────────────────────────────────
   function pintar() {
     const r = _res, t = r.total;
     if (!t.n && !t.sinRep) { $('an-cuerpo').innerHTML = '<div class="an-aviso">No hay repostajes con estos filtros.</div>'; return; }
-    const tile = (lbl, val, sub, cls) => `<div class="an-kpi${cls ? ' ' + cls : ''}"><span>${lbl}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+    const tile = (lbl, val, sub, cls, det) => `<${det ? `button type="button" data-kpi="${det}"` : 'div'} class="an-kpi${cls ? ' ' + cls : ''}"><span>${lbl}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</${det ? 'button' : 'div'}>`;
     const html = `
       <div class="an-kpis">
-        ${tile('Repostajes', ent(t.n), t.sinRep ? `${t.sinRep} sin repostar` : `${r.vehiculos.length} vehículos`)}
-        ${tile('Gasto', eur(t.gasto), `Ticket medio ${eur(t.ticket, 2)}`)}
-        ${tile('Km recorridos', ent(t.km), `${ent(t.kmEntre)} km entre repostajes`)}
+        ${tile('Repostajes', ent(t.n), `${r.vehiculos.length} vehículos`, '', 'todos')}
+        ${t.sinRep ? tile('Sin repostar', ent(t.sinRep), 'Devolvieron la tarjeta sin repostar', 'aviso', 'sinrep') : tile('Gasto', eur(t.gasto), `Ticket medio ${eur(t.ticket, 2)}`, '', 'todos')}
+        ${t.sinRep ? tile('Gasto', eur(t.gasto), `Ticket medio ${eur(t.ticket, 2)} · ${ent(t.km)} km`, '', 'todos') : tile('Km recorridos', ent(t.km), `${ent(t.kmEntre)} km entre repostajes`, '', 'todos')}
         ${tile('Coste por 100 km', eur(t.cien, 2), 'Gasoil, según tickets')}
         ${tile('Cada cuántos días', t.dias == null ? '—' : dec1(t.dias) + ' días', 'Por vehículo, de media')}
         ${tile('Tarjeta fuera', mins(t.fuera), 'De media, por repostaje')}
         ${tile('Llegan con', t.dep == null ? '—' : Math.round(t.dep) + ' %', 'De depósito, de media')}
-        ${tile('Avisos', ent(r.avisos.length), r.malos ? `${r.malos} con datos mal apuntados` : 'Cosas que no cuadran', r.avisos.length ? 'mal' : '')}
+        ${tile('Avisos', ent(r.avisos.length), r.malos ? `${r.malos} con datos mal apuntados` : 'Cosas que no cuadran', r.avisos.length ? 'mal' : '', r.avisos.length ? 'avisos' : '')}
       </div>
       <div class="an-graficas">
         <section class="an-caja"><h3>Gasto por mes</h3>${graficaMeses(r)}</section>
@@ -241,14 +241,14 @@
     }
     const max = Math.max(...lista.map(x => x.gasto), 1);
     return `<div class="an-barras" style="--n:${lista.length}">${lista.map(x => `
-      <div class="an-barra" title="${x.txt}: ${eur(x.gasto)} en ${x.n} repostajes">
+      <button type="button" class="an-barra" data-mes="${x.k}" title="${x.txt}: ${eur(x.gasto)} en ${x.n} repostajes. Pulsa para verlos"${x.n ? '' : ' disabled'}>
         <b>${x.gasto ? eur(x.gasto) : ''}</b><i style="height:${Math.max(x.gasto / max * 100, x.gasto ? 2 : 0)}%"></i><span>${x.txt}</span><small>${x.n} rep.</small>
-      </div>`).join('')}</div>`;
+      </button>`).join('')}</div>`;
   }
   function graficaSemana(r) {
     const max = Math.max(...r.semana.map(x => x.n), 1);
     return `<div class="an-horiz">${r.semana.map((x, i) => `
-      <div><span>${DIAS[i]}</span><i><em style="width:${x.n / max * 100}%"></em></i><b>${x.n}</b></div>`).join('')}</div>`;
+      <button type="button" data-dia="${i}" title="Ver los repostajes de los ${DIAS[i].toLowerCase().replace(/([^s])$/, '$1s')}"${x.n ? '' : ' disabled'}><span>${DIAS[i]}</span><i><em style="width:${x.n / max * 100}%"></em></i><b>${x.n}</b></button>`).join('')}</div>`;
   }
 
   // Columnas de cada pestaña: [título, valor para ordenar, html, clase]
@@ -257,38 +257,42 @@
     const link = (ir, txt) => ir ? `<button type="button" class="lst-link" data-ir>${esc(txt)}</button>` : esc(txt);
     const proximo = v => v.baja ? lstPunto('gris', v.baja) : v.falta == null ? '—' : v.falta < -2 ? `<span class="lst-mal">Hace ${-v.falta} días que tocaba</span>`
       : v.falta <= 0 ? '<span class="lst-falta">Toca ya</span>' : `En ${v.falta} día${v.falta === 1 ? '' : 's'}`;
+    // 5.º: lo que se ve al pulsar el número
+    const nombre = x => _pestana === 'tarjetas' ? 'Tarjeta ' + x.k : x.k;
+    const llenos = x => verReps(nombre(x), 'Repostajes', x.l.filter(e => !e.sinRep));
     const comunes = [
-      ['Repostajes', x => x.n, x => ent(x.n), 'lst-num'],
-      ['Gasto', x => x.gasto, x => eur(x.gasto), 'lst-num'],
-      ['Ticket medio', x => x.ticket, x => eur(x.ticket, 2), 'lst-num']
+      ['Repostajes', x => x.n, x => ent(x.n), 'lst-num', llenos],
+      ['Gasto', x => x.gasto, x => eur(x.gasto), 'lst-num', llenos],
+      ['Ticket medio', x => x.ticket, x => eur(x.ticket, 2), 'lst-num', llenos]
     ];
+    const avisosDe = x => verAvisos(nombre(x), _res.avisos.filter(a => x.l.includes(a.e)));
     if (_pestana === 'vehiculos') return [
       ['Vehículo', x => x.k, x => link(irAVehiculo(x.k), x.k)], ['Nave', x => x.nave, x => esc(x.nave)],
       ...comunes,
-      ['Cada cuántos días', x => x.dias, x => x.dias == null ? '—' : dec1(x.dias), 'lst-num'],
-      ['Km entre repostajes', x => x.kmEntre, x => ent(x.kmEntre), 'lst-num'],
-      ['Km al día', x => x.kmDia, x => ent(x.kmDia), 'lst-num'],
-      ['Coste por 100 km', x => x.cien, x => eur(x.cien, 2), 'lst-num'],
-      ['Llega con', x => x.dep, x => x.dep == null ? '—' : Math.round(x.dep) + ' %', 'lst-num'],
+      ['Cada cuántos días', x => x.dias, x => x.dias == null ? '—' : dec1(x.dias), 'lst-num', llenos],
+      ['Km entre repostajes', x => x.kmEntre, x => ent(x.kmEntre), 'lst-num', llenos],
+      ['Km al día', x => x.kmDia, x => ent(x.kmDia), 'lst-num', llenos],
+      ['Coste por 100 km', x => x.cien, x => eur(x.cien, 2), 'lst-num', llenos],
+      ['Llega con', x => x.dep, x => x.dep == null ? '—' : Math.round(x.dep) + ' %', 'lst-num', llenos],
       ['Último', x => x.ultimoLleno || '', x => lstFecha(x.ultimoLleno)],
       ['Próximo (previsto)', x => x.baja ? 1e6 : x.falta ?? 999, proximo],
-      ['Avisos', x => x.avisos, x => avisosCelda(x.avisos), 'lst-num']
+      ['Avisos', x => x.avisos, x => avisosCelda(x.avisos), 'lst-num', avisosDe]
     ];
     if (_pestana === 'choferes') return [
       ['Chofer', x => x.k, x => link(irAConductor(x.k), x.k)],
       ...comunes,
-      ['Vehículos', x => new Set(x.l.map(e => e.matricula)).size, x => new Set(x.l.map(e => e.matricula)).size, 'lst-num'],
-      ['Tarjeta fuera (media)', x => x.fuera, x => mins(x.fuera), 'lst-num'],
-      ['Llega con', x => x.dep, x => x.dep == null ? '—' : Math.round(x.dep) + ' %', 'lst-num'],
-      ['Sin repostar', x => x.sinRep, x => ent(x.sinRep), 'lst-num'],
+      ['Vehículos', x => new Set(x.l.map(e => e.matricula)).size, x => new Set(x.l.map(e => e.matricula)).size, 'lst-num', x => verReps(nombre(x), 'Repostajes', x.l)],
+      ['Tarjeta fuera (media)', x => x.fuera, x => mins(x.fuera), 'lst-num', x => verReps(nombre(x), 'Repostajes', x.l)],
+      ['Llega con', x => x.dep, x => x.dep == null ? '—' : Math.round(x.dep) + ' %', 'lst-num', llenos],
+      ['Sin repostar', x => x.sinRep, x => ent(x.sinRep), 'lst-num', x => verReps(nombre(x), 'Sin repostar', x.l.filter(e => e.sinRep))],
       ['Último', x => x.ultimo || '', x => lstFecha(x.ultimo)],
-      ['Avisos', x => x.avisos, x => avisosCelda(x.avisos), 'lst-num']
+      ['Avisos', x => x.avisos, x => avisosCelda(x.avisos), 'lst-num', avisosDe]
     ];
     if (_pestana === 'tarjetas') return [
       ['Tarjeta', x => +x.k || x.k, x => link(irATarjeta(x.k), 'Tarjeta ' + x.k)],
       ...comunes,
-      ['Vehículos', x => new Set(x.l.map(e => e.matricula)).size, x => new Set(x.l.map(e => e.matricula)).size, 'lst-num'],
-      ['Tarjeta fuera (media)', x => x.fuera, x => mins(x.fuera), 'lst-num'],
+      ['Vehículos', x => new Set(x.l.map(e => e.matricula)).size, x => new Set(x.l.map(e => e.matricula)).size, 'lst-num', x => verReps(nombre(x), 'Repostajes', x.l)],
+      ['Tarjeta fuera (media)', x => x.fuera, x => mins(x.fuera), 'lst-num', x => verReps(nombre(x), 'Repostajes', x.l)],
       ['Último uso', x => x.ultimo || '', x => lstFecha(x.ultimo)]
     ];
     return [
@@ -296,7 +300,8 @@
       ['Vehículo', a => a.e.matricula, a => link(irAVehiculo(a.e.matricula), a.e.matricula)],
       ['Chofer', a => a.e.usuario_chofer || '', a => esc(a.e.usuario_chofer || '—'), 'lst-nom'],
       ['Aviso', a => a.tipo, a => lstPunto(a.grave ? 'mal' : 'aviso', a.tipo)],
-      ['Detalle', a => a.txt, a => esc(a.txt), 'lst-texto']
+      ['Detalle', a => a.txt, a => esc(a.txt), 'lst-texto'],
+      ['', () => 1, () => 'Ver el repostaje', 'lst-num', a => verReps(a.e.matricula, a.tipo, [a.e])]
     ];
   }
   const PESTANAS = [['vehiculos', 'Por vehículo'], ['choferes', 'Por chofer'], ['tarjetas', 'Por tarjeta'], ['avisos', 'Avisos']];
@@ -328,13 +333,13 @@
     $('an-total').innerHTML = filas.length === todas.length ? `Total <b>${todas.length}</b>` : `<b>${filas.length}</b> de ${todas.length}`;
     $('an-tabla').innerHTML = `<div class="lst-tabla"><table><thead><tr>${cols.map(([t, , , cls], i) =>
       `<th class="${cls || ''}" aria-sort="${i === c ? (dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-ord="${i}">${t}${i === c ? (dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
-      <tbody>${filas.length ? filas.map((f, i) => `<tr data-i="${i}">${cols.map(([, , h, cls]) => `<td class="${cls || ''}">${h(f)}</td>`).join('')}</tr>`).join('')
+      <tbody>${filas.length ? filas.map((f, i) => `<tr data-i="${i}">${cols.map(([, v, h, cls, det], c) => `<td class="${cls || ''}">${det && (typeof v(f) !== 'number' || v(f) > 0) ? `<button type="button" class="an-num" data-det="${c}">${h(f)}</button>` : h(f)}</td>`).join('')}</tr>`).join('')
         : `<tr><td colspan="${cols.length}" class="lst-vacio">${todas.length ? 'Nada de la lista coincide con lo que has escrito.' : _pestana === 'avisos' ? 'Nada que no cuadre en este periodo.' : 'Nada en este periodo.'}</td></tr>`}</tbody></table></div>`;
     $('an-tabla')._filas = filas;
   }
 
   function csv() {
-    const cols = columnas(), filas = filtrarTexto(cols, filasOrdenadas(cols));
+    const todas = columnas(), filas = filtrarTexto(todas, filasOrdenadas(todas)), cols = todas.filter(c => c[0]);
     const txt = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.trim(); };
     const linea = a => a.map(x => `"${String(x).replace(/"/g, '""')}"`).join(';');
     const contenido = '\ufeff' + [linea(cols.map(c => c[0])), ...filas.map(f => linea(cols.map(c => txt(String(c[2](f))))))].join('\r\n');
@@ -368,6 +373,15 @@
         $('an-tabla').querySelector(`[data-ord="${i}"]`).focus();
         return;
       }
+      if (b.dataset.det) { const f = $('an-tabla')._filas[+b.closest('tr').dataset.i]; columnas()[+b.dataset.det][4](f); return; }
+      if (b.dataset.kpi) {
+        const k = b.dataset.kpi;
+        if (k === 'avisos') { _pestana = 'avisos'; pintar(); return; }
+        verReps('Todo el periodo', k === 'sinrep' ? 'Sin repostar' : 'Repostajes', _res.reps.filter(e => k === 'sinrep' ? e.sinRep : !e.sinRep));
+        return;
+      }
+      if (b.dataset.mes) { const m = b.dataset.mes; verReps(b.querySelector('span').textContent, 'Repostajes del mes', _res.reps.filter(e => !e.sinRep && e.fecha.startsWith(m))); return; }
+      if (b.dataset.dia) { const d = +b.dataset.dia; verReps(DIAS[d], 'Repostajes de los ' + DIAS[d].toLowerCase().replace(/([^s])$/, '$1s'), _res.reps.filter(e => !e.sinRep && (dia(e.fecha).getDay() + 6) % 7 === d)); return; }
       if ('ir' in b.dataset) {
         const f = $('an-tabla')._filas[+b.closest('tr').dataset.i], k = _pestana === 'avisos' ? f.e.matricula : f.k;
         const ir = _pestana === 'choferes' ? irAConductor(k) : _pestana === 'tarjetas' ? irATarjeta(k) : irAVehiculo(k);
@@ -376,6 +390,35 @@
     });
   }
   const blanco = () => '<div class="an-aviso">Elige el periodo y pulsa «Buscar».</div>';
+
+  // ── Ventana «Detalle» (abrirDetalle, js/listas.js) ─────────────────────────
+  const periodo = () => `${lstFecha(_res.desde)} a ${lstFecha(_res.hasta)}`;
+  const enlaceVeh = m => irAVehiculo(m) ? `<button type="button" class="lst-link" data-veh="${esc(m)}">${esc(m)}</button>` : esc(m);
+  function detalleClics(ov) {
+    ov.addEventListener('click', e => { const b = e.target.closest('[data-veh]'); if (b) { const ir = irAVehiculo(b.dataset.veh); if (ir) ir(); } });
+  }
+  function verReps(quien, que, l) {
+    const orden = [...l].sort((a, b) => (b.fecha + (b.hora_entrega || '')).localeCompare(a.fecha + (a.hora_entrega || '')));
+    detalleClics(abrirDetalle(`${que} · ${periodo()}`, quien, [
+      ['Fecha', e => lstFecha(e.fecha)],
+      ['Entrega – devolución', e => [lstHora(e.hora_entrega), lstHora(e.hora_devolucion)].filter(Boolean).join(' – ') || '—'],
+      ['Vehículo', e => enlaceVeh(e.matricula)],
+      ['Chofer', e => esc(e.usuario_chofer || '—'), 'lst-nom'],
+      ['Tarjeta', e => esc(e.num_tarjeta || '—')],
+      ['Km', e => ent(e.km), 'lst-num'],
+      ['Desde el anterior', e => e.kmDesde != null ? `${ent(e.kmDesde)} km · ${e.dias === 0 ? 'mismo día' : e.dias + ' día' + (e.dias === 1 ? '' : 's')}` : e.kmAtras ? '<span class="lst-mal">Km hacia atrás</span>' : '—', 'lst-num'],
+      ['Importe', e => e.sinRep ? '—' : e.impMal ? `<span class="lst-mal">${eur(e.imp, 2)}</span>` : eur(e.imp, 2), 'lst-num'],
+      ['Llegó con', e => e.dep == null ? '—' : e.dep + ' %', 'lst-num'],
+      ['Tarjeta fuera', e => mins(e.fuera), 'lst-num'],
+      ['Notas', e => e.sinRep ? lstPunto('aviso', 'Sin repostar' + (e.motivo_sin_repostar ? ': ' + e.motivo_sin_repostar : '')) : (e.avisosL || []).map(a => lstPunto(a.grave ? 'mal' : 'aviso', a.tipo)).join(' '), 'lst-texto']
+    ], orden));
+  }
+  function verAvisos(quien, l) {
+    detalleClics(abrirDetalle(`Avisos · ${periodo()}`, quien, [
+      ['Fecha', a => lstFecha(a.e.fecha)], ['Vehículo', a => enlaceVeh(a.e.matricula)], ['Chofer', a => esc(a.e.usuario_chofer || '—'), 'lst-nom'],
+      ['Aviso', a => lstPunto(a.grave ? 'mal' : 'aviso', a.tipo)], ['Detalle', a => esc(a.txt), 'lst-texto']
+    ], l));
+  }
 
   /** Al entrar en la sección (js/admin-login-presencia.js, cambiarTab). */
   window.analisisRepostajesAbrir = function () {

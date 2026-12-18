@@ -251,3 +251,42 @@ function fichaSoloVer(ficha, puede, volver) {
   lapiz.onclick = () => editar();
   ficha.querySelector('.cond-ficha-x').before(lapiz);
 }
+
+/**
+ * Ventana «Detalle»: lo que hay detrás de un número que se puede pulsar (en Análisis).
+ * cols: [[título, fila => html, clase]], filas: [...]. Se cierra con la ✕ o Escape.
+ * Si dentro se abre otra cosa (la ficha de un vehículo), queda debajo y se vuelve a ella al cerrar.
+ */
+function abrirDetalle(sup, titulo, cols, filas, pie) {
+  cerrarDetalle();
+  const ov = document.createElement('div');
+  ov.id = 'modal-detalle';
+  ov.className = 'cond-ficha-overlay';
+  ov.style.display = 'flex';
+  ov.innerHTML = `
+    <div class="cond-ficha det-ficha" role="dialog" aria-modal="true" aria-labelledby="det-tit">
+      <div class="cond-ficha-head">
+        <div class="cond-ficha-tit"><div class="cond-ficha-sup">${esc(sup)}</div><h2 id="det-tit">${esc(titulo)}</h2></div>
+        <span class="det-n">${filas.length} ${filas.length === 1 ? 'fila' : 'filas'}</span>
+        <button type="button" class="cond-ficha-x" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="lst-tabla det-tabla"><table>
+        <thead><tr>${cols.map(([t, , cls]) => `<th class="${cls || ''}">${esc(t)}</th>`).join('')}</tr></thead>
+        <tbody>${filas.length ? filas.map((f, i) => `<tr data-i="${i}">${cols.map(([, h, cls]) => `<td class="${cls || ''}">${h(f)}</td>`).join('')}</tr>`).join('')
+          : `<tr><td class="lst-vacio" colspan="${cols.length}">No hay nada.</td></tr>`}</tbody></table></div>
+      ${pie ? `<div class="det-pie">${pie}</div>` : ''}
+    </div>`;
+  document.querySelector('#modal-admin .admin-main').appendChild(ov);
+  const foco = document.activeElement;
+  ov._cerrar = () => { ov.remove(); document.removeEventListener('keydown', teclas, true); if (foco && document.contains(foco)) foco.focus(); };
+  const teclas = e => {
+    if (e.key !== 'Escape' || document.getElementById('modal-ficha-vehiculo')?.offsetWidth || document.getElementById('modal-ficha-conductor')?.style.display === 'flex') return;
+    e.preventDefault(); e.stopPropagation(); ov._cerrar();
+  };
+  document.addEventListener('keydown', teclas, true);
+  ov.querySelector('[data-cerrar]').onclick = ov._cerrar;
+  ov._filas = filas;
+  setTimeout(() => ov.querySelector('[data-cerrar]').focus(), 30);
+  return ov;
+}
+function cerrarDetalle() { const ov = document.getElementById('modal-detalle'); if (ov) ov._cerrar(); }

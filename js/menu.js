@@ -112,7 +112,7 @@
     const num = (/\d+/.exec(($('btn-incidencias-pendientes') || {}).textContent || '') || [''])[0];
     const html = `<button type="button" class="mr-logo" data-acerca title="Acerca de" aria-label="Acerca de">🚛</button>` +
       (usuarioActual ? MENU.filter(g => !g.sub || permitidas(g).length) : []).map(g => {
-        const varios = g.sub && permitidas(g).length > 1;
+        const varios = g.sub && permitidas(g).length > 0;
         return `<button type="button" class="mr-btn${grupo === g ? ' on' : ''}" data-menu="${g.id}"${grupo === g ? ' aria-current="page"' : ''}${
           varios ? ' aria-haspopup="true" aria-expanded="false"' : ''}>${icono(g.id, 18)}<span>${g.txt}</span>${
           g.id === 'activas' && num ? `<i title="${num} activas">${num}</i>` : ''}</button>`;
@@ -141,7 +141,7 @@
   }
 
   function prepararSubs() {
-    const html = (usuarioActual ? MENU : []).filter(g => g.sub && permitidas(g).length > 1).map(g =>
+    const html = (usuarioActual ? MENU : []).filter(g => g.sub && permitidas(g).length > 0).map(g =>
       `<section class="menu-sub" data-sub="${g.id}" role="menu" aria-label="${g.titulo || g.txt}"><h2>${g.titulo || g.txt}</h2>` + permitidas(g).map(([t, txt]) =>
         `<button type="button" role="menuitem" data-ir="${t}">${icono(t, 17)}<span>${txt}</span></button>`).join('') + '</section>').join('');
     if (caja._html === html) return;
@@ -197,7 +197,7 @@
     const b = e.target.closest('button');
     const g = b && MENU.find(x => x.id === b.dataset.menu);
     if (g && abierto && abierto.id === g.id) return;
-    const abre = g && g.sub && permitidas(g).length > 1;
+    const abre = g && g.sub && permitidas(g).length > 0;
     if (!abre && !abierto) return;
     const cambiar = () => {
       cerrarSub();

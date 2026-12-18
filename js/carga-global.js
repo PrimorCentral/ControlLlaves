@@ -8,8 +8,9 @@
 //    (CARGA_RETARDO_MS), para que lo rápido no haga parpadear la pantalla.
 //  - Si a los 10 s (CARGA_LENTA_MS) sigue cargando, añade «Está tardando más de lo normal»
 //    y el botón «Cancelar», que corta las consultas en marcha y cierra la ventana.
-// Las consultas de fondo (refresco automático del cuadrante, latido de la sesión…) no la
-// encienden: se distinguen porque no hay una pulsación reciente (CARGA_GESTO_MS).
+// Las consultas de fondo (refresco automático del cuadrante cada 15 s, latido de la sesión…)
+// no la encienden: van marcadas como de fondo (FUNCIONES_DE_FONDO), aunque coincidan con una
+// pulsación; y cualquier otra sin una pulsación reciente (CARGA_GESTO_MS) tampoco.
 // El correo tiene su propia ventana («Enviando correo…») y no pasa por aquí.
 // ════════════════════════════════════════════════════════════════════════════
 const CARGA_RETARDO_MS = 300;
@@ -22,10 +23,28 @@ let _cgTMostrar = null, _cgTOcultar = null, _cgTLenta = null;
 let _cgUltimoGesto = 0;
 let _cgCanceladaEn = 0;
 let _cgAbort = new AbortController();
+let _cgFondo = 0;            // tareas automáticas en marcha
+let _cgEnPulsacion = false;  // se está atendiendo una pulsación (hasta que acaba ese turno)
+let _cgFinPrimerPlano = 0;   // cuándo acabó la última consulta de primer plano
+
+/** Ejecuta una tarea automática sin que sus consultas enciendan la ventana. */
+async function enSegundoPlano(tarea) {
+  _cgFondo++;
+  try { return await tarea(); } finally { _cgFondo--; }
+}
+const FUNCIONES_DE_FONDO = ['syncSilencioso', 'enviarHeartbeat', 'mantCargarResumen', 'sincronizarOrdenesImpresas'];
+addEventListener('load', () => FUNCIONES_DE_FONDO.forEach(n => {
+  const f = window[n];
+  if (typeof f === 'function' && !f._deFondo) { window[n] = function (...a) { return enSegundoPlano(() => f.apply(this, a)); }; window[n]._deFondo = true; }
+}));
 
 ['pointerdown', 'keydown', 'change', 'submit'].forEach(t => addEventListener(t, e => {
   // Pulsar «Cancelar» no cuenta: lo que se lance al cancelar no debe volver a abrirla
-  if (e.isTrusted && !(e.target && e.target.closest && e.target.closest('#modal-cargando'))) _cgUltimoGesto = Date.now();
+  if (e.isTrusted && !(e.target && e.target.closest && e.target.closest('#modal-cargando'))) {
+    _cgUltimoGesto = Date.now();
+    _cgEnPulsacion = true;
+    setTimeout(() => { _cgEnPulsacion = false; }, 0);
+  }
 }, true));
 
 /** Durante 5 s después de cancelar, los errores que provoque el corte no se enseñan. */
@@ -93,9 +112,13 @@ function fetchCancelable(url, opciones) {
   }
   const p = fetch(url, Object.assign({}, opciones, { signal }));
   const correo = /\/functions\/v1\//.test(String(url));   // tiene su propia ventana
-  if (correo || Date.now() - _cgUltimoGesto > CARGA_GESTO_MS) return p;
+  // Con una tarea automática en marcha no basta con que haya un clic reciente (sus consultas van
+  // seguidas y alguna coincidiría con el clic): solo cuenta lo que sale del propio clic, o lo que
+  // va justo detrás de otra consulta de primer plano (guardar y luego recargar)
+  const deFondo = _cgFondo > 0 && !_cgEnPulsacion && !_cgContador && Date.now() - _cgFinPrimerPlano > 200;
+  if (correo || deFondo || Date.now() - _cgUltimoGesto > CARGA_GESTO_MS) return p;
   mostrarCargandoGlobal();
-  return p.finally(ocultarCargandoGlobal);
+  return p.finally(() => { _cgFinPrimerPlano = Date.now(); ocultarCargandoGlobal(); });
 }
 
 /** «Cancelar»: corta lo que esté en marcha, cierra la ventana y avisa. */

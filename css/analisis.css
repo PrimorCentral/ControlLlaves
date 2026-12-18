@@ -100,3 +100,26 @@ button.an-barra:hover i { filter: brightness(1.2); }
 .det-n { font-size: 13px; font-weight: 700; color: #c9cfdb; white-space: nowrap; }
 .det-tabla { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .det-pie { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #e3e7ee; background: #f8f9fb; flex-shrink: 0; }
+
+/* ── Análisis › Factura del gasoil (js/analisis-factura.js) ── */
+.an-kpi.ok b, button.an-kpi.ok b { color: #157347; }
+button.an-kpi.aviso b { color: #b45309; }
+.af-nombre { display: block; min-width: 220px; max-width: 420px; padding: 8px 0; font-size: 14px; font-weight: 600; color: #0E1726; text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.af-elegir { cursor: pointer; display: inline-flex; align-items: center; }
+#af-cuerpo.af-encima .af-subir { border-color: #1466d8; background: #eef4fd; }
+.af-subir { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 220px; padding: 28px; border: 2px dashed #b8c3d4; border-radius: 8px; background: #fff; text-align: center; cursor: pointer; }
+.af-subir:hover { border-color: #1466d8; }
+.af-subir svg { width: 40px; height: 40px; fill: none; stroke: #1466d8; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.af-subir b { font-size: 16px; font-weight: 800; color: #0E1726; }
+.af-subir span { font-size: 13px; color: #5b6577; }
+.af-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px; padding: 10px 14px; background: #fff; border: 1px solid #dde3ec; border-radius: 6px; flex-shrink: 0; }
+.af-cab > div > span { display: block; font-size: 11px; font-weight: 700; color: #5b6577; text-transform: uppercase; letter-spacing: .4px; }
+.af-cab > div > b { font-size: 15px; font-weight: 800; color: #0E1726; font-variant-numeric: tabular-nums; }
+.af-cab .af-veredicto { margin-left: auto; padding: 8px 14px; border-radius: 6px; font-size: 15px; font-weight: 800; }
+.af-veredicto.ok { background: #e3f4ea; color: #157347; }
+.af-veredicto.mal { background: #fdecea; color: #b42318; }
+.af-nota { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 9px 14px; background: #fff8e6; border: 1px solid #f1d58a; border-radius: 6px; font-size: 13.5px; color: #5c4400; flex-shrink: 0; }
+.af-nota .lst-btn { margin-left: auto; }
+.af-nota .lst-btn.af-seguro { background: #b45309; border-color: #b45309; color: #fff; }
+.af-notas { margin-top: 3px; font-size: 12.5px; color: #5b6577; line-height: 1.35; white-space: normal; }
+.an-tabs button em { margin-left: 6px; padding: 1px 7px; border-radius: 10px; background: #c0271d; color: #fff; font-style: normal; font-size: 12px; font-weight: 800; }

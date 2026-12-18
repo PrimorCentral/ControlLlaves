@@ -1,0 +1,392 @@
+// ════════════════════════════════════════════════════════════════════════════
+// FLOTA PRIMOR · js/analisis-factura.js — Análisis › Factura del gasoil
+// ════════════════════════════════════════════════════════════════════════════
+// Se sube el PDF de la factura mensual de Moeve (con su extracto) y se compara,
+// cobro a cobro, con los repostajes apuntados en la app. Como «Importar cobros»
+// de GIDT: el PDF se lee en el navegador (pdf.js, js/pdfjs-loader.js), no se
+// sube ni se guarda en ningún sitio, y no se cambia nada.
+//
+// · Cada línea del extracto es un cobro: tarjeta (PAN), fecha y hora, producto,
+//   litros e «IMPORTE OPERACIÓN» (lo que pone el ticket, sin el descuento, que es
+//   lo que se apunta en la app). Las líneas de la misma tarjeta y la misma hora
+//   (gasoil y AdBlue, o un gasoil partido en dos) son un solo repostaje.
+// · La tarjeta se reconoce por su número (Tarjetas gasoil). Si una no está dada de
+//   alta, se deduce por los repostajes que cuadran y se ofrece guardar su número.
+// · Cruce: mismo día y mismo importe → «Cuadra». Mismo día, misma tarjeta y a menos
+//   de 3 horas, pero otro importe → «Importe distinto». Si no, «Cobrado y no apuntado».
+//   Lo apuntado en la app en esas fechas que no sale en la factura → «Apuntado y no cobrado».
+// ════════════════════════════════════════════════════════════════════════════
+(function () {
+  const $ = id => document.getElementById(id);
+  const TOLERANCIA = 0.02, MARGEN_MIN = 180;
+  let _res = null, _pestana = 'raro';
+  const _orden = {};
+
+  const eur = (v, d = 2) => v == null || isNaN(v) ? '—' : v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' }) + ' €';
+  const num = s => parseFloat(String(s).replace(/\./g, '').replace(',', '.'));
+  const esNum = s => /^-?[\d.]+,\d+$|^-?\d+$/.test(s);
+  const minutos = h => { const m = /^(\d{1,2}):(\d{2})/.exec(h || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  const fin4 = pan => '…' + String(pan || '').slice(-4);
+  const iso = f => f.split('-').reverse().join('-');      // 03-11-2026 → 2026-11-03
+
+  // ── Leer el PDF ───────────────────────────────────────────────────────────
+  async function pdfjs() {
+    for (let i = 0; i < 50 && !window._pdfjs; i++) await new Promise(r => setTimeout(r, 200));
+    if (!window._pdfjs) throw new Error('no se pudo cargar el lector de PDF. Comprueba la conexión.');
+    return window._pdfjs;
+  }
+  /** Líneas de texto, en orden, juntando los trozos que están a la misma altura. */
+  async function lineasDelPdf(archivo) {
+    const lib = await pdfjs();
+    const doc = await lib.getDocument({ data: new Uint8Array(await archivo.arrayBuffer()) }).promise;
+    const out = [];
+    for (let p = 1; p <= doc.numPages; p++) {
+      const tc = await (await doc.getPage(p)).getTextContent();
+      const filas = [];
+      tc.items.forEach(it => {
+        if (!it.str || !it.str.trim()) return;
+        const y = it.transform[5], x = it.transform[4];
+        let f = filas.find(f => Math.abs(f.y - y) < 2.5);
+        if (!f) filas.push(f = { y, items: [] });
+        f.items.push({ x, s: it.str.trim() });
+      });
+      filas.sort((a, b) => b.y - a.y).forEach(f => out.push(f.items.sort((a, b) => a.x - b.x).map(i => i.s).join(' ').replace(/\s+/g, ' ')));
+    }
+    return out;
+  }
+  /** De las líneas, la cabecera de la factura y los cobros del extracto. */
+  function leerFactura(lineas) {
+    const sin = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+    const cab = { numero: '', fecha: '', hasta: '', total: null, descuento: null };
+    const cobros = [];
+    let pan = null;
+    lineas.forEach(l => {
+      const s = sin(l);
+      let m;
+      if (!cab.numero && (m = /\b(BA\d{10,})\s+(\d{2}-\d{2}-\d{4})/.exec(s))) { cab.numero = m[1]; cab.fecha = m[2]; }
+      if (!cab.hasta && (m = /(?:RECIBIDAS|EXTRACTO) HASTA:?\s*(\d{2}-\d{2}-\d{4})/i.exec(s))) cab.hasta = m[1];
+      if (cab.total == null && (m = /TOTAL DOCUMENTO\s+EUR\s+([\d.]+,\d{2})/.exec(s))) cab.total = num(m[1]);
+      if (cab.descuento == null && (m = /^DESCUENTO\s+[\d,]+\s+(-[\d.]+,\d{2})/.exec(s))) cab.descuento = num(m[1]);
+      if (/^TOTAL\b/.test(s)) return;
+      if ((m = /PAN:\s*(\d{12,19})/.exec(s))) { pan = m[1]; return; }
+      m = /^(.*?)\s(\d{2}-\d{2}-\d{4})\s(\d{2}:\d{2})\s(.+)$/.exec(s);
+      if (!m || !pan) return;
+      const t = m[4].split(' ');
+      const i = t.findIndex(esNum);
+      if (i < 1) return;
+      const concepto = t.slice(0, i).join(' '), n = t.slice(i);
+      const k = n.findIndex(x => /EUR\/L/i.test(x));
+      // [km] litros pvp importe_operación pvp_aplicado importe_aplicado [dto. oferta] dto_monolito importe_total iva …
+      let antes = k >= 0 ? n.slice(0, k) : n.slice(0, -3), despues = k >= 0 ? n.slice(k + 1) : n.slice(-3);
+      antes = antes.filter(esNum);
+      let km = null;
+      if (antes.length === 6) km = num(antes.shift());
+      if (antes.length < 5) return;
+      const totalLinea = despues.filter(esNum)[1];
+      cobros.push({ pan, establecimiento: m[1].trim(), fecha: iso(m[2]), hora: m[3], concepto, km, litros: num(antes[0]),
+        importe: num(antes[2]), total: totalLinea != null ? num(totalLinea) : null });
+    });
+    return { cab, cobros };
+  }
+
+  // ── Cruzar con la app ─────────────────────────────────────────────────────
+  async function datosApp(desde, hasta) {
+    const [rep, tar] = await Promise.all([
+      (async () => {
+        const filas = [];
+        for (let i = 0; ; i += 1000) {
+          const { data, error } = await sb.from('repostajes')
+            .select('id, fecha, matricula, usuario_chofer, kilometraje, num_tarjeta, hora_entrega, hora_devolucion, ticket_ref, ticket_importe, sin_repostar, estado, resp_entrega, resp_recibe')
+            .gte('fecha', desde).lte('fecha', hasta).order('fecha').range(i, i + 999);
+          if (error) throw new Error(error.message);
+          filas.push(...(data || []));
+          if (!data || data.length < 1000) return filas;
+        }
+      })(),
+      sb.from('tarjetas_gasoil').select('id, codigo, numero, ubicacion, activa').then(r => { if (r.error) throw new Error(r.error.message); return r.data || []; })
+    ]);
+    return { rep, tar };
+  }
+
+  function cruzar(factura, app) {
+    const fechas = factura.cobros.map(c => c.fecha).sort();
+    const desde = fechas[0], hasta = fechas[fechas.length - 1];
+    // Un repostaje = las líneas de la misma tarjeta a la misma hora
+    const ops = [];
+    factura.cobros.forEach(c => {
+      let o = ops.find(o => o.pan === c.pan && o.fecha === c.fecha && o.hora === c.hora);
+      if (!o) ops.push(o = { pan: c.pan, fecha: c.fecha, hora: c.hora, lineas: [], km: null });
+      o.lineas.push(c);
+      if (c.km) o.km = c.km;
+    });
+    ops.forEach(o => {
+      o.importe = Math.round(o.lineas.reduce((s, c) => s + c.importe, 0) * 100) / 100;
+      o.total = o.lineas.reduce((s, c) => s + (c.total || 0), 0);
+      o.litros = o.lineas.reduce((s, c) => s + (c.litros || 0), 0);
+      o.adblue = o.lineas.filter(c => /BLUE/i.test(c.concepto)).reduce((s, c) => s + c.importe, 0);
+      o.concepto = [...new Set(o.lineas.map(c => c.concepto))].sort((a, b) => /BLUE/i.test(a) - /BLUE/i.test(b)).join(' + ');
+    });
+
+    const reps = app.rep.filter(r => r.estado === 'COMPLETADO' && !r.sin_repostar);
+    const imp = r => parseFloat(r.ticket_importe);
+    const tarjetaDe = {};
+    app.tar.forEach(t => { if (t.numero) tarjetaDe[t.numero] = t.codigo; });
+
+    // Pasada 1: mismo día y mismo importe (da igual la tarjeta; así se deduce la de las que no están dadas de alta)
+    const usados = new Set();
+    ops.forEach(o => {
+      const c = reps.filter(r => !usados.has(r.id) && r.fecha === o.fecha && Math.abs(imp(r) - o.importe) <= TOLERANCIA);
+      if (!c.length) return;
+      const conocida = tarjetaDe[o.pan];
+      const r = c.sort((a, b) => ((a.num_tarjeta !== conocida) - (b.num_tarjeta !== conocida)) || Math.abs(minutos(a.hora_entrega) - minutos(o.hora)) - Math.abs(minutos(b.hora_entrega) - minutos(o.hora)))[0];
+      usados.add(r.id);
+      o.r = r;
+    });
+    // Tarjetas: las dadas de alta y, las que no, por lo que dicen los repostajes que cuadran
+    const pans = [...new Set(ops.map(o => o.pan))];
+    const tarjetas = pans.map(pan => {
+      const votos = {};
+      ops.filter(o => o.pan === pan && o.r).forEach(o => { votos[o.r.num_tarjeta] = (votos[o.r.num_tarjeta] || 0) + 1; });
+      const [mas, n] = Object.entries(votos).sort((a, b) => b[1] - a[1])[0] || [];
+      const alta = tarjetaDe[pan] || null;
+      const t = { pan, codigo: alta || mas || null, alta: !!alta, deducida: !alta && !!mas, votos: n || 0, total: ops.filter(o => o.pan === pan).length };
+      if (t.deducida) { const x = app.tar.find(z => z.codigo === mas); t.tarjeta = x || null; t.otroNumero = x && x.numero && x.numero !== pan ? x.numero : null; }
+      return t;
+    });
+    const codigo = pan => (tarjetas.find(t => t.pan === pan) || {}).codigo;
+    ops.forEach(o => {
+      o.tarjeta = codigo(o.pan);
+      if (o.r) o.estado = o.r.num_tarjeta === o.tarjeta || !o.tarjeta ? 'ok' : 'tarjeta';
+    });
+    // Pasada 2: mismo día, misma tarjeta y cerca en la hora, pero otro importe
+    ops.filter(o => !o.r && o.tarjeta).forEach(o => {
+      const c = reps.filter(r => !usados.has(r.id) && r.fecha === o.fecha && r.num_tarjeta === o.tarjeta && Math.abs(minutos(r.hora_entrega) - minutos(o.hora)) <= MARGEN_MIN);
+      if (!c.length) return;
+      const r = c.sort((a, b) => Math.abs(minutos(a.hora_entrega) - minutos(o.hora)) - Math.abs(minutos(b.hora_entrega) - minutos(o.hora)))[0];
+      usados.add(r.id);
+      o.r = r;
+      o.estado = 'importe';
+    });
+    ops.forEach(o => {
+      if (!o.r) o.estado = 'sinapp';
+      o.notas = [];
+      if (o.estado === 'importe') {
+        const d = o.importe - imp(o.r);
+        if (o.adblue && Math.abs(imp(o.r) - (o.importe - o.adblue)) <= TOLERANCIA) o.notas.push(`En la app se apuntó solo el gasoil: falta el AdBlue (${eur(o.adblue)})`);
+        else o.notas.push(`La factura cobra ${eur(Math.abs(d))} ${d > 0 ? 'más' : 'menos'} que el ticket apuntado`);
+      }
+      if (o.estado === 'tarjeta') o.notas.push(`En la app pone la tarjeta ${o.r.num_tarjeta}; se cobró con la ${o.tarjeta}`);
+      if (o.r && o.km && Math.abs(Number(o.r.kilometraje) - o.km) > 5) o.notas.push(`Km en la gasolinera ${o.km.toLocaleString('es-ES')}; en la app ${Number(o.r.kilometraje).toLocaleString('es-ES')}`);
+      if (o.estado === 'sinapp') {
+        const otro = ops.find(x => x !== o && x.pan === o.pan && x.fecha === o.fecha && Math.abs(minutos(x.hora) - minutos(o.hora)) <= 30);
+        if (otro) o.notas.push(`Otro cobro con la misma tarjeta a las ${otro.hora} (${eur(otro.importe)})`);
+        if (o.adblue && o.adblue === o.importe) o.notas.push('Solo AdBlue');
+      }
+    });
+    // Lo apuntado que no se ha cobrado (de las tarjetas de la factura, en sus fechas)
+    const codigos = new Set(tarjetas.map(t => t.codigo).filter(Boolean));
+    const ultimo = factura.cab.hasta ? iso(factura.cab.hasta) : hasta;
+    const sinCobrar = reps.filter(r => !usados.has(r.id) && codigos.has(r.num_tarjeta)).map(r => {
+      const dias = (new Date(ultimo) - new Date(r.fecha)) / 864e5;
+      return { r, nota: dias <= 2 ? 'De los últimos días: puede que salga en la factura siguiente' : '' };
+    });
+
+    const sumaFactura = ops.reduce((s, o) => s + o.importe, 0);
+    const sumaApp = reps.filter(r => codigos.has(r.num_tarjeta)).reduce((s, r) => s + (imp(r) || 0), 0);
+    return { cab: factura.cab, desde, hasta, ops, tarjetas, sinCobrar, sumaFactura, sumaApp,
+      totalLineas: factura.cobros.reduce((s, c) => s + (c.total || 0), 0) };
+  }
+
+  // ── Pintar ────────────────────────────────────────────────────────────────
+  const ESTADO = { ok: ['ok', 'Cuadra'], tarjeta: ['aviso', 'Otra tarjeta'], importe: ['mal', 'Importe distinto'], sinapp: ['mal', 'Cobrado y no apuntado'], sincobrar: ['aviso', 'Apuntado y no cobrado'] };
+  const PESTANAS = [['raro', 'Lo que no cuadra'], ['ok', 'Cuadra'], ['tarjetas', 'Por tarjeta'], ['todo', 'Todo']];
+  function filasDe(p) {
+    const r = _res;
+    const comoFila = o => ({ ...o, tipo: 'op' });
+    const sinCobrar = r.sinCobrar.map(x => ({ tipo: 'app', estado: 'sincobrar', r: x.r, fecha: x.r.fecha, hora: '', notas: x.nota ? [x.nota] : [] }));
+    if (p === 'raro') return [...r.ops.filter(o => o.estado !== 'ok' || o.notas.length).map(comoFila), ...sinCobrar];
+    if (p === 'ok') return r.ops.filter(o => o.estado === 'ok').map(comoFila);
+    if (p === 'todo') return [...r.ops.map(comoFila), ...sinCobrar];
+    return r.tarjetas;
+  }
+
+  function pintar() {
+    const r = _res, c = r.cab, n = e => r.ops.filter(o => o.estado === e).length;
+    const raro = filasDe('raro').length, dif = r.sumaFactura - r.sumaApp;
+    const tile = (lbl, val, sub, cls, ir) => `<${ir ? `button type="button" data-ir-pest="${ir}"` : 'div'} class="an-kpi${cls ? ' ' + cls : ''}"><span>${lbl}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</${ir ? 'button' : 'div'}>`;
+    const sinAlta = r.tarjetas.filter(t => !t.alta);
+    $('af-cuerpo').innerHTML = `
+      <div class="af-cab">
+        <div><span>Factura</span><b>${esc(c.numero || '—')}</b></div>
+        <div><span>Fecha</span><b>${esc(c.fecha || '—')}</b></div>
+        <div><span>Cobros</span><b>${lstFecha(r.desde)} a ${lstFecha(r.hasta)}</b></div>
+        <div><span>Total a pagar</span><b>${eur(c.total)}</b></div>
+        ${c.descuento != null ? `<div><span>Descuento</span><b>${eur(c.descuento)}</b></div>` : ''}
+        <div class="af-veredicto ${raro ? 'mal' : 'ok'}">${raro ? `⚠ Hay ${raro} cosa${raro === 1 ? '' : 's'} que mirar` : '✓ Todo cuadra con la app'}</div>
+      </div>
+      ${sinAlta.map(t => `<div class="af-nota">${t.deducida
+        ? `La tarjeta que acaba en <b>${fin4(t.pan)}</b> no tiene su número en Tarjetas gasoil. Por los repostajes es la <b>Tarjeta ${esc(t.codigo)}</b> (${t.votos} de ${t.total} cobros cuadran)${t.otroNumero ? `, que ahora tiene guardado otro número (acaba en ${fin4(t.otroNumero)})` : ''}.
+           ${tienePermiso('panel_tarjetas') && t.tarjeta ? `<button type="button" class="lst-btn" data-guardar-pan="${esc(t.pan)}">Guardar este número en la Tarjeta ${esc(t.codigo)}</button>` : ''}`
+        : `La tarjeta que acaba en <b>${fin4(t.pan)}</b> no está en Tarjetas gasoil y ningún cobro suyo cuadra con la app.`}</div>`).join('')}
+      <div class="an-kpis">
+        ${tile('Repostajes cobrados', r.ops.length, `${r.tarjetas.length} tarjeta${r.tarjetas.length === 1 ? '' : 's'}`, '', 'todo')}
+        ${tile('Cuadran', n('ok'), 'Mismo día e importe', 'ok', 'ok')}
+        ${tile('Importe distinto', n('importe'), 'Cobrado ≠ ticket', n('importe') ? 'mal' : '', n('importe') && 'raro')}
+        ${tile('Cobrado y no apuntado', n('sinapp'), 'Está en la factura, no en la app', n('sinapp') ? 'mal' : '', n('sinapp') && 'raro')}
+        ${tile('Apuntado y no cobrado', r.sinCobrar.length, 'Está en la app, no en la factura', r.sinCobrar.length ? 'aviso' : '', r.sinCobrar.length && 'raro')}
+        ${tile('Otra tarjeta', n('tarjeta'), 'Apuntada con otra tarjeta', n('tarjeta') ? 'aviso' : '', n('tarjeta') && 'raro')}
+        ${tile('Factura (sin descuento)', eur(r.sumaFactura, 0), 'Suma de los tickets')}
+        ${tile('En la app', eur(r.sumaApp, 0), `Diferencia ${dif >= 0 ? '+' : ''}${eur(dif)}`, Math.abs(dif) > 1 ? 'aviso' : '')}
+      </div>
+      <div class="an-tablas">
+        <div class="an-tabs" role="tablist">${PESTANAS.map(([id, txt]) => `<button type="button" role="tab" data-pest="${id}" aria-selected="${id === _pestana}"${id === 'raro' && raro ? ' class="hay"' : ''}>${txt}${id === 'raro' && raro ? `<em>${raro}</em>` : ''}</button>`).join('')}</div>
+        <section class="an-caja an-lista">
+          <div class="lst-barra">
+            <h2>${PESTANAS.find(p => p[0] === _pestana)[1]}</h2>
+            <span class="lst-hueco"></span>
+            <button type="button" class="lst-acc" data-csv>CSV</button>
+            <input type="search" class="lst-q" id="af-q" placeholder="Buscar en la lista…" aria-label="Buscar en la lista" autocomplete="off">
+            <span class="lst-total" role="status" id="af-total"></span>
+          </div>
+          <div class="an-tabla" id="af-tabla"></div>
+        </section>
+      </div>`;
+    pintarTabla();
+  }
+
+  function columnas() {
+    const veh = m => irAVehiculo(m) ? `<button type="button" class="lst-link" data-veh="${esc(m)}">${esc(m)}</button>` : esc(m || '—');
+    if (_pestana === 'tarjetas') return [
+      ['Tarjeta', t => t.codigo || '', t => t.codigo ? 'Tarjeta ' + esc(t.codigo) : '<span class="lst-falta">Sin identificar</span>'],
+      ['Número', t => t.pan, t => fin4(t.pan) + (t.alta ? '' : ' <span class="lst-falta">(no está dado de alta)</span>')],
+      ['Repostajes', t => t.total, t => t.total, 'lst-num'],
+      ['Cuadran', t => _res.ops.filter(o => o.pan === t.pan && o.estado === 'ok').length, t => _res.ops.filter(o => o.pan === t.pan && o.estado === 'ok').length, 'lst-num'],
+      ['No cuadran', t => _res.ops.filter(o => o.pan === t.pan && o.estado !== 'ok').length, t => { const n = _res.ops.filter(o => o.pan === t.pan && o.estado !== 'ok').length; return n ? `<span class="lst-mal">${n}</span>` : '<span class="an-cero">0</span>'; }, 'lst-num'],
+      ['Litros', t => _res.ops.filter(o => o.pan === t.pan).reduce((s, o) => s + o.litros, 0), t => _res.ops.filter(o => o.pan === t.pan).reduce((s, o) => s + o.litros, 0).toLocaleString('es-ES', { maximumFractionDigits: 2, useGrouping: 'always' }), 'lst-num'],
+      ['Factura (sin dto.)', t => _res.ops.filter(o => o.pan === t.pan).reduce((s, o) => s + o.importe, 0), t => eur(_res.ops.filter(o => o.pan === t.pan).reduce((s, o) => s + o.importe, 0)), 'lst-num'],
+      ['A pagar (con dto.)', t => _res.ops.filter(o => o.pan === t.pan).reduce((s, o) => s + o.total, 0), t => eur(_res.ops.filter(o => o.pan === t.pan).reduce((s, o) => s + o.total, 0)), 'lst-num']
+    ];
+    return [
+      ['Fecha', f => f.fecha + ' ' + (f.hora || '99:99'), f => lstFecha(f.fecha)],
+      ['Hora cobro', f => f.hora || '', f => f.tipo === 'op' ? esc(f.hora) : '—'],
+      ['Tarjeta', f => f.tipo === 'op' ? f.tarjeta || '' : f.r.num_tarjeta, f => esc(f.tipo === 'op' ? (f.tarjeta ? 'Tarjeta ' + f.tarjeta : fin4(f.pan)) : 'Tarjeta ' + f.r.num_tarjeta)],
+      ['Producto', f => f.concepto || '', f => f.tipo === 'op' ? esc(f.concepto) + ` <small class="an-cero">${f.litros.toLocaleString('es-ES', { maximumFractionDigits: 2, useGrouping: 'always' })} l</small>` : '—', 'lst-nom'],
+      ['Factura', f => f.tipo === 'op' ? f.importe : null, f => f.tipo === 'op' ? eur(f.importe) : '—', 'lst-num'],
+      ['App', f => f.r ? parseFloat(f.r.ticket_importe) : null, f => f.r ? eur(parseFloat(f.r.ticket_importe)) : '—', 'lst-num'],
+      ['Vehículo', f => f.r ? f.r.matricula : '', f => f.r ? veh(f.r.matricula) : '—'],
+      ['Chofer', f => f.r ? f.r.usuario_chofer || '' : '', f => esc(f.r ? f.r.usuario_chofer || '—' : '—'), 'lst-nom'],
+      ['Entrega en la app', f => f.r ? f.r.hora_entrega || '' : '', f => f.r ? [lstHora(f.r.hora_entrega), lstHora(f.r.hora_devolucion)].filter(Boolean).join(' – ') : '—'],
+      ['Nº ticket', f => f.r ? f.r.ticket_ref || '' : '', f => esc(f.r ? f.r.ticket_ref || '—' : '—')],
+      ['Qué pasa', f => f.estado, f => lstPunto(...ESTADO[f.estado]) + (f.notas.length ? `<div class="af-notas">${f.notas.map(esc).join('<br>')}</div>` : ''), 'lst-texto']
+    ];
+  }
+  const ordenInicial = { raro: [0, 1], ok: [0, 1], todo: [0, 1], tarjetas: [0, 1] };
+  function filtrarTexto(cols, filas) {
+    const q = ($('af-q') || {}).value || '';
+    if (!q.trim()) return filas;
+    const d = document.createElement('div');
+    return filas.filter(f => lstContiene(q, cols.map(c => { d.innerHTML = String(c[2](f)); return d.textContent; })));
+  }
+  function ordenadas(cols) {
+    const [c, dir] = _orden[_pestana] || ordenInicial[_pestana], val = cols[c][1];
+    return [...filasDe(_pestana)].sort((a, b) => {
+      const x = val(a), y = val(b);
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'es', { numeric: true })) * dir;
+    });
+  }
+  function pintarTabla() {
+    const cols = columnas(), todas = ordenadas(cols), filas = filtrarTexto(cols, todas), [c, dir] = _orden[_pestana] || ordenInicial[_pestana];
+    $('af-total').innerHTML = filas.length === todas.length ? `Total <b>${todas.length}</b>` : `<b>${filas.length}</b> de ${todas.length}`;
+    $('af-tabla').innerHTML = `<div class="lst-tabla"><table><thead><tr>${cols.map(([t, , , cls], i) =>
+      `<th class="${cls || ''}" aria-sort="${i === c ? (dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-ord="${i}">${t}${i === c ? (dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
+      <tbody>${filas.length ? filas.map(f => `<tr>${cols.map(([, , h, cls]) => `<td class="${cls || ''}">${h(f)}</td>`).join('')}</tr>`).join('')
+        : `<tr><td colspan="${cols.length}" class="lst-vacio">${todas.length ? 'Nada de la lista coincide con lo que has escrito.' : _pestana === 'raro' ? 'Todo cuadra: cada cobro de la factura está apuntado en la app con el mismo importe.' : 'Nada.'}</td></tr>`}</tbody></table></div>`;
+  }
+  function csv() {
+    const cols = columnas(), filas = filtrarTexto(cols, ordenadas(cols));
+    const txt = h => { const d = document.createElement('div'); d.innerHTML = String(h).replace(/<br>/g, ' · '); return d.textContent.trim(); };
+    const linea = a => a.map(x => `"${String(x).replace(/"/g, '""')}"`).join(';');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + [linea(cols.map(c => c[0])), ...filas.map(f => linea(cols.map(c => txt(c[2](f)))))].join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = `Factura gasoil ${_res.cab.numero || ''} ${_pestana}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  // ── Subir y comprobar ─────────────────────────────────────────────────────
+  const blanco = () => `<label class="af-subir" for="af-archivo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <b>Sube la factura del gasoil (PDF de Moeve)</b>
+      <span>Pulsa aquí o arrastra el archivo. Se lee en tu ordenador: no se guarda en ningún sitio.</span>
+    </label>`;
+  async function comprobar(archivo) {
+    if (!archivo) return;
+    if (!/\.pdf$/i.test(archivo.name) && archivo.type !== 'application/pdf') { mostrarToast('Tiene que ser el PDF de la factura.', 'error'); return; }
+    $('af-nombre').textContent = archivo.name;
+    $('af-cuerpo').innerHTML = '<div class="an-aviso">Leyendo la factura…</div>';
+    try {
+      const factura = await conCargaGlobal(async () => leerFactura(await lineasDelPdf(archivo)));
+      if (!factura.cobros.length) { $('af-cuerpo').innerHTML = '<div class="an-aviso">No encuentro los cobros en este PDF. ¿Es la factura de Moeve con su extracto?</div>' + blanco(); return; }
+      const fechas = factura.cobros.map(c => c.fecha).sort();
+      const app = await datosApp(fechas[0], fechas[fechas.length - 1]);
+      _res = cruzar(factura, app);
+      _pestana = 'raro';
+      pintar();
+    } catch (e) {
+      $('af-cuerpo').innerHTML = `<div class="an-aviso">${consultaRecienCancelada() ? 'Cancelado.' : 'No se pudo leer: ' + esc(e.message)}</div>` + blanco();
+    }
+  }
+  async function guardarPan(pan, b) {
+    const t = _res.tarjetas.find(x => x.pan === pan);
+    if (!t || !t.tarjeta) return;
+    // Dos pulsaciones: la primera pregunta, la segunda guarda
+    if (!b.classList.contains('af-seguro')) {
+      b.classList.add('af-seguro');
+      b.textContent = t.otroNumero ? `Sustituir el número que acaba en ${fin4(t.otroNumero)}: pulsa otra vez` : 'Pulsa otra vez para guardarlo';
+      return;
+    }
+    b.disabled = true;
+    const { error } = await sb.from('tarjetas_gasoil').update({ numero: pan }).eq('id', t.tarjeta.id);
+    if (error) { mostrarToast('No se pudo guardar: ' + error.message, 'error'); return; }
+    registrarAccion('ADMIN', 'Editar tarjeta gasoil', `Tarjeta ${t.codigo} · número acabado en ${pan.slice(-4)} (desde la factura)`);
+    mostrarToast(`✓ Número guardado en la Tarjeta ${t.codigo}`, 'success');
+    t.alta = true; t.deducida = false;
+    pintar();
+  }
+
+  function enganchar() {
+    const p = $('tab-panel-anfactura');
+    if (!p) return;
+    const inp = $('af-archivo');
+    inp.onchange = () => { comprobar(inp.files[0]); inp.value = ''; };
+    $('af-limpiar').onclick = () => { _res = null; $('af-nombre').textContent = 'Ninguna'; $('af-cuerpo').innerHTML = blanco(); };
+    $('af-cuerpo').addEventListener('dragover', e => { e.preventDefault(); $('af-cuerpo').classList.add('af-encima'); });
+    $('af-cuerpo').addEventListener('dragleave', () => $('af-cuerpo').classList.remove('af-encima'));
+    $('af-cuerpo').addEventListener('drop', e => { e.preventDefault(); $('af-cuerpo').classList.remove('af-encima'); comprobar(e.dataTransfer.files[0]); });
+    $('af-cuerpo').addEventListener('input', e => { if (e.target.id === 'af-q') pintarTabla(); });
+    $('af-cuerpo').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || !_res) return;
+      if (b.dataset.pest || b.dataset.irPest) { _pestana = b.dataset.pest || b.dataset.irPest; pintar(); const t = $('af-cuerpo').querySelector(`[data-pest="${_pestana}"]`); if (t) t.focus(); return; }
+      if ('csv' in b.dataset) { csv(); return; }
+      if (b.dataset.guardarPan) { guardarPan(b.dataset.guardarPan, b); return; }
+      if (b.dataset.veh) { const ir = irAVehiculo(b.dataset.veh); if (ir) ir(); return; }
+      if (b.dataset.ord) {
+        const i = +b.dataset.ord, [c, dir] = _orden[_pestana] || ordenInicial[_pestana];
+        _orden[_pestana] = [i, i === c ? -dir : 1];
+        pintarTabla();
+        $('af-tabla').querySelector(`[data-ord="${i}"]`).focus();
+      }
+    });
+  }
+
+  window.analisisFacturaAbrir = function () { if (_res) pintar(); else $('af-cuerpo').innerHTML = blanco(); };
+  window.analisisFacturaOlvidar = function () { _res = null; if ($('af-cuerpo')) { $('af-cuerpo').innerHTML = ''; $('af-nombre').textContent = 'Ninguna'; } };
+  // Para las pruebas: leer el texto ya sacado del PDF
+  window._afLeerFactura = leerFactura;
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', enganchar); else enganchar();
+})();

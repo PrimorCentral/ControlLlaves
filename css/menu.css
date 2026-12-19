@@ -13,6 +13,10 @@
   #menu-rail { display: flex; flex-direction: column; width: var(--mr); flex-shrink: 0; height: 100vh; box-sizing: border-box; padding-bottom: 8px; background: #1a1a2e; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; font-family: 'Barlow', sans-serif; }
   #menu-rail::-webkit-scrollbar { display: none; }
   #menu-rail svg, #menu-cab svg, .menu-sub svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  /* Iconos de la barra, la cabecera y los submenús: siempre en blanco puro (aunque el texto sea gris) */
+  #menu-rail svg, #menu-cab svg, .menu-sub svg { color: #fff; stroke: #fff !important; opacity: 1 !important; }
+  :is(#menu-rail, #menu-cab, .menu-sub) svg :is(path, circle, rect, line, polyline, polygon, ellipse) { stroke: #fff !important; opacity: 1 !important; }
+  :is(#menu-rail, #menu-cab, .menu-sub) svg [fill]:not([fill="none"]) { fill: #fff !important; }
   .mr-logo { height: var(--mc); flex-shrink: 0; border: none; background: #e84545; font-size: 16px; cursor: pointer; margin-bottom: 4px; padding: 0; }
   .mr-btn { position: relative; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border: none; border-left: 2px solid transparent; border-right: 2px solid transparent; background: none; color: #c3c9d6; font: 600 10px 'Barlow', sans-serif; cursor: pointer; }
   .mr-btn:hover { color: #fff; background: rgba(255,255,255,.06); }

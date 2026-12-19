@@ -10,6 +10,29 @@
 // ---------------------------------------------------------------
 const CHANGELOG_FLOTA = [
   {
+    version: '3.16.0',
+    fecha: '2026-12-19',
+    cambios: [
+      { tipo: 'nuevo',  texto: 'Nuevo menú: barra fija de iconos a la izquierda, como en ITTSTOCKS, con los submenús que se abren al pasar el ratón. Recargar e Imprimir están en la barra, y en la cabecera sale el número de usuario' },
+      { tipo: 'nuevo',  texto: 'Selector de nave en la cabecera: al entrar sale la nave del usuario y se puede cambiar a otra o a todas. El cuadrante, las incidencias, los registros y las demás listas muestran la nave elegida. Sustituye a "Naves que ve" y al botón "Otra nave"' },
+      { tipo: 'mejora', texto: 'Incidencias pasa a ser una pantalla del menú en vez de una ventana encima del cuadrante' },
+      { tipo: 'mejora', texto: 'El menú se ordena en Cuadrante, Incidencias, Flota, Personal, Registros, Análisis y Config ("Admin" pasa a llamarse "Config" y, al abrirse, "Configuración")' },
+      { tipo: 'mejora', texto: 'Todas las listas con el formato de ITTSTOCKS: filtros arriba, barra oscura con buscador y total, botón redondo de menú en cada fila y en azul lo que se puede pulsar. Las listas no buscan solas al abrirse: hay que pulsar "Buscar"' },
+      { tipo: 'mejora', texto: 'Las listas usan una letra más nítida, con las filas un poco más altas y el rayado más marcado' },
+      { tipo: 'mejora', texto: 'Ya no se desplaza la pantalla completa en ninguna sección, solo las tablas de datos' },
+      { tipo: 'mejora', texto: 'Las fichas que se abren al pulsar (tarjeta, taller, conductor, usuario…) son solo para consultar. Quien tiene permiso puede editarlas con el lápiz que hay junto a la X' },
+      { tipo: 'nuevo',  texto: 'Análisis › Repostajes: gasto, cada cuánto reposta cada camión, kilómetros, coste por 100 km, datos por vehículo, chofer y tarjeta, y avisos de lo que no cuadra' },
+      { tipo: 'nuevo',  texto: 'Análisis › Incidencias: resumen de incidencias, averías y accidentes. Al pulsar un número sale el detalle' },
+      { tipo: 'nuevo',  texto: 'Análisis › Factura del gasoil: se sube el PDF de la factura mensual de la gasolinera y se compara cobro a cobro con los repostajes de la app, avisando de lo que no cuadra. El gasoil y el AdBlue del mismo ticket cuentan como un solo repostaje' },
+      { tipo: 'nuevo',  texto: 'Análisis › Historial de acciones: todo lo que hacen los usuarios en la app (entradas, asignaciones, partes, bloqueos, repostajes, cambios…)' },
+      { tipo: 'nuevo',  texto: 'Tarjetas gasoil (Config): registro de las tarjetas con su número, la nave donde está cada una y la fecha de caducidad' },
+      { tipo: 'nuevo',  texto: 'Ventana "Cargando…" igual que la de SALIDAS en todas las pantallas que cargan datos, también al cargar el cuadrante. Si tarda más de 10 segundos sale "Está tardando más de lo normal" con el botón "Cancelar consulta"' },
+      { tipo: 'mejora', texto: 'El importe del ticket de gasoil tiene que estar entre 5 € y 1.200 €, para evitar importes mal escritos' },
+      { tipo: 'mejora', texto: 'Usuarios y permisos: sin la columna "Acceso" ni la casilla "Usuario externo". Los usuarios nuevos se crean con los mismos permisos que el resto de responsables' },
+      { tipo: 'correccion', texto: 'Un repostaje antiguo apuntado con 0,01 € porque no se echó gasoil sale ahora como "Sin repostar"' }
+    ]
+  },
+  {
     version: '3.15.0',
     fecha: '2026-12-17',
     cambios: [

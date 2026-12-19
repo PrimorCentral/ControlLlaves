@@ -139,7 +139,7 @@ _lstCaja.setAttribute('role', 'menu');
 document.body.appendChild(_lstCaja);
 let _lstAbierto = null;   // { boton, tr, ops }
 
-// Icono de cada opción del menú (como en ITTSTOCKS): se puede dar con `ico` o se elige por el texto
+// Icono de cada opción del menú: se puede dar con `ico` o se elige por el texto
 const _LST_ICONOS = {
   ver:      '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/>',
   ficha:    '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h3.5M14.5 13.5h3.5"/>',

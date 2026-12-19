@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    FLOTA PRIMOR · css/listas.css — Listas del panel: filtros, barra, tabla y menú de fila
    Lógica en js/listas.js. HTML en index.html (.lst).
-   Letra como en ITTSTOCKS: Open Sans en peso normal, que se ve nítida en Windows
+   Letra: Open Sans en peso normal, que se ve nítida en Windows
    (la Barlow en semi-negrita y tamaño pequeño se veía borrosa).
    ═══════════════════════════════════════════════════════════════════════════ */
 :root { --lst-fuente: 'Open Sans', 'Segoe UI', Arial, sans-serif; }
@@ -19,7 +19,7 @@
 .lst-btn:hover { border-color: #1a1a2e; }
 .lst-btn.pri { border-color: #1a1a2e; background: #1a1a2e; color: #fff; }
 .lst-btn.pri:hover { background: #2f3350; }
-/* Buscar y Limpiar: botones redondos con icono, como en ITTSTOCKS */
+/* Buscar y Limpiar: botones redondos con icono */
 .lst-redondo { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; padding: 0; border: none; border-radius: 50%; color: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(10,20,40,.25); transition: filter .12s, transform .12s; }
 .lst-redondo svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
 .lst-redondo.buscar { background: #1592a8; }

@@ -13,11 +13,11 @@ const CHANGELOG_FLOTA = [
     version: '3.16.0',
     fecha: '2026-12-19',
     cambios: [
-      { tipo: 'nuevo',  texto: 'Nuevo menú: barra fija de iconos a la izquierda, como en ITTSTOCKS, con los submenús que se abren al pasar el ratón. Recargar e Imprimir están en la barra, y en la cabecera sale el número de usuario' },
+      { tipo: 'nuevo',  texto: 'Nuevo menú: barra fija de iconos a la izquierda, con los submenús que se abren al pasar el ratón. Recargar e Imprimir están en la barra, y en la cabecera sale el número de usuario' },
       { tipo: 'nuevo',  texto: 'Selector de nave en la cabecera: al entrar sale la nave del usuario y se puede cambiar a otra o a todas. El cuadrante, las incidencias, los registros y las demás listas muestran la nave elegida. Sustituye a "Naves que ve" y al botón "Otra nave"' },
       { tipo: 'mejora', texto: 'Incidencias pasa a ser una pantalla del menú en vez de una ventana encima del cuadrante' },
       { tipo: 'mejora', texto: 'El menú se ordena en Cuadrante, Incidencias, Flota, Personal, Registros, Análisis y Config ("Admin" pasa a llamarse "Config" y, al abrirse, "Configuración")' },
-      { tipo: 'mejora', texto: 'Todas las listas con el formato de ITTSTOCKS: filtros arriba, barra oscura con buscador y total, botón redondo de menú en cada fila y en azul lo que se puede pulsar. Las listas no buscan solas al abrirse: hay que pulsar "Buscar"' },
+      { tipo: 'mejora', texto: 'Todas las listas con un formato nuevo: filtros arriba, barra oscura con buscador y total, botón redondo de menú en cada fila y en azul lo que se puede pulsar. Las listas no buscan solas al abrirse: hay que pulsar "Buscar"' },
       { tipo: 'mejora', texto: 'Las listas usan una letra más nítida, con las filas un poco más altas y el rayado más marcado' },
       { tipo: 'mejora', texto: 'Ya no se desplaza la pantalla completa en ninguna sección, solo las tablas de datos' },
       { tipo: 'mejora', texto: 'Las fichas que se abren al pulsar (tarjeta, taller, conductor, usuario…) son solo para consultar. Quien tiene permiso puede editarlas con el lápiz que hay junto a la X' },

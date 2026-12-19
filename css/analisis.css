@@ -40,7 +40,7 @@
 .an-horiz em { display: block; height: 100%; background: #2f5fa8; }
 .an-horiz b { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-/* Pestañas (como en ITTSTOCKS) y tabla */
+/* Pestañas y tabla */
 .an-tablas { display: flex; flex-direction: column; }
 .an-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 2px; border-bottom: 2px solid #d5dbe4; }
 .an-tabs [role="tab"] { display: inline-flex; align-items: center; gap: 7px; height: 32px; margin-bottom: -2px; padding: 0 16px; border: none; border-radius: 4px 4px 0 0; background: #3d4654; color: #dfe4ec; font: 700 13px 'Barlow', sans-serif; cursor: pointer; }

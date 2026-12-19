@@ -608,7 +608,7 @@ async function _gSubirDocumento(overlay) {
 }
 
 function _docsSpinner(txt) {
-  return `<div style="display:flex;align-items:center;gap:10px;color:#5b6475;font-size:16px;font-weight:600;padding:14px 0;justify-content:center;">
+  return `<div class="cargando-linea" style="display:flex;align-items:center;gap:10px;color:#5b6475;font-size:16px;font-weight:600;padding:14px 0;justify-content:center;">
     <div style="width:20px;height:20px;border:3px solid #e0e4ed;border-top-color:#1a1a2e;border-radius:50%;animation:spin 0.7s linear infinite;flex-shrink:0;"></div>${txt}</div>`;
 }
 

@@ -68,7 +68,7 @@
   async function buscar() {
     const desde = $('ai-desde').value, hasta = $('ai-hasta').value;
     if (!desde || !hasta || desde > hasta) { mostrarToast('Pon bien las fechas: «Desde» no puede ser después de «Hasta».', 'error'); return; }
-    $('ai-cuerpo').innerHTML = '<div class="an-aviso">Buscando…</div>';
+    $('ai-cuerpo').innerHTML = '<div class="an-aviso cargando-linea">Buscando…</div>';
     let inc, av, bl;
     try {
       [inc, av, bl] = await Promise.all([

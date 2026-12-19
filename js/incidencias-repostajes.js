@@ -484,7 +484,7 @@ async function generarResumenMensual() {
   const anioMes = inputMes ? inputMes.value : '';
   if (!anioMes) { mostrarToast('Selecciona un mes', 'info'); return; }
 
-  body.innerHTML = '<div style="text-align:center;color:#8899aa;font-size:13px;font-weight:700;padding:60px 0;">⏳ Calculando resumen mensual…</div>';
+  body.innerHTML = '<div class="cargando-linea" style="text-align:center;color:#8899aa;font-size:13px;font-weight:700;padding:60px 0;">⏳ Calculando resumen mensual…</div>';
 
   const [anio, mes] = anioMes.split('-').map(Number);
   const diasEnMes = new Date(anio, mes, 0).getDate();

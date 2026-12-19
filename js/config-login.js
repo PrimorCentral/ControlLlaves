@@ -659,7 +659,7 @@ async function cargarLogAcciones() {
   const cat   = document.getElementById('logac-categoria').value;
   const btn   = cont.previousElementSibling?.querySelector?.('[onclick="cargarLogAcciones()"]');
 
-  if (cont) cont.innerHTML = `<div style="text-align:center;padding:24px 0;color:#8899aa;font-size:12px;font-weight:600">⏳ Cargando…</div>`;
+  if (cont) cont.innerHTML = `<div class="cargando-linea" style="text-align:center;padding:24px 0;color:#8899aa;font-size:12px;font-weight:600">⏳ Cargando…</div>`;
 
   try {
     let url = `${API_URL}?accion=cargarLogAcciones&_t=${Date.now()}`;

@@ -163,7 +163,7 @@ async function mantCargarFicha(matricula) {
   const contAv = document.getElementById('ficha-averias-content');
   const contMt = document.getElementById('ficha-mant-content');
   if (!contAv && !contMt) return;
-  const cargando = `<div class="ficha-docs-loading"><div class="ficha-spinner"></div>Cargando…</div>`;
+  const cargando = `<div class="ficha-docs-loading cargando-linea"><div class="ficha-spinner"></div>Cargando…</div>`;
   // Solo se muestra «Cargando» la primera vez; al refrescar se deja lo que había
   if (!_mantFicha || _mantFicha.matricula !== matricula) {
     if (contAv) contAv.innerHTML = cargando;

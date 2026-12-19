@@ -317,7 +317,7 @@ function _fichaPintarPanel(tab) {
 }
 
 function _fvCargando() {
-  return `<div class="fv-cargando"><div class="ficha-spinner"></div>Cargando…</div>`;
+  return `<div class="fv-cargando cargando-linea"><div class="ficha-spinner"></div>Cargando…</div>`;
 }
 
 function _fvDocFila(doc, accion) {

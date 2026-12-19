@@ -531,7 +531,7 @@ function cerrarModalRepostajesPendientes() {
 
 async function cargarRepostajesPendientes() {
   const lista = document.getElementById('repostajes-pendientes-lista');
-  lista.innerHTML = `<div style="text-align:center;padding:40px;color:#8899aa;font-size:13px">⏳ Cargando datos un momento por favor…</div>`;
+  lista.innerHTML = `<div class="cargando-linea" style="text-align:center;padding:40px;color:#8899aa;font-size:13px">⏳ Cargando datos un momento por favor…</div>`;
   try {
     const resp = await fetch(API_URL + '?accion=cargarRepostajesPendientes&_t=' + Date.now(), { redirect: 'follow', cache: 'no-store' });
     const json = await resp.json();
@@ -698,7 +698,7 @@ function buscarVehiculoPorMatricula(matricula) {
 
 async function cargarIncidenciasPendientesModal() {
   const lista = document.getElementById('incidencias-pendientes-lista');
-  lista.innerHTML = `<div style="text-align:center;padding:40px;color:#8899aa;font-size:13px">⏳ Cargando datos un momento por favor…</div>`;
+  lista.innerHTML = `<div class="cargando-linea" style="text-align:center;padding:40px;color:#8899aa;font-size:13px">⏳ Cargando datos un momento por favor…</div>`;
 
   const matricula = (document.getElementById('incid-pend-filtro-matricula')?.value || '').trim();
   const desde     = document.getElementById('incid-pend-filtro-desde')?.value || '';

@@ -79,7 +79,7 @@
     const desde = $('an-desde').value, hasta = $('an-hasta').value;
     if (!desde || !hasta || desde > hasta) { mostrarToast('Pon bien las fechas: «Desde» no puede ser después de «Hasta».', 'error'); return; }
     const antes = new Date(dia(desde)); antes.setDate(antes.getDate() - 90);
-    $('an-cuerpo').innerHTML = '<div class="an-aviso">Buscando…</div>';
+    $('an-cuerpo').innerHTML = '<div class="an-aviso cargando-linea">Buscando…</div>';
     let filas;
     try { filas = await pedir(iso(antes), hasta); }
     catch (e) {

@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://wigmejjmavnxhteapkxy.supabase.co" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800;900&family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800;900&family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <!-- Cliente Supabase (backend de la app) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -37,47 +37,19 @@
 </head>
 <body>
 
-<!-- MODAL CARGA CUADRANTE -->
-<div id="modal-cargando">
-  <div class="carga-box">
-
-    <!-- Spinner doble anillo -->
-    <div class="carga-anillo">
-      <!-- Anillo exterior -->
-      <svg class="carga-anillo-svg" width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="36" cy="36" r="32" stroke="rgba(255,255,255,0.05)" stroke-width="3.5"/>
-        <path d="M36 4 A32 32 0 0 1 68 36" stroke="#e84545" stroke-width="3.5" stroke-linecap="round"/>
-        <path d="M68 36 A32 32 0 0 1 36 68" stroke="#e84545" stroke-width="3.5" stroke-linecap="round" opacity="0.25"/>
-      </svg>
-      <!-- Anillo interior (gira al revés) -->
-      <svg class="carga-anillo-svg2" width="60" height="60" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="30" cy="30" r="26" stroke="rgba(255,255,255,0.04)" stroke-width="2.5"/>
-        <path d="M30 4 A26 26 0 0 1 56 30" stroke="#e84545" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>
-      <div class="carga-icono-center">🚛</div>
-    </div>
-
-    <div class="carga-label">Gestión de Flota · Primor</div>
-    <div class="carga-titulo">Cargando cuadrante</div>
-    <div class="carga-subtitulo" id="carga-titulo">Espere un momento, por favor</div>
-
-    <div class="carga-barra-wrap">
-      <div class="carga-barra" id="carga-barra"></div>
-    </div>
-    <div class="carga-paso" id="carga-paso">Iniciando…</div>
-
-    <div class="carga-dots">
-      <span></span><span></span><span></span>
-    </div>
-
-    <!-- Fuera del cuadrante sale solo esto (js/carga-global.js) -->
-    <div class="carga-general" role="status" aria-live="polite">Cargando…</div>
-    <!-- A los 10 s -->
-    <div class="carga-lento">
+<!-- VENTANA «CARGANDO…» (igual que la de SALIDAS): tarjeta blanca centrada con el fondo
+     difuminado. Sale en TODAS las cargas, también en la del cuadrante (js/carga-global.js).
+     A los 10 s añade «Está tardando más de lo normal» y «Cancelar consulta». -->
+<div id="modal-cargando" aria-hidden="true">
+  <div class="carga-global-box" role="status" aria-live="polite">
+    <div class="carga-global-spinner"></div>
+    <p class="carga-global-texto">Cargando…</p>
+    <div class="carga-global-lento">
       <p>Está tardando más de lo normal</p>
-      <button type="button" onclick="cancelarCargaGlobal()">✕ Cancelar</button>
+      <button type="button" class="btn-cancelar-consulta" onclick="cancelarCargaGlobal()">✕ Cancelar consulta</button>
     </div>
-
+    <!-- Datos de progreso del cuadrante (js/carga-sync.js): se siguen rellenando, pero no se ven -->
+    <div hidden><span id="carga-titulo"></span><span id="carga-paso"></span><span id="carga-barra"></span></div>
   </div>
 </div>
 

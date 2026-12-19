@@ -88,7 +88,7 @@ function abrirFichaUsuario(num) {
   cerrarFichaUsuario();
   _usuFicha = { original: r ? String(r.numUsuario) : null, foco: document.activeElement };
   const soyYo = !!r && String(r.numUsuario) === String(usuarioActual.numUsuario);
-  const perm = r ? (r.permisos || {}) : Object.fromEntries(PERMISOS_BASE.map(k => [k, true]));
+  const perm = r ? (r.permisos || {}) : Object.fromEntries(PERMISOS_NUEVO_USUARIO.map(k => [k, true]));
   const adm = !!r && _usuAdmin(r), nave = String((r && r.rol) || '').toUpperCase();
   const op = (name, val, txt, on, dis) => `<label><input type="radio" name="${name}" value="${esc(val)}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span>${esc(txt)}</span></label>`;
   // La explicación va en una línea (entera al pasar el ratón), para que quepan todos los permisos sin scroll

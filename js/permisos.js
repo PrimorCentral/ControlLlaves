@@ -69,6 +69,13 @@ const PERMISOS_CLAVES = CATALOGO_PERMISOS.flatMap(g => g.items.map(i => i[0]));
 const PERMISOS_BASE = ['asignar', 'recibir', 'reasignar', 'corregir', 'orden_trabajo', 'imprimir_cuadrante', 'gasoil_entregar',
   'gasoil_devolver', 'inc_registrar', 'inc_resolver', 'inc_imprimir', 'bloquear', 'desbloquear', 'orden_reimprimir', 'ficha_docs_subir'];
 
+// Los que salen ya marcados al añadir un usuario nuevo: los mismos que tenía el
+// Nº 15235 en diciembre de 2026 (la plantilla de los responsables).
+const PERMISOS_NUEVO_USUARIO = ['analisis_incidencias', 'analisis_repostajes', 'asignar', 'bloquear', 'conductores_anadir', 'corregir',
+  'desbloquear', 'ficha_docs_subir', 'ficha_historial', 'gasoil_devolver', 'gasoil_entregar', 'gasoil_manual', 'imprimir_cuadrante',
+  'inc_imprimir', 'inc_registrar', 'inc_resolver', 'orden_reimprimir', 'orden_trabajo', 'panel_asignaciones', 'panel_conductores',
+  'panel_historial', 'panel_incidencias', 'panel_talleres', 'panel_vehiculos', 'reasignar', 'recibir'];
+
 /** ¿El usuario conectado tiene ALGUNO de estos permisos? */
 function tienePermiso(...claves) {
   if (!usuarioActual) return false;

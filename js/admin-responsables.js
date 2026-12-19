@@ -1,8 +1,10 @@
 // ════════════════════════════════════════════════════════════════════════════
 // FLOTA PRIMOR · js/admin-responsables.js — USUARIOS Y PERMISOS (Panel Admin)
 //
-// Lista de usuarios (tabla `responsables`) y su ficha: datos, rol, nave, acceso,
-// contraseña y permisos. Todo se guarda con funciones de Supabase que comprueban
+// Lista de usuarios (tabla `responsables`) y su ficha: datos, rol, nave,
+// contraseña y permisos. «Usuario externo» (entrar desde fuera del trabajo) no se
+// toca desde aquí: solo en Supabase, columna `externo` de `responsables`.
+// Todo se guarda con funciones de Supabase que comprueban
 // quién lo pide (usuarios_listar, usuario_guardar, usuario_clave, usuario_eliminar):
 // solo un administrador toca a otro administrador, y siempre queda uno activo.
 // El catálogo de permisos está en js/permisos.js.
@@ -47,7 +49,6 @@ listaDefinir('responsables', {
     { t: 'Nº usuario', v: r => r.numUsuario }, { t: 'Nave por defecto', v: r => r.rol || '' },
     { t: 'Rol', v: r => _usuAdmin(r) ? 'Administrador' : 'Responsable', h: r => _usuAdmin(r) ? '<b class="lst-fuerte">Administrador</b>' : 'Responsable' },
     { t: 'Permisos', v: r => _usuAdmin(r) ? 'Todos' : `${PERMISOS_CLAVES.filter(k => (r.permisos || {})[k] === true).length} de ${PERMISOS_CLAVES.length}` },
-    { t: 'Acceso', v: r => r.externo ? 'También desde fuera' : 'Solo en el trabajo' },
     { t: 'Estado', v: r => r.activo === false ? 'Inactivo' : 'Activo', h: r => r.activo === false ? lstPunto('gris', 'Inactivo') : lstPunto('ok', 'Activo') }
   ],
   datos: () => _usuVisibles,
@@ -72,7 +73,7 @@ async function _usuActivar(r) {
   if (!activo && !await appConfirm(`<strong>${esc(r.nombre)}</strong> no podrá entrar hasta que se vuelva a activar. Si ahora está dentro, se le cerrará la sesión.`,
     { titulo: '¿Desactivar usuario?', icono: '🔒', labelOk: 'Desactivar' })) return;
   const json = await _usuApi({ accion: 'guardarUsuario', original: String(r.numUsuario), usuario: {
-    numUsuario: String(r.numUsuario), nombre: r.nombre, rol: r.rol, admin: _usuAdmin(r), externo: !!r.externo, permisos: r.permisos || {}, activo } });
+    numUsuario: String(r.numUsuario), nombre: r.nombre, rol: r.rol, admin: _usuAdmin(r), permisos: r.permisos || {}, activo } });
   if (!json.ok) { mostrarToast(json.error || 'No se pudo guardar', 'error'); return; }
   registrarAccion('ADMIN', 'Editar usuario', `${r.nombre} · Nº${r.numUsuario} · ${activo ? 'activado' : 'desactivado'}`);
   mostrarToast(`✓ ${r.nombre}: ${activo ? 'activo de nuevo' : 'desactivado'}`, 'success');
@@ -116,7 +117,6 @@ function abrirFichaUsuario(num) {
             <div><span class="cond-ficha-lbl">Rol</span><div class="usu-ops">${op('rol', 'admin', 'Administrador', adm, !usuarioEsAdmin())}${op('rol', 'resp', 'Responsable', !adm)}</div></div>
             <div><span class="cond-ficha-lbl">Nave por defecto *</span><div class="usu-ops">${_usuNaves().map(n => op('nave', n, n, n === nave)).join('')}</div><p class="usu-ayuda">La que le sale al entrar. Arriba puede cambiar a otra.</p></div>
             ${check(`name="activo"${!r || r.activo !== false ? ' checked' : ''}${soyYo ? ' disabled' : ''}`, 'Activo', 'Puede entrar en la app')}
-            ${check(`name="externo"${r && r.externo ? ' checked' : ''}`, 'Usuario externo', 'Puede entrar también desde fuera del trabajo')}
             ${r ? '<button type="button" class="adm-btn" data-clave>Cambiar contraseña</button>' : ''}
           </div>
           <div class="usu-der">
@@ -196,7 +196,7 @@ async function _usuGuardar(form) {
   const el = form.elements, original = _usuFicha.original;
   const u = {
     numUsuario: el.num.value.trim(), nombre: el.nombre.value.trim().replace(/\s+/g, ' ').toUpperCase(), rol: el.nave.value,
-    admin: el.rol.value === 'admin', activo: el.activo.checked, externo: el.externo.checked,
+    admin: el.rol.value === 'admin', activo: el.activo.checked,
     permisos: Object.fromEntries([...form.querySelectorAll('[data-perm]:checked')].map(c => [c.dataset.perm, true]))
   };
   if (!u.nombre) { el.nombre.focus(); return fallo('El nombre es obligatorio.'); }
@@ -233,7 +233,6 @@ function _usuResumenCambios(antes, u) {
   const c = [];
   if (_usuAdmin(antes) !== u.admin) c.push('ahora es ' + rol);
   if ((antes.activo !== false) !== u.activo) c.push(u.activo ? 'activado' : 'desactivado');
-  if (!!antes.externo !== u.externo) c.push(u.externo ? 'puede entrar desde fuera' : 'ya no entra desde fuera');
   if (String(antes.rol || '') !== u.rol) c.push('nave por defecto ' + u.rol);
   const mas = PERMISOS_CLAVES.filter(k => tiene(k) && !tenia(k)).map(tit), menos = PERMISOS_CLAVES.filter(k => !tiene(k) && tenia(k)).map(tit);
   if (mas.length) c.push('da: ' + mas.join(', '));

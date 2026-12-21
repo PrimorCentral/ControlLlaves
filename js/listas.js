@@ -14,6 +14,8 @@
 //   abrir:  () => {}  al entrar en la sección: rellena los desplegables y las cuentas de la barra
 //   vaciar: () => {}  olvida lo buscado. Solo las de Registros: se piden al servidor con los filtros puestos
 //   accion: (boton, f) => {}  los demás botones de dentro de una celda
+//   pestanas: [{ t, filtro: { idDelFiltro: valor }, n: () => cuántos, tipo }]  encima de la tabla; al pulsar una se busca
+//           con ese filtro. La primera es la de todo (sin filtro). pestanaSuma: true → respeta los demás filtros puestos
 //   vacio:  texto cuando no hay filas     defecto: { idDelFiltro: valor } al pulsar «Limpiar»
 // }) y se pinta con listaPintar(id). La i de cada fila es su posición en datos().
 // ════════════════════════════════════════════════════════════════════════════
@@ -29,8 +31,13 @@ function listaDefinir(id, d) {
   d.q.addEventListener('keydown', e => { if (e.key === 'Enter' && !d.buscado) listaBuscar(id); });
   p.querySelector('[data-buscar]').onclick = () => listaBuscar(id);
   p.querySelectorAll('[data-limpiar]').forEach(b => { b.onclick = () => listaLimpiar(id); });
-  // Las cuentas de la barra («3 ITV caducadas»): al pulsarlas se buscan
-  p.querySelector('.lst-barra').addEventListener('click', e => { const b = e.target.closest('[data-filtro]'); if (b) listaFiltrar(id, JSON.parse(b.dataset.filtro)); });
+  if (d.pestanas) {
+    d.tabs = document.createElement('div');
+    d.tabs.className = 'an-tabs';
+    d.tabs.setAttribute('role', 'tablist');
+    p.querySelector('.lst-caja').before(d.tabs);
+    d.tabs.addEventListener('click', e => { const b = e.target.closest('[data-pest]'); if (b) listaPestana(id, +b.dataset.pest); });
+  }
   d.tbody.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -48,6 +55,7 @@ function listaPintar(id) {
   if (!d) return;
   cerrarMenuLista();
   if (!d.buscado) { listaEnBlanco(id); return; }
+  listaPestanas(id);
   const datos = d.datos(), palabras = _lstNorm(d.q.value).split(/\s+/).filter(Boolean);
   let n = 0;
   const html = datos.map((f, i) => {
@@ -85,6 +93,28 @@ function listaFiltrar(id, valores) {
   listaBuscar(id);
 }
 
+/** Pestañas de encima de la tabla: [{ t, n, tipo }]. El número solo sale si hay alguno. */
+function lstPestanasHtml(pestanas, activa) {
+  return pestanas.map((p, i) => `<button type="button" role="tab" data-pest="${i}" aria-selected="${i === activa}">${esc(p.t)}${p.n ? `<em class="${p.tipo || ''}">${p.n}</em>` : ''}</button>`).join('');
+}
+/** Pinta las de una lista. Marcada: la que tenga su filtro puesto; hasta que se busca, ninguna. */
+function listaPestanas(id) {
+  const d = LISTAS[id];
+  if (!d || !d.tabs) return;
+  const puesta = d.pestanas.findIndex((p, i) => i && Object.entries(p.filtro).every(([k, v]) => document.getElementById(k).value === v));
+  const html = lstPestanasHtml(d.pestanas.map(p => ({ ...p, n: p.n ? p.n() : 0 })), !d.buscado ? -1 : Math.max(0, puesta));
+  if (d.tabsHtml === html) return;
+  const foco = d.tabs.contains(document.activeElement) ? document.activeElement.dataset.pest : null;
+  d.tabs.innerHTML = d.tabsHtml = html;
+  if (foco !== null) d.tabs.querySelector(`[data-pest="${foco}"]`).focus({ preventScroll: true });
+}
+function listaPestana(id, i) {
+  const d = LISTAS[id], filtro = d.pestanas[i].filtro;
+  if (!d.pestanaSuma) { listaFiltrar(id, filtro); return; }
+  Object.entries(filtro).forEach(([k, v]) => { document.getElementById(k).value = v; });
+  listaBuscar(id);
+}
+
 /** Al entrar en la sección. Si ya se había buscado, se pone al día (las de Registros se quedan como estaban). */
 function listaAlAbrir(id) {
   const d = LISTAS[id];
@@ -97,6 +127,7 @@ function listaAlAbrir(id) {
 function listaEnBlanco(id) {
   const d = LISTAS[id];
   if (d.buscado) return;
+  listaPestanas(id);
   d.tbody.innerHTML = `<tr><td colspan="${d.cols.length + 1}" class="lst-vacio">Elige los filtros y pulsa «Buscar».</td></tr>`;
   d.total.textContent = '';
 }
@@ -256,8 +287,6 @@ const lstFechaHora = v => { const d = new Date(v); return v && !isNaN(d) ? d.toL
 const lstTurno = v => v === 'MANANA' ? 'Mañana' : v === 'TARDE' ? 'Tarde' : (v || '');
 /** Punto de color con texto: ok (verde), aviso (naranja), mal (rojo), gris. */
 const lstPunto = (tipo, txt) => `<span class="lst-p ${tipo}">${esc(txt)}</span>`;
-/** Cuenta de la barra que, al pulsarla, pone esos filtros y busca. */
-const lstCuenta = (n, uno, varios, tipo, filtro) => n ? `<button type="button" class="lst-cuenta" data-filtro="${esc(JSON.stringify(filtro))}">${lstPunto(tipo, n + ' ' + (n === 1 ? uno : varios))}</button>` : '';
 /** Rellena un desplegable sin perder lo elegido; si solo hay una opción, no se enseña. */
 function lstOpciones(id, todas, valores) {
   const s = document.getElementById(id), antes = s.value;

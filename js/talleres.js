@@ -3,7 +3,8 @@
 //
 // · Panel Admin → Talleres: alta, modificación y baja (tabla `talleres`). Un
 //   taller de baja no sale para elegir, pero se conserva en el historial.
-// · Orden de traslado: en un vehículo bloqueado, cualquier responsable puede
+// · Orden de traslado: en un vehículo bloqueado, o en uno que sigue circulando con una avería
+//   abierta (desde Incidencias activas; no se bloquea), cualquier responsable puede
 //   imprimir la hoja para llevarlo al taller (botón «Traslado» de su fila o en
 //   «Ver motivo del bloqueo»). Al sacarla, su avería pasa a «En taller» con el
 //   nombre del taller. El vehículo sigue bloqueado.
@@ -260,17 +261,26 @@ async function _tallCambiarEstado(t) {
 // ════════════════════════════════════════════════════════════════════════════
 let _trasAbriendo = false;
 
-/** Traslado o recogida según esté o no en un taller. forzarTraslado: llevarlo a otro o repetir la hoja. */
-async function abrirOrdenTraslado(matricula, forzarTraslado) {
+/** Lo que sale en la orden como motivo: el del bloqueo o, si no está bloqueado, su avería. */
+const _trasMotivo = (v, averia) => (v.bloqueado && v.motivo_bloqueo) || (averia && averia.descripcion) || v.motivo_bloqueo || '';
+
+/**
+ * Traslado o recogida según esté o no en un taller. forzarTraslado: llevarlo a otro o repetir la hoja.
+ * averiaId: la avería que se lleva. Hace falta si el vehículo no está bloqueado (puede circular con ella).
+ */
+async function abrirOrdenTraslado(matricula, forzarTraslado, averiaId) {
   if (!usuarioActual || _trasAbriendo || document.getElementById('modal-traslado')) return;
   const v = _getVehiculo(matricula);
-  if (!v || !v.bloqueado) { mostrarToast('Este vehículo ya no está bloqueado', 'info'); return; }
+  if (!v || (!v.bloqueado && !averiaId)) { mostrarToast('Este vehículo ya no está bloqueado', 'info'); return; }
   _trasAbriendo = true;
-  let yaEn, recogida, previa;
+  const bloqueado = !!v.bloqueado;
+  let yaEn, recogida, previa, averia;
   try {
     const [ok, av] = await Promise.all([cargarTalleres(), _trasAverias(matricula)]);
     if (!ok) { mostrarToast('No se pudieron cargar los talleres. Comprueba la conexión.', 'error'); return; }
-    yaEn = averiaEnTaller(av);
+    averia = av.find(a => a.id === averiaId) || null;
+    if (!bloqueado && !averia) { mostrarToast('Esa avería ya está reparada. Vuelve a buscar.', 'info'); return; }
+    yaEn = averia && averia.estado === 'en_taller' ? averia : averiaEnTaller(av);
     recogida = !!yaEn && !forzarTraslado;
     previa = yaEn ? await _trasUltimaOrden(matricula, recogida ? 'Orden de recogida' : 'Orden de traslado', yaEn) : null;
   } catch (e) {
@@ -303,7 +313,7 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
       </div>
       <div class="tras-cuerpo">
         ${previa ? `<div class="tras-info">Rellena con la última orden, del <strong>${esc(previa.cuando)}</strong>${previa.por ? ` (${esc(previa.por)})` : ''}. Revísala y pulsa imprimir.</div>` : ''}
-        <div><span class="tras-lbl">Motivo del bloqueo</span><div class="tras-motivo">${esc(v.motivo_bloqueo || 'Sin especificar')}</div></div>
+        <div><span class="tras-lbl">${bloqueado ? 'Motivo del bloqueo' : 'Avería'}</span><div class="tras-motivo">${esc(_trasMotivo(v, averia) || 'Sin especificar')}</div></div>
         <div><span class="tras-lbl">${recogida ? 'Se recoge en' : '¿A qué taller va?'}</span>
           ${tallerFijo ? `<div class="tras-fijo"><div><b>${esc(tallerFijo.nombre)}</b>
             <span>${esc([tallerFijo.direccion, tallerFijo.poblacion, tallerFijo.telefono].filter(Boolean).join(' · ') || 'Sin dirección puesta: saldrá en blanco en la hoja')}</span></div>
@@ -326,7 +336,11 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
           <input type="text" name="grua" autocomplete="off"></label>
         <label><span class="tras-lbl">${recogida ? 'Nota para el chofer o el taller (opcional)' : 'Observaciones (opcional)'}</span>
           <textarea name="obs" rows="2" maxlength="400"></textarea></label>
-        <div class="tras-info">${recogida
+        <div class="tras-info">${!bloqueado
+          ? (recogida
+            ? 'El vehículo no está bloqueado. Cuando vuelva, marca su avería como reparada.'
+            : 'Al imprimir, la avería quedará <strong>en taller</strong> con el taller elegido. El vehículo <strong>no se bloquea</strong>: seguirá saliendo disponible en el cuadrante.')
+          : recogida
           ? 'El vehículo sigue <strong>bloqueado</strong>. Cuando vuelva, marca su avería como reparada o desbloquéalo para poder asignarlo.'
           : 'Al imprimir, la avería quedará <strong>en taller</strong> con el taller elegido. El vehículo sigue bloqueado hasta que se repare.'}</div>
         <div class="tras-error" role="alert" hidden></div>
@@ -346,7 +360,7 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
   document.addEventListener('keydown', teclas, true);
   ov.querySelectorAll('[data-cerrar]').forEach(b => { b.onclick = cerrar; });
   const bTraslado = ov.querySelector('[data-traslado]');
-  if (bTraslado) bTraslado.onclick = () => { cerrar(); abrirOrdenTraslado(matricula, true); };
+  if (bTraslado) bTraslado.onclick = () => { cerrar(); abrirOrdenTraslado(matricula, true, averiaId); };
   forzarMayusculas(form.elements.grua);
   // Mismo buscador que al asignar chofer en el cuadrante (habituales primero, nombre, DNI o Nº)
   const inpChofer = form.elements.chofer;
@@ -405,7 +419,7 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
     btn.disabled = true; btn.textContent = 'Preparando…';
     const obs = form.elements.obs.value.trim().toUpperCase();
     let error = null;
-    try { if (!recogida) await _trasMarcarEnTaller(matricula, v, t.nombre); }
+    try { if (!recogida) await _trasMarcarEnTaller(matricula, v, t.nombre, averiaId, bloqueado); }
     catch (e) { error = e.message || 'error de conexión'; }
     if (error) {
       btn.disabled = false; btn.textContent = '🖨️ Imprimir orden';
@@ -421,7 +435,7 @@ async function abrirOrdenTraslado(matricula, forzarTraslado) {
       });
     }
     cerrar();
-    _trasImprimir({ matricula, v, taller: t, empKey: emp, nave: recogida ? naveVuelve : nave, modo, quien, cond: modo === 'CONDUCIENDO' ? inpChofer._conductor : null, obs, recogida });
+    _trasImprimir({ matricula, v: { ...v, motivo_bloqueo: _trasMotivo(v, averia) }, taller: t, empKey: emp, nave: recogida ? naveVuelve : nave, modo, quien, cond: modo === 'CONDUCIENDO' ? inpChofer._conductor : null, obs, recogida });
     mostrarToast(recogida ? `✓ ${matricula}: orden de recogida` : `✓ ${matricula}: en taller (${t.nombre})`, 'success');
   };
 }
@@ -495,20 +509,25 @@ async function reimprimirOrdenTaller(matricula, recogida, btn) {
     if (!empKey || (previa.modo === 'CONDUCIENDO' && !cond)) {
       // Falta un dato (p. ej. el chofer ya no está en Conductores): se abre la ventana para completarlo
       mostrarToast(!empKey ? 'Elige la empresa para reimprimir la orden' : 'Ese chofer ya no está en Conductores: elige otro', 'info');
-      abrirOrdenTraslado(matricula, !recogida);
+      abrirOrdenTraslado(matricula, !recogida, o.averia.id);
       return;
     }
-    _trasImprimir({ matricula, v: { ...v, motivo_bloqueo: v.motivo_bloqueo || o.averia.descripcion }, taller, empKey,
+    _trasImprimir({ matricula, v: { ...v, motivo_bloqueo: _trasMotivo(v, o.averia) }, taller, empKey,
       nave: (recogida && previa.nave) || _registroGrupoActual(matricula), modo: previa.modo, quien: previa.quien, cond, obs: previa.obs, recogida });
   } finally { if (btn) btn.disabled = false; }
 }
 
-/** Deja en taller la avería que tiene bloqueado el vehículo. Si el bloqueo no tenía avería, la crea. */
-async function _trasMarcarEnTaller(matricula, v, taller) {
+/**
+ * Deja en taller la avería que tiene bloqueado el vehículo (y la elegida en la lista, averiaId).
+ * Si el bloqueo no tenía avería, la crea. Sin bloqueo solo se toca la elegida.
+ */
+async function _trasMarcarEnTaller(matricula, v, taller, averiaId, bloqueado) {
   const norm = s => String(s || '').replace(/^Avería:\s*/i, '').replace(/\s+/g, ' ').trim().toUpperCase();
   const motivo = norm(v.motivo_bloqueo);
   const averias = await _trasAverias(matricula);   // recién leídas: otro puede haberlas tocado
-  let suyas = averias.filter(a => a.inmoviliza);
+  const elegida = averias.filter(a => a.id === averiaId);
+  if (!bloqueado && !elegida.length) throw new Error('la avería ya está reparada');
+  let suyas = bloqueado ? averias.filter(a => a.inmoviliza || a.id === averiaId) : elegida;
   if (!suyas.length) suyas = averias.filter(a => motivo && norm(a.descripcion) === motivo);
   const ahora = new Date().toISOString();
 

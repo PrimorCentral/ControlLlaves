@@ -815,6 +815,8 @@ async function mantAveriaEnTaller(matricula, id) {
     registrarAccion('MANTENIMIENTO', 'Avería en taller', `${matricula}${form.taller.value.trim() ? ' · ' + form.taller.value.trim() : ''}`);
     mostrarToast('✓ Avería en taller', 'success');
     _mantRefrescar(matricula);
+    const modalInc = document.getElementById('modal-incidencias-pendientes');
+    if (modalInc && modalInc.classList.contains('open')) cargarIncidenciasPendientesModal();
     return null;
   });
 }

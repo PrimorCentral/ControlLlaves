@@ -89,7 +89,15 @@
   // «N/A» en AdBlue es que el vehículo no lleva
   const nivel = v => v === 'N/A' ? 'No lleva' : v === '' || v == null ? '' : v + '%';
   const niveles = c => f => { const a = nivel(f[c + '_antes']), d = resuelta(f) ? nivel(f[c + '_despues']) : ''; return a === 'No lleva' ? a : [a, d].filter(Boolean).join(' → '); };
+  const cuantos = f => () => repostajesTodos.filter(f).length;   // de lo buscado, sea cual sea la pestaña
   listaDefinir('repostajes', {
+    pestanaSuma: true,
+    pestanas: [
+      { t: 'Todos', filtro: { 'repo-tab-filtro-estado': '' } },
+      { t: 'Pendientes de devolver', filtro: { 'repo-tab-filtro-estado': 'PENDIENTE' }, n: cuantos(f => !resuelta(f)), tipo: 'aviso' },
+      { t: 'Completados', filtro: { 'repo-tab-filtro-estado': 'COMPLETADO' }, n: cuantos(f => resuelta(f) && !f.sin_repostar), tipo: 'ok' },
+      { t: 'Sin repostar', filtro: { 'repo-tab-filtro-estado': 'SIN_REPOSTAR' }, n: cuantos(f => resuelta(f) && f.sin_repostar), tipo: 'gris' }
+    ],
     cols: [
       { t: 'Fecha', v: f => lstFecha(f.fecha) }, matricula, chofer('Chofer', 'usuario_chofer'),
       { t: 'Tarjeta', v: f => f.num_tarjeta, h: f => esc(/^\d+$/.test(f.num_tarjeta || '') ? 'Tarjeta ' + f.num_tarjeta : f.num_tarjeta || ''), link: f => irATarjeta(f.num_tarjeta) },
@@ -104,7 +112,7 @@
     ],
     datos: () => repostajesCache,
     buscar: () => cargarTabRepostajes(),
-    vaciar: () => { repostajesCache = []; repostajesResumen(); },
+    vaciar: () => { repostajesCache = repostajesTodos = []; },
     vacio: 'No hay repostajes con estos filtros.',
     menu: (f, i) => [
       !resuelta(f) && tienePermiso('gasoil_devolver') && { txt: 'Devolver la tarjeta', hacer: () => abrirDevolucionDirecta(f) },
@@ -113,13 +121,6 @@
       ficha(f), ultimos('repostajes', 'repo-tab', 'repo-tab-filtro-matricula', f, 'Este vehículo, los últimos 30 días'),
       tienePermiso('registros_eliminar') && { txt: 'Eliminar el repostaje', peligro: 1, hacer: () => eliminarRepostajeAdmin(i) }]
   });
-
-  /** Cuántos hay de cada, al lado del total. */
-  window.repostajesResumen = function () {
-    const p = repostajesCache.filter(f => !resuelta(f)).length, s = repostajesCache.filter(f => resuelta(f) && f.sin_repostar).length, c = repostajesCache.length - p - s;
-    document.getElementById('repo-tab-stats').innerHTML = [[p, 'pendiente', 'aviso'], [c, 'completado', 'ok'], [s, 'sin repostar', 'gris']]
-      .filter(x => x[0]).map(([n, t, k]) => lstPunto(k, `${n} ${t}${n > 1 && t !== 'sin repostar' ? 's' : ''}`)).join('');
-  };
 })();
 
 // Al devolver una tarjeta desde estas listas, que se vea el cambio

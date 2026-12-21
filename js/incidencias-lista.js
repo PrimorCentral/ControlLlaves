@@ -11,6 +11,7 @@
   const $ = id => document.getElementById(id);
   let _vista = null;   // { filas, modoResueltas, averias, fotos, ordenes } de la última carga
 
+  const PEST = ['', 'sin', 'taller'];   // pestañas de encima de la tabla = valores del filtro «Estado»
   const TIPOS = () => (typeof MANT_TIPOS_INCID !== 'undefined' ? MANT_TIPOS_INCID : {});
   const enTaller = f => _vista && (_vista.averias[f.id] || {}).estado === 'en_taller';
   const diasDe = f => { const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(f.fecha + 'T00:00:00')) / 864e5); return isNaN(d) ? null : d; };
@@ -114,15 +115,15 @@
     const res = _vista.modoResueltas, vis = filasVisibles(), cols = columnas();
     const sin = _vista.filas.filter(f => !enTaller(f)).length, taller = _vista.filas.length - sin;
     const est = $('incid-pend-estado').value;
-    const cuentas = res ? '' : `<span class="lst-cuentas">
-        <button type="button" class="lst-cuenta${est === 'sin' ? ' on' : ''}" data-estado="sin" title="Ver solo estas">${lstPunto('mal', `${sin} sin gestionar`)}</button>
-        <button type="button" class="lst-cuenta${est === 'taller' ? ' on' : ''}" data-estado="taller" title="Ver solo estas">${lstPunto('aviso', `${taller} en reparación`)}</button></span>`;
+    const pestanas = res ? '' : `<div class="an-tabs" role="tablist">${lstPestanasHtml([
+      { t: 'Todas' }, { t: 'Sin gestionar', n: sin }, { t: 'En reparación', n: taller, tipo: 'aviso' }], PEST.indexOf(est))}</div>`;
+    const foco = lista.contains(document.activeElement) && document.activeElement.dataset.pest;
     const vacio = _vista.filas.length
       ? 'Ninguna coincide con los filtros.'
       : res ? 'No hay incidencias resueltas con estos filtros.' : 'No hay incidencias activas. ✓';
-    lista.innerHTML = `<div class="lst-caja">
+    lista.innerHTML = `${pestanas}<div class="lst-caja">
       <div class="lst-barra">
-        <h2>${res ? 'Incidencias resueltas' : 'Incidencias activas'}</h2>${cuentas}
+        <h2>${res ? 'Incidencias resueltas' : 'Incidencias activas'}</h2>
         <span class="lst-hueco"></span>
         ${!res && _vista.filas.length && tienePermiso('inc_imprimir') ? '<button type="button" class="lst-acc" data-imprimir>Imprimir</button>' : ''}
         <input type="search" class="lst-q" id="inc-q" placeholder="Buscar en la lista…" aria-label="Buscar en la lista" autocomplete="off">
@@ -135,6 +136,7 @@
       </table></div></div>`;
     lista.style.overflowY = 'hidden';
     filtrarTexto();
+    if (foco) { const t = lista.querySelector(`[data-pest="${foco}"]`); if (t) t.focus({ preventScroll: true }); }
   }
   function filtrarTexto() {
     const q = $('inc-q'), tot = $('inc-total');
@@ -158,13 +160,15 @@
     if (!res) {
       if (tienePermiso('inc_resolver')) ops.push({ txt: f.tipo === 'accidente' ? 'Resolver (revisado o reparado)' : 'Resolver la incidencia', ico: 'ok', hacer: () => abrirResolver(i) });
       if (!av && f.id && typeof mantPasarIncidenciaAAveria === 'function' && tienePermiso('inc_registrar')) ops.push({ txt: 'Pasar a avería', ico: 'editar', hacer: () => mantPasarIncidenciaAAveria(f) });
-      const bloq = !!(v && v.bloqueado) && typeof abrirOrdenTraslado === 'function', ord = _vista.ordenes[f.matricula] || {};
+      // Al taller se puede llevar esté o no bloqueado: hay averías con las que se sigue circulando
+      const ord = _vista.ordenes[f.matricula] || {};
       if (av && av.estado === 'en_taller') {
         if (ord.traslado && tienePermiso('orden_reimprimir')) ops.push({ txt: 'Reimprimir la orden de traslado', ico: 'pdf', hacer: () => reimprimirOrdenTaller(f.matricula, false) });
         if (ord.recogida) { if (tienePermiso('orden_reimprimir')) ops.push({ txt: 'Reimprimir la orden de recogida', ico: 'pdf', hacer: () => reimprimirOrdenTaller(f.matricula, true) }); }
-        else if (bloq && tienePermiso('orden_recogida')) ops.push({ txt: 'Orden de recogida', ico: 'pdf', hacer: () => abrirOrdenTraslado(f.matricula) });
-      } else if (av && av.estado === 'abierta' && bloq && tienePermiso('orden_traslado')) {
-        ops.push({ txt: 'Orden de traslado al taller', ico: 'pdf', hacer: () => abrirOrdenTraslado(f.matricula, true) });
+        else if (v && tienePermiso('orden_recogida')) ops.push({ txt: 'Orden de recogida', ico: 'pdf', hacer: () => abrirOrdenTraslado(f.matricula, false, av.id) });
+      } else if (av && av.estado === 'abierta') {
+        if (v && tienePermiso('orden_traslado')) ops.push({ txt: 'Orden de traslado al taller', ico: 'pdf', hacer: () => abrirOrdenTraslado(f.matricula, true, av.id) });
+        if (tienePermiso('ficha_mant')) ops.push({ txt: 'Pasar a taller sin sacar la orden', ico: 'cambiar', hacer: () => mantAveriaEnTaller(f.matricula, av.id) });
       }
     }
     if ((_vista.fotos[f.id] || []).length) ops.push({ txt: 'Ver las fotos del accidente', ico: 'ver', hacer: () => verFotos(f) });
@@ -222,7 +226,7 @@
     lista.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b || !_vista) return;
-      if (b.dataset.estado) { const s = $('incid-pend-estado'); s.value = s.value === b.dataset.estado ? '' : b.dataset.estado; pintar(); return; }
+      if (b.dataset.pest) { $('incid-pend-estado').value = PEST[+b.dataset.pest]; pintar(); return; }
       if ('imprimir' in b.dataset) { imprimirIncidenciasActivas(); return; }
       const tr = b.closest('tr[data-i]');
       if (!tr) return;

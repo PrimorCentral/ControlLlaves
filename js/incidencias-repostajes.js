@@ -373,11 +373,10 @@ let incidenciasCache = [];
 // TAB REPOSTAJES (Panel Admin)
 // ════════════════════════════════════════════════════════════════════════════
 let repostajesCache = [];
+let repostajesTodos = [];   // lo buscado, antes de mirar el estado: para los números de las pestañas
 
 async function cargarTabRepostajes() {
-  const statsEl = document.getElementById('repo-tab-stats');
   listaAviso('repostajes', 'Buscando…');
-  if (statsEl) statsEl.innerHTML = '';
 
   const desde     = document.getElementById('repo-tab-fecha-desde').value;
   const hasta     = document.getElementById('repo-tab-fecha-hasta').value;
@@ -399,16 +398,17 @@ async function cargarTabRepostajes() {
     const json = await resp.json();
     if (!json.ok) throw new Error(json.error || 'Error en Sheets');
     // Filtrar por estado y por referencia de ticket en cliente 
-    repostajesCache = (json.filas || [])
+    repostajesTodos = (json.filas || [])
       .filter(f => puedeVerVehiculo(f.matricula))
+      .filter(f => !refTicket || (f.ticket_ref||'').toString().toUpperCase().includes(refTicket));
+    repostajesCache = repostajesTodos
       .filter(f => {
         const est = (f.estado||'').toUpperCase();
         if (!estado) return true;
         if (estado === 'SIN_REPOSTAR') return est === 'COMPLETADO' && !!f.sin_repostar;
         if (estado === 'COMPLETADO')   return est === 'COMPLETADO' && !f.sin_repostar;
         return est === estado;
-      })
-      .filter(f => !refTicket || (f.ticket_ref||'').toString().toUpperCase().includes(refTicket));
+      });
     renderTabRepostajes();
   } catch(e) {
     listaAviso('repostajes', 'No se pudo cargar: ' + e.message);
@@ -417,7 +417,6 @@ async function cargarTabRepostajes() {
 
 // La tabla: columnas y menú de cada fila en js/registros.js
 function renderTabRepostajes() {
-  repostajesResumen();
   listaPintar('repostajes');
 }
 
@@ -1340,6 +1339,7 @@ async function eliminarRepostajeAdmin(idx) {
       });
       const json = await resp.json();
       if (!json.ok) throw new Error(json.error || 'Error en Sheets');
+      repostajesTodos = repostajesTodos.filter(x => x !== repostajesCache[idx]);
       repostajesCache.splice(idx, 1);
       renderTabRepostajes();
       // Limpiar num_tarjeta del cuadrante en memoria y guardar en Registros

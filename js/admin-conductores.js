@@ -34,11 +34,14 @@ function renderAdminConductores() {
     (turno === '' || String(c.turno || 0) === turno) &&
     lstContiene(txt, [c.nombre, c.dni, c.numUsuario]))
     .sort((a, b) => (a.nave || '~').localeCompare(b.nave || '~') || (a.nombre || '').localeCompare(b.nombre || '', 'es'));
-  document.getElementById('cond-cuentas').innerHTML = lstCuenta(deLaNave.filter(c => !c.turno).length, 'sin turno', 'sin turno', 'aviso', { 'cond-filtro-turno': '0' });
   listaPintar('conductores');
 }
 
 listaDefinir('conductores', {
+  pestanas: [
+    { t: 'Todos', filtro: {} },
+    { t: 'Sin turno', filtro: { 'cond-filtro-turno': '0' }, n: () => CONDUCTORES.filter(c => !c.turno && enNaveVisible(c.nave)).length, tipo: 'aviso' }
+  ],
   cols: [
     { t: 'Nº usuario', v: c => c.numUsuario },
     { t: 'Conductor', v: c => c.nombre, link: c => () => abrirFichaConductor(CONDUCTORES.indexOf(c)) },

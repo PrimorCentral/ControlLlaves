@@ -41,10 +41,6 @@
 .lst-q::placeholder { color: #667085; }
 .lst-total { min-width: 56px; font-size: 13px; font-weight: 600; color: #c9cfdb; text-align: right; white-space: nowrap; }
 .lst-total b { color: #fff; font-weight: 700; }
-.lst-cuentas { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-left: 10px; font-size: 13px; font-weight: 600; color: #dfe3ec; }
-.lst-cuenta { padding: 4px 0; border: none; background: none; font: 600 13px var(--lst-fuente); color: #fff; cursor: pointer; }
-.lst-cuenta .lst-p { text-decoration: underline; text-decoration-color: rgba(255,255,255,.45); text-underline-offset: 4px; }
-.lst-cuenta:hover .lst-p { text-decoration-color: #fff; }
 .lst-nota { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 8px 14px; background: #f1f4f9; border-bottom: 1px solid #dde3ec; font-size: 13.5px; font-weight: 500; color: #333c4d; flex-shrink: 0; }
 .lst-nota b { font-weight: 800; color: #0E1726; }
 .lst-barra :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -117,7 +113,7 @@
   .admin-main:has(> .lst.active) { padding: 14px 18px; background: #f4f6f9; }
   .admin-main .lst.active > .lst-caja { flex: 1 1 auto; }
 }
-@media (max-width: 1280px) { #repo-tab-stats { display: none; } .lst-q { width: 160px; } }
+@media (max-width: 1280px) { .lst-q { width: 160px; } }
 @media (max-width: 768px) {
   .lst-filtros { gap: 10px; padding: 12px; }
   .lst-filtros label { flex: 1 1 140px; min-width: 0; }
@@ -127,7 +123,6 @@
   .lst-redondo { width: 44px; height: 44px; }
   .lst-barra { flex-wrap: wrap; gap: 8px; }
   .lst-barra .lst-hueco { flex: 1; }
-  .lst-cuentas { order: 6; width: 100%; margin-left: 0; }
   .lst-flecha { width: 36px; height: 36px; } .lst-anadir { height: 34px; }
   .lst-q { order: 5; width: 100%; height: 40px; font-size: 16px; }
   .lst-acc { height: 36px; } .lst-mas { width: 34px; height: 34px; line-height: 32px; }
@@ -144,7 +139,9 @@
   #modal-incidencias-pendientes .inc-filtros { margin: 14px 18px 0; }
   #modal-incidencias-pendientes .inc-lista { padding: 12px 18px 16px; }
 }
-.inc-lista .lst-cuenta.on .lst-p { text-decoration-color: #fff; text-decoration-thickness: 2px; }
+/* Pestañas de encima de la tabla (.an-tabs, en css/analisis.css) */
+.lst > .an-tabs, .inc-lista > .an-tabs { flex-shrink: 0; }
+.inc-lista > .an-tabs { margin-bottom: 12px; }
 .inc-lista td.inc-desc { max-width: 420px; }
 .inc-lista .lst-largo { white-space: normal !important; min-width: 220px; line-height: 1.3; padding-top: 6px !important; padding-bottom: 6px !important; }
 .inc-pill { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #eef1f6; color: #34445C; font-size: 12px; font-weight: 700; white-space: nowrap; }

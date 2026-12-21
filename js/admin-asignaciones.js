@@ -230,11 +230,6 @@ function renderAdminAsignaciones() {
   _asigPintarRotacion();
   if (!_habitualesTablaOk) { listaAviso('asignaciones', 'Falta preparar Supabase: ejecuta el SQL de Asignaciones en el SQL Editor y vuelve a abrir esta sección.'); return; }
 
-  const sinTurno = CONDUCTORES.filter(c => !c.turno && enNaveVisible(c.nave)).length;
-  document.getElementById('asig-stats').innerHTML =
-    lstCuenta(vehiculos.filter(v => !habitualesDeMatricula(v.matricula).length).length, 'vehículo sin habituales', 'vehículos sin habituales', 'aviso', { 'asig-filtro-hab': 'sin' }) +
-    (sinTurno ? lstPunto('gris', `${sinTurno} conductor${sinTurno === 1 ? '' : 'es'} sin turno`) : '');
-
   lstOpciones('asig-filtro-nave', 'Todas', [...new Set(vehiculos.map(v => v.grupo).filter(Boolean))]);
   const txt = val('asig-filtro-txt'), nave = val('asig-filtro-nave'), hab = val('asig-filtro-hab');
   _asigVisibles = vehiculos.map(v => ({ ...v, habs: habitualesDeMatricula(v.matricula) })).filter(v =>
@@ -251,11 +246,13 @@ function _asigPintarRotacion() {
   domingo.setDate(domingo.getDate() + 6);
   const semana = [lunes, domingo].map(d => d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })).join(' – ');
   const manana = equipoDeMananaEnFecha(_asigHoyStr()), tarde = manana === 1 ? 2 : 1;
-  document.getElementById('asig-rotacion').innerHTML = manana
+  const sinTurno = CONDUCTORES.filter(c => !c.turno && enNaveVisible(c.nave)).length;
+  document.getElementById('asig-rotacion').innerHTML = (manana
     ? `<span>Esta semana (${semana}): <b>Turno ${manana} de mañana</b> y <b>Turno ${tarde} de tarde</b>. Cambia solo cada lunes.</span>
        <button type="button" class="lst-link" onclick="asigFijarRotacion(${tarde})">Intercambiar esta semana</button>`
     : `<span><b>¿Qué equipo está de mañana esta semana?</b> (${semana}) A partir de aquí la app lo alterna sola cada lunes.</span>
-       <button type="button" class="lst-btn" onclick="asigFijarRotacion(1)">Turno 1 de mañana</button><button type="button" class="lst-btn" onclick="asigFijarRotacion(2)">Turno 2 de mañana</button>`;
+       <button type="button" class="lst-btn" onclick="asigFijarRotacion(1)">Turno 1 de mañana</button><button type="button" class="lst-btn" onclick="asigFijarRotacion(2)">Turno 2 de mañana</button>`) +
+    (sinTurno ? lstPunto('gris', `${sinTurno} conductor${sinTurno === 1 ? '' : 'es'} sin turno`) : '');
 }
 
 /** Los choferes de un turno (0: sin turno), los habituales primero. */
@@ -271,6 +268,10 @@ const _asigNombres = (v, turno) => v.habs.filter(c => (c.turno || 0) === turno).
 const _asigCol = (t, turno) => ({ t, cls: 'lst-texto', v: v => _asigNombres(v, turno), h: v => _asigCelda(v, turno) });
 
 listaDefinir('asignaciones', {
+  pestanas: [
+    { t: 'Todos', filtro: {} },
+    { t: 'Sin habituales', filtro: { 'asig-filtro-hab': 'sin' }, n: () => _asigVehiculos().filter(v => !habitualesDeMatricula(v.matricula).length).length, tipo: 'aviso' }
+  ],
   cols: [
     { t: 'Matrícula', v: v => v.matricula, link: v => irAVehiculo(v.matricula) },
     { t: 'Tipo', v: v => v.tipo + (v.restringido ? ' · Restringido' : '') }, { t: 'Nave', v: v => v.grupo },

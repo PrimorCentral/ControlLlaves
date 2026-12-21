@@ -86,8 +86,8 @@ function renderAdminVehiculos() {
   if (typeof fichaRepintar === 'function') fichaRepintar();
 }
 
-/** Lo que hay que mirar, en la barra: al pulsarlo se busca. */
-function renderAdminStats() {
+/** Lo que hay que mirar: el número de cada pestaña. */
+function _vehCuentas() {
   const hoy = _admHoy(), n = { mal: 0, pronto: 0, sin: 0, ok: 0 };
   let bloqueados = 0;
   gruposVisibles().forEach(g => g.vehiculos.forEach(v => {
@@ -95,12 +95,9 @@ function renderAdminStats() {
     n[_vehItv(v, hoy)]++;
     if (v.bloqueado) bloqueados++;
   }));
-  document.getElementById('admin-stats').innerHTML =
-    lstCuenta(n.mal, 'ITV caducada', 'ITV caducadas', 'mal', { 'veh-filtro-itv': 'mal' }) +
-    lstCuenta(n.pronto, 'ITV vence en 60 días', 'ITV vencen en 60 días', 'aviso', { 'veh-filtro-itv': 'pronto' }) +
-    lstCuenta(n.sin, 'sin fecha de ITV', 'sin fecha de ITV', 'gris', { 'veh-filtro-itv': 'sin' }) +
-    lstCuenta(bloqueados, 'bloqueado', 'bloqueados', 'mal', { 'veh-filtro-estado': 'Bloqueado' });
+  return { ...n, bloqueados };
 }
+function renderAdminStats() { listaPestanas('vehiculos'); }
 
 const _vehItvTxt = v => _admItvInfo(v, _admHoy()).txt.replace(/(\d\d)-(\d\d)-(\d{4})/, '$1/$2/$3').replace(/(\d+) d ·/, (_, n) => `${n} día${n === '1' ? '' : 's'} ·`);
 /** Llama a f(gi, vi) con su sitio actual: la flota se puede haber recargado desde que se pintó la lista. */
@@ -112,6 +109,13 @@ function _vehHacer(matricula, f) {
 }
 
 listaDefinir('vehiculos', {
+  pestanas: [
+    { t: 'Todos', filtro: {} },
+    { t: 'ITV caducada', filtro: { 'veh-filtro-itv': 'mal' }, n: () => _vehCuentas().mal },
+    { t: 'ITV vence en 60 días', filtro: { 'veh-filtro-itv': 'pronto' }, n: () => _vehCuentas().pronto, tipo: 'aviso' },
+    { t: 'Sin fecha de ITV', filtro: { 'veh-filtro-itv': 'sin' }, n: () => _vehCuentas().sin, tipo: 'gris' },
+    { t: 'Bloqueados', filtro: { 'veh-filtro-estado': 'Bloqueado' }, n: () => _vehCuentas().bloqueados }
+  ],
   cols: [
     { t: 'Matrícula', v: f => f.v.matricula, link: f => () => abrirFichaVehiculo(f.v.matricula) },
     { t: 'Tipo', v: f => f.v.tipo }, { t: 'Nave', v: f => f.nave },

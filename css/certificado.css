@@ -1,0 +1,16 @@
+/* FLOTA PRIMOR · css/certificado.css — Ventana del certificado de conductor (js/certificado.js). La base es la de css/talleres.css */
+#modal-certificado { z-index: 5000; padding: 16px; box-sizing: border-box; }
+.cert-multa { display: grid; grid-template-columns: 120px 1fr 1fr; gap: 10px; }
+.cert-multa label { display: block; min-width: 0; font-size: 12.5px; font-weight: 700; color: #4a5366; }
+.cert-multa input, .tras-cuerpo .cert-multa input[type=text] { display: block; width: 100%; height: 42px; box-sizing: border-box; margin-top: 4px; padding: 0 12px; border: 1.5px solid #dde1e8; border-radius: 9px; font: 700 14px 'Barlow', sans-serif; color: #1a1a2e; text-transform: uppercase; }
+.cert-usos { display: flex; flex-direction: column; gap: 8px; }
+.cert-uso { position: relative; cursor: pointer; }
+.cert-uso input { position: absolute; opacity: 0; inset: 0; }
+.cert-uso span { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 10px 15px; border: 2px solid #dde1e8; border-radius: 11px; }
+.cert-uso b { font-size: 14.5px; font-weight: 800; color: #1a1a2e; } .cert-uso small { grid-row: 2; font-size: 12.5px; font-weight: 600; color: #5b6475; }
+.cert-uso em { grid-row: 1 / 3; grid-column: 2; font: 800 16px 'Barlow', sans-serif; font-variant-numeric: tabular-nums; color: #1a1a2e; }
+.cert-uso input:checked + span { background: #1a1a2e; border-color: #1a1a2e; } .cert-uso input:checked + span :is(b, em) { color: #fff; } .cert-uso input:checked + span small { color: #c3cad8; }
+.cert-uso input:focus-visible + span { outline: 2px solid #e84545; outline-offset: 2px; }
+.cert-aviso { margin-top: 9px; border-radius: 9px; padding: 10px 14px; font-size: 13.5px; font-weight: 700; }
+.cert-aviso.ok { background: #eefaf2; color: #16643a; } .cert-aviso.mal { background: #fff4e5; color: #93370d; }
+@media (max-width: 768px) { .cert-multa { grid-template-columns: 1fr; } }

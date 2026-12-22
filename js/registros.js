@@ -43,6 +43,7 @@
     vaciar: () => { historialTodos = historialCache = []; },
     vacio: 'No hay registros con estos filtros.',
     menu: (f, i) => [ficha(f), ultimos('historial', 'hist', 'hist-matricula', f, 'Este vehículo, los últimos 30 días'),
+      f.operario && tienePermiso('certificado_conductor') && { txt: 'Certificado de conductor', ico: 'pdf', hacer: () => abrirCertificado(f) },
       tienePermiso('registros_eliminar') && { txt: 'Eliminar el registro', peligro: 1, hacer: () => eliminarHistorial(i) }]
   });
 

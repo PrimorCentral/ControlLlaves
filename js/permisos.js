@@ -50,6 +50,7 @@ const CATALOGO_PERMISOS = [
     ['panel_asignaciones', 'Choferes habituales y turnos', ''] ] },
   { grupo: 'Registros', items: [
     ['panel_historial',    'Historial, órdenes y reasignaciones', 'Historial del cuadrante, órdenes de trabajo impresas y reasignaciones: consultar y exportar'],
+    ['certificado_conductor', 'Certificado de conductor', 'Imprimir, para una multa, quién llevaba un vehículo; lleva su DNI (con «Historial, órdenes y reasignaciones»)'],
     ['panel_incidencias',  'Incidencias y repostajes', 'Listados completos: consultar y exportar'],
     ['registros_eliminar', 'Eliminar registros', 'Borrar filas del historial, órdenes impresas, reasignaciones, incidencias y repostajes'] ] },
   { grupo: 'Análisis', items: [
@@ -164,6 +165,7 @@ function avisoSinPermiso() { mostrarToast('No tienes permiso para hacer esto. P�
     panel_usuarios:     ['abrirFichaUsuario'],
     panel_tarjetas:     ['abrirFichaTarjeta'],
     panel_config:       ['abrirLoginConfig'],
+    certificado_conductor: ['abrirCertificado'],
     registros_eliminar: ['eliminarHistorial', 'eliminarLog', 'eliminarReasignacion', 'eliminarIncidencia', 'eliminarRepostajeAdmin']
   };
   // Abrir una ficha vacía es dar de alta: hace falta el permiso de añadir

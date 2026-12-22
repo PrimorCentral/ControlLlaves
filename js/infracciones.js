@@ -20,7 +20,8 @@ async function _infrPedir(num) {
 }
 
 // ── Ventana con las infracciones de un conductor ─────────────────────────────
-async function abrirInfracciones(c) {
+/** volver: qué hacer al cerrarla (desde la ficha, volver a ella). */
+async function abrirInfracciones(c, volver) {
   if (!puedeVerInfracciones()) { avisoSinPermiso(); return; }
   if (!c || _infr) return;
   const edita = tienePermiso('infracciones_editar'), conMenu = edita || tienePermiso('certificado_conductor'), ov = document.createElement('div');
@@ -38,7 +39,7 @@ async function abrirInfracciones(c) {
       <div class="lst-tabla det-tabla"><table><thead><tr>${conMenu ? '<th class="lst-m"><span class="adm-sr">Menú</span></th>' : ''}
         <th>Fecha</th><th>Hora</th><th>Matrícula</th><th>Nº expediente</th><th>Motivo</th><th>Lugar</th><th class="lst-num">Importe</th><th>Registrada por</th></tr></thead><tbody></tbody></table></div>
     </div>`;
-  _infr = { c, filas: [], ov, foco: document.activeElement };
+  _infr = { c, filas: [], ov, foco: document.activeElement, volver };
   document.body.appendChild(ov);
   document.addEventListener('keydown', _infrTeclas, true);
   ov.querySelector('[data-cerrar]').onclick = cerrarInfracciones;
@@ -59,11 +60,12 @@ function cerrarInfracciones(todo) {   // todo: también el formulario (al cerrar
   const form = document.getElementById('modal-infraccion');
   if (todo === true && form) form.querySelector('[data-cancelar]').click();
   if (!_infr) return;
-  const { ov, foco } = _infr;
+  const { ov, foco, volver } = _infr;
   _infr = null;
   cerrarMenuLista();
   ov.remove();
   document.removeEventListener('keydown', _infrTeclas, true);
+  if (volver && todo !== true) { volver(); return; }
   if (foco && document.contains(foco)) foco.focus();
 }
 function _infrTeclas(e) {
@@ -211,5 +213,5 @@ async function infrEnFicha(c) {
 function verInfraccionesDesdeFicha() {
   const c = _condFichaConductor();
   cerrarFichaConductor();
-  if (c) abrirInfracciones(c);
+  if (c) abrirInfracciones(c, () => abrirFichaConductor(CONDUCTORES.indexOf(c)));
 }

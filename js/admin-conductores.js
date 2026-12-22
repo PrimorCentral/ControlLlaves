@@ -134,6 +134,7 @@ function _condPintarHabituales(c) {
     return;
   }
   sec.style.display = '';
+  sec.querySelector('.adm-link').hidden = !tienePermiso('panel_asignaciones');
   const mios = HABITUALES
     .filter(h => String(h.num_usuario) === String(c.numUsuario))
     .sort((a, b) => (a.suplente ? 1 : 0) - (b.suplente ? 1 : 0) || a.matricula.localeCompare(b.matricula));
@@ -197,10 +198,72 @@ function eliminarDesdeFichaConductor() {
   eliminarConductorAdmin(idx);
 }
 
-function irAAsignacionesDesdeFicha() {
+/** «Gestionar», en la ficha: sus vehículos en una ventana. Al cerrarla se vuelve a la ficha. */
+function gestionarHabitualesDesdeFicha() {
   const c = _condFichaConductor();
+  if (!c || document.getElementById('modal-cond-habituales')) return;
+  if (!tienePermiso('panel_asignaciones')) { avisoSinPermiso(); return; }
   cerrarFichaConductor();
-  if (c) asigVerConductor(c);
+  const num = String(c.numUsuario), ov = document.createElement('div');
+  ov.id = 'modal-cond-habituales';
+  ov.className = 'cond-ficha-overlay';
+  ov.style.display = 'flex';
+  ov.innerHTML = `
+    <div class="cond-ficha" role="dialog" aria-modal="true" aria-labelledby="fch-tit">
+      <div class="cond-ficha-head">
+        <div class="cond-ficha-tit"><div class="cond-ficha-sup">Vehículos habituales · ${_condTurno(c)}</div><h2 id="fch-tit">${esc(_condNombreBonito(c.nombre))}</h2></div>
+        <button type="button" class="cond-ficha-x" data-cerrar title="Volver a la ficha" aria-label="Volver a la ficha"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="fch-lista"></div>
+      <form class="fch-anadir">
+        <label class="cond-campo"><span>Añadir vehículo</span><select name="mat"></select></label>
+        <label class="asig-suplente"><input type="checkbox" name="sup"> Como suplente</label>
+        <button type="submit" class="lst-btn pri">Añadir</button>
+      </form>
+    </div>`;
+  const lista = ov.querySelector('.fch-lista'), form = ov.querySelector('form');
+  const pintar = () => {
+    const suyos = _condHabituales(c), ya = new Set(suyos.map(h => h.matricula));
+    lista.innerHTML = suyos.map(h => `<div class="fch-fila" data-mat="${esc(h.matricula)}"><b>${esc(h.matricula)}</b><span>${h.suplente ? 'Suplente' : 'Habitual'}</span>
+      <button type="button" class="lst-btn" data-sup>${h.suplente ? 'Pasar a habitual' : 'Pasar a suplente'}</button><button type="button" class="lst-btn fch-quitar" data-quitar>Quitar</button></div>`).join('')
+      || '<p class="cond-hab-vacio">No es habitual de ningún vehículo.</p>';
+    form.elements.mat.innerHTML = '<option value="">Elige un vehículo</option>' + GRUPOS.map(g => {
+      const libres = g.vehiculos.filter(v => !v.archivado && v.matricula && !ya.has(String(v.matricula).trim().toUpperCase()));
+      return libres.length ? `<optgroup label="${esc(g.nombre)}">${libres.map(v => `<option>${esc(v.matricula)}</option>`).join('')}</optgroup>` : '';
+    }).join('');
+    form.elements.sup.checked = false;
+  };
+  const cambiar = async hacer => {
+    ov.querySelectorAll('.lst-btn').forEach(b => { b.disabled = true; });
+    try { await hacer(); } catch (e) { mostrarToast('No se pudo guardar: ' + (e.message || 'error de conexión'), 'error'); }
+    pintar();
+    form.querySelector('.lst-btn').disabled = false;
+    renderAdminConductores();
+    renderAdminAsignaciones();
+  };
+  lista.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const mat = b.closest('.fch-fila').dataset.mat;
+    cambiar(() => 'quitar' in b.dataset ? quitarHabitual(mat, num) : cambiarSuplente(mat, num));
+  };
+  form.onsubmit = e => {
+    e.preventDefault();
+    const mat = form.elements.mat.value;
+    if (!mat) { mostrarToast('Elige un vehículo', 'info'); form.elements.mat.focus(); return; }
+    cambiar(() => añadirHabitual(mat, num, 0, form.elements.sup.checked));
+  };
+  const cerrar = () => {
+    ov.remove();
+    document.removeEventListener('keydown', teclas, true);
+    if (usuarioActual) abrirFichaConductor(CONDUCTORES.indexOf(c));
+  };
+  const teclas = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(); } };
+  document.addEventListener('keydown', teclas, true);
+  ov.querySelector('[data-cerrar]').onclick = cerrar;
+  pintar();
+  document.body.appendChild(ov);
+  setTimeout(() => ov.querySelector('[data-cerrar]').focus(), 30);
 }
 
 // Turno (equipo) del conductor: se guarda al momento en Supabase

@@ -827,49 +827,46 @@
           <button type="button" class="cond-ficha-x" id="ficha-cond-cerrar" onclick="cerrarFichaConductor()" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
 
-        <div class="cond-ficha-body">
-          <div class="cond-ficha-grid">
-            <label class="cond-campo cond-campo-ancho">
+        <div class="cond-ficha-body fc-cuerpo">
+          <section class="fc-datos">
+            <h3>Datos</h3>
+            <label class="cond-campo fc-nombre">
               <span>Nombre completo</span>
               <input type="text" id="ficha-cond-in-nombre" oninput="this.value=this.value.toUpperCase()" autocomplete="off">
             </label>
-            <label class="cond-campo">
-              <span>DNI / NIE</span>
-              <input type="text" id="ficha-cond-in-dni" class="mono" oninput="this.value=this.value.toUpperCase()" autocomplete="off">
-            </label>
             <div class="cond-campo">
               <span>Nº usuario</span>
-              <div class="cond-campo-fijo mono" id="ficha-cond-in-num" title="El Nº de usuario no se puede cambiar"></div>
+              <div class="cond-campo-fijo" id="ficha-cond-in-num" title="El Nº de usuario no se puede cambiar"></div>
             </div>
             <label class="cond-campo">
+              <span>DNI / NIE</span>
+              <input type="text" id="ficha-cond-in-dni" placeholder="Sin indicar" oninput="this.value=this.value.toUpperCase()" autocomplete="off">
+            </label>
+            <label class="cond-campo">
               <span>Sociedad</span>
-              <input type="text" id="ficha-cond-in-sociedad" oninput="this.value=this.value.toUpperCase()" autocomplete="off">
+              <input type="text" id="ficha-cond-in-sociedad" placeholder="Sin indicar" oninput="this.value=this.value.toUpperCase()" autocomplete="off">
             </label>
             <label class="cond-campo">
               <span>Nave</span>
-              <input type="text" id="ficha-cond-in-nave" oninput="this.value=this.value.toUpperCase()" autocomplete="off">
+              <input type="text" id="ficha-cond-in-nave" placeholder="Sin indicar" oninput="this.value=this.value.toUpperCase()" autocomplete="off">
             </label>
-          </div>
-
-          <div>
-            <div class="cond-ficha-lbl" id="ficha-cond-turno-lbl">Turno</div>
-            <div class="cond-ficha-turno" role="radiogroup" aria-labelledby="ficha-cond-turno-lbl" id="ficha-cond-turno"></div>
-          </div>
-
-          <div id="ficha-cond-hab-sec">
-            <div class="cond-ficha-lbl-fila">
-              <span class="cond-ficha-lbl">Vehículos habituales</span>
-              <button type="button" class="adm-link" data-siempre onclick="irAAsignacionesDesdeFicha()">Gestionar en Asignaciones</button>
+            <div class="cond-campo">
+              <span id="ficha-cond-turno-lbl">Turno</span>
+              <div class="cond-ficha-turno" role="radiogroup" aria-labelledby="ficha-cond-turno-lbl" id="ficha-cond-turno"></div>
             </div>
-            <div class="cond-ficha-habs" id="ficha-cond-habituales"></div>
-          </div>
+          </section>
 
-          <div id="ficha-cond-inf-sec" style="display:none">
-            <div class="cond-ficha-lbl-fila">
-              <span class="cond-ficha-lbl">Infracciones</span>
-              <button type="button" class="adm-link" data-siempre onclick="verInfraccionesDesdeFicha()">Ver infracciones</button>
-            </div>
-            <span class="cond-hab-vacio" id="ficha-cond-infracciones"></span>
+          <div class="fc-lado">
+            <section id="ficha-cond-hab-sec">
+              <div class="fc-cab"><h3>Vehículos habituales</h3>
+                <button type="button" class="adm-link" data-siempre onclick="irAAsignacionesDesdeFicha()">Gestionar</button></div>
+              <div class="cond-ficha-habs" id="ficha-cond-habituales"></div>
+            </section>
+            <section id="ficha-cond-inf-sec" style="display:none">
+              <div class="fc-cab"><h3>Infracciones<i id="ficha-cond-inf-n"></i></h3>
+                <button type="button" class="adm-link" data-siempre onclick="verInfraccionesDesdeFicha()">Ver infracciones</button></div>
+              <div id="ficha-cond-infracciones"></div>
+            </section>
           </div>
         </div>
 

@@ -20,7 +20,8 @@ function _certCubre(u, hora) {
 const _certConductor = u => CONDUCTORES.find(c => _lstNorm(c.nombre).trim() === _lstNorm(u.operario).trim()) || {};
 let _certAbriendo = false;
 
-async function abrirCertificado(f) {
+/** f: la fila del historial. infr: si se saca desde una infracción ya registrada (js/infracciones.js), sus datos van puestos. */
+async function abrirCertificado(f, infr) {
   if (!usuarioActual || _certAbriendo || document.getElementById('modal-certificado')) return;
   const v = _getVehiculo(f.matricula) || {}, fecha = String(f.fecha).slice(0, 10);
   let usos, numeros;
@@ -39,7 +40,10 @@ async function abrirCertificado(f) {
   if (!usos.length) { mostrarToast('Ese día no consta ningún chofer con ese vehículo', 'info'); return; }
 
   const clave = u => [u.operario, u.turno, u.hora_entrega, u.hora_devolucion].join('|');
-  const marcado = Math.max(0, usos.findIndex(u => clave(u) === clave(f)));
+  // Desde una infracción: él a esa hora; si no, él; si no, quien lo tuviera a esa hora
+  const esEl = u => _lstNorm(u.operario).trim() === _lstNorm(f.operario).trim();
+  const buscar = infr ? [u => esEl(u) && _certCubre(u, infr.hora), esEl, u => _certCubre(u, infr.hora)] : [u => clave(u) === clave(f)];
+  const marcado = Math.max(0, usos.indexOf(buscar.map(p => usos.find(p)).find(Boolean)));
   const claves = Object.keys(EMPRESAS), empSel = _trasEmpresa(v, null);
   const hasta = u => !lstHora(u.hora_devolucion) ? 'sin devolver' : lstHora(u.hora_devolucion) + (_certOtroDia(u) ? ' (otro día)' : '');
   const dia = _certDia(fecha);
@@ -76,6 +80,12 @@ async function abrirCertificado(f) {
   forzarMayusculas(form.elements.lugar);
   const elegido = () => usos[+form.querySelector('[name=uso]:checked').value];
 
+  if (infr) {
+    form.elements.hora.value = lstHora(infr.hora);
+    form.elements.exp.value = infr.expediente || '';
+    form.elements.lugar.value = infr.lugar || '';
+  }
+
   const mirar = e => {
     err.hidden = true;
     const hora = form.elements.hora.value, cubren = usos.filter(u => _certCubre(u, hora));
@@ -85,6 +95,7 @@ async function abrirCertificado(f) {
     if (hora && !cubren.includes(u)) { mal = true; txt.push(`A las ${hora} no consta que ${u.operario} tuviera el vehículo. Revisa la hora o el chofer.`); }
     else if (hora && cubren.length > 1) { mal = true; txt.push(`A las ${hora} coinciden varios choferes: ${cubren.map(x => x.operario).join(' y ')}. Comprueba quién lo llevaba.`); }
     else if (hora) txt.push(`✓ A las ${hora} el vehículo lo tenía ${u.operario}.`);
+    if (infr && !esEl(u)) { mal = true; txt.push(`La infracción está registrada a ${f.operario}, no a ${u.operario}.`); }
     if (_certOtroDia(u)) { mal = true; txt.push('Las llaves se recibieron otro día: el certificado lo dirá así.'); }
     else if (!lstHora(u.hora_devolucion)) { mal = true; txt.push('No consta la hora de devolución: el certificado lo dirá así.'); }
     if (!_certConductor(u).dni) { mal = true; txt.push('Este chofer no tiene el DNI en su ficha y saldrá en blanco.'); }
@@ -112,7 +123,7 @@ async function abrirCertificado(f) {
     frame.onload = () => {
       frame.contentWindow.focus(); frame.contentWindow.print();
       // Al cerrar la ventana de imprimir (js/infracciones.js)
-      setTimeout(() => preguntarVincularInfraccion(_certConductor(u), { fecha, hora, matricula: f.matricula, expediente: exp, lugar }), 300);
+      if (!infr) setTimeout(() => preguntarVincularInfraccion(_certConductor(u), { fecha, hora, matricula: f.matricula, expediente: exp, lugar }), 300);
     };
     frame.srcdoc = certificadoHtml({ f, v, fecha, u, empKey, hora, exp, lugar, numeros });
     document.body.appendChild(frame);

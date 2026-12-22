@@ -23,7 +23,7 @@ async function _infrPedir(num) {
 async function abrirInfracciones(c) {
   if (!puedeVerInfracciones()) { avisoSinPermiso(); return; }
   if (!c || _infr) return;
-  const edita = tienePermiso('infracciones_editar'), ov = document.createElement('div');
+  const edita = tienePermiso('infracciones_editar'), conMenu = edita || tienePermiso('certificado_conductor'), ov = document.createElement('div');
   ov.id = 'modal-infracciones';
   ov.className = 'cond-ficha-overlay';
   ov.style.display = 'flex';
@@ -35,7 +35,7 @@ async function abrirInfracciones(c) {
         ${edita ? '<button type="button" class="infr-anadir" data-anadir>+ Registrar infracción</button>' : ''}
         <button type="button" class="cond-ficha-x" data-cerrar aria-label="Cerrar">${_INFR_X}</button>
       </div>
-      <div class="lst-tabla det-tabla"><table><thead><tr>${edita ? '<th class="lst-m"><span class="adm-sr">Menú</span></th>' : ''}
+      <div class="lst-tabla det-tabla"><table><thead><tr>${conMenu ? '<th class="lst-m"><span class="adm-sr">Menú</span></th>' : ''}
         <th>Fecha</th><th>Hora</th><th>Matrícula</th><th>Nº expediente</th><th>Motivo</th><th>Lugar</th><th class="lst-num">Importe</th><th>Registrada por</th></tr></thead><tbody></tbody></table></div>
     </div>`;
   _infr = { c, filas: [], ov, foco: document.activeElement };
@@ -47,7 +47,10 @@ async function abrirInfracciones(c) {
     const b = e.target.closest('.lst-menu');
     if (!b) return;
     const tr = b.closest('tr'), f = _infr.filas[+tr.dataset.i];
-    abrirMenu(b, tr, [{ txt: 'Corregir', ico: 'editar', hacer: () => _infrFormulario(f) }, { txt: 'Eliminar la infracción', peligro: 1, hacer: () => _infrEliminar(f) }]);
+    abrirMenu(b, tr, [
+      tienePermiso('certificado_conductor') && { txt: 'Certificado de conductor', ico: 'pdf', hacer: () => _infrCertificado(f) },
+      edita && { txt: 'Corregir', ico: 'editar', hacer: () => _infrFormulario(f) },
+      edita && { txt: 'Eliminar la infracción', peligro: 1, hacer: () => _infrEliminar(f) }].filter(Boolean));
   };
   setTimeout(() => ov.querySelector('[data-cerrar]').focus(), 30);
   await _infrRecargar();
@@ -64,14 +67,14 @@ function cerrarInfracciones(todo) {   // todo: también el formulario (al cerrar
   if (foco && document.contains(foco)) foco.focus();
 }
 function _infrTeclas(e) {
-  if (e.key !== 'Escape' || _lstAbierto || document.getElementById('modal-infraccion') || document.getElementById('_ac-ok')) return;
+  if (e.key !== 'Escape' || _lstAbierto || document.getElementById('modal-infraccion') || document.getElementById('modal-certificado') || document.getElementById('_ac-ok')) return;
   e.preventDefault(); e.stopPropagation(); cerrarInfracciones();
 }
 
 async function _infrRecargar() {
   const esta = _infr;
   if (!esta) return;
-  const edita = tienePermiso('infracciones_editar'), cuerpo = esta.ov.querySelector('tbody'), n = esta.ov.querySelector('[data-n]');
+  const conMenu = tienePermiso('infracciones_editar', 'certificado_conductor'), cuerpo = esta.ov.querySelector('tbody'), n = esta.ov.querySelector('[data-n]');
   const linea = (txt, carga) => { cuerpo.innerHTML = `<tr><td class="lst-vacio${carga ? ' cargando-linea' : ''}" colspan="9">${esc(txt)}</td></tr>`; n.textContent = ''; };
   linea('Buscando…', true);
   try { esta.filas = await _infrPedir(esta.c.numUsuario); }
@@ -79,9 +82,14 @@ async function _infrRecargar() {
   if (_infr !== esta) return;
   if (!esta.filas.length) { linea('No tiene ninguna infracción registrada.'); return; }
   n.textContent = esta.filas.length === 1 ? '1 infracción' : esta.filas.length + ' infracciones';
-  cuerpo.innerHTML = esta.filas.map((f, i) => `<tr data-i="${i}">${edita ? '<td class="lst-m"><button type="button" class="lst-menu" aria-label="Menú de la fila" aria-haspopup="menu"><i></i><i></i><i></i></button></td>' : ''}
+  cuerpo.innerHTML = esta.filas.map((f, i) => `<tr data-i="${i}">${conMenu ? '<td class="lst-m"><button type="button" class="lst-menu" aria-label="Menú de la fila" aria-haspopup="menu"><i></i><i></i><i></i></button></td>' : ''}
     <td>${lstFecha(f.fecha)}</td><td>${lstHora(f.hora) || '—'}</td><td>${esc(f.matricula || '—')}</td><td>${esc(f.expediente || '—')}</td>
     <td class="lst-texto">${esc(f.motivo || '—')}</td><td class="lst-texto">${esc(f.lugar || '—')}</td><td class="lst-num">${_infrEuros(f.importe) || '—'}</td><td>${f.registrada_por ? 'Nº ' + esc(f.registrada_por) : '—'}</td></tr>`).join('');
+}
+
+function _infrCertificado(f) {
+  if (!f.matricula) { mostrarToast('Falta la matrícula. Ponla con «Corregir» para poder sacar el certificado.', 'info'); return; }
+  abrirCertificado({ fecha: f.fecha, matricula: f.matricula, operario: _infr.c.nombre }, f);
 }
 
 // ── Registrar o corregir ─────────────────────────────────────────────────────
@@ -182,15 +190,23 @@ async function preguntarVincularInfraccion(c, datos) {
 
 // ── En la ficha del conductor ────────────────────────────────────────────────
 async function infrEnFicha(c) {
-  const sec = document.getElementById('ficha-cond-inf-sec'), txt = document.getElementById('ficha-cond-infracciones');
+  const sec = document.getElementById('ficha-cond-inf-sec'), caja = document.getElementById('ficha-cond-infracciones'), cuenta = document.getElementById('ficha-cond-inf-n');
+  const aviso = t => { caja.innerHTML = `<span class="cond-hab-vacio">${t}</span>`; };
   const num = String(c.numUsuario);
   sec.style.display = puedeVerInfracciones() ? '' : 'none';
   if (!puedeVerInfracciones()) return;
-  txt.textContent = '…';
-  let res;
-  try { const f = await _infrPedir(num); res = f.length ? `${f.length === 1 ? '1 registrada' : f.length + ' registradas'} · la última, del ${lstFecha(f[0].fecha)}` : 'No tiene ninguna registrada.'; }
-  catch (e) { res = 'No se pudieron consultar.'; }
-  if (_condFicha && _condFicha.num === num) txt.textContent = res;
+  cuenta.textContent = '';
+  aviso('Buscando…');
+  let l;
+  try { l = await _infrPedir(num); } catch (e) { l = null; }
+  if (!_condFicha || _condFicha.num !== num) return;
+  if (!l) { aviso('No se pudieron consultar.'); return; }
+  if (!l.length) { aviso('No tiene ninguna registrada.'); return; }
+  cuenta.textContent = l.length;
+  // Las tres últimas; todas, en «Ver infracciones»
+  caja.innerHTML = l.slice(0, 3).map(f => `<div class="fc-inf"><b>${esc(f.motivo || 'Sin motivo indicado')}</b><em>${_infrEuros(f.importe)}</em>
+    <span>${[lstFecha(f.fecha) + (f.hora ? ' ' + lstHora(f.hora) : ''), esc(f.matricula)].filter(Boolean).join(' · ')}</span></div>`).join('')
+    + (l.length > 3 ? `<span class="cond-hab-vacio">y ${l.length - 3} más</span>` : '');
 }
 function verInfraccionesDesdeFicha() {
   const c = _condFichaConductor();

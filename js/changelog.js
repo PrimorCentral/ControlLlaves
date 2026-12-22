@@ -10,6 +10,24 @@
 // ---------------------------------------------------------------
 const CHANGELOG_FLOTA = [
   {
+    version: '3.17.0',
+    fecha: '2026-12-22',
+    cambios: [
+      { tipo: 'nuevo',   texto: 'Certificado de conductor: en Registros › Historial del cuadrante, en el menú de cada fila, imprime una hoja con quién llevaba un vehículo un día y de qué hora a qué hora, para cuando llega una multa. Al poner la hora de la multa, marca al chofer que lo tenía. Los responsables salen solo con su número' },
+      { tipo: 'nuevo',   texto: 'Infracciones: en Personal › Conductores se pueden registrar las infracciones de cada conductor, con fecha, hora, matrícula, expediente, motivo, lugar e importe. Desde cada una se puede sacar su certificado' },
+      { tipo: 'nuevo',   texto: 'Al sacar un certificado se pregunta si se quiere vincular la infracción al perfil del conductor' },
+      { tipo: 'nuevo',   texto: 'Tres permisos nuevos en Usuarios y permisos: "Certificado de conductor", "Ver infracciones" y "Registrar infracciones". De entrada solo los tienen los administradores' },
+      { tipo: 'nuevo',   texto: 'Una avería se puede pasar al taller, con su orden de traslado o sin ella, aunque el vehículo no esté bloqueado y siga circulando' },
+      { tipo: 'mejora', texto: 'Ficha del conductor con diseño nuevo: los datos a la izquierda, y a la derecha los vehículos habituales y las últimas infracciones' },
+      { tipo: 'mejora', texto: 'Los vehículos habituales de un conductor se añaden, se quitan o se pasan a suplente en una ventana desde su propia ficha. Al cerrarla se vuelve a la ficha' },
+      { tipo: 'mejora', texto: 'Los contadores de Incidencias activas, Vehículos, Conductores, Choferes habituales y Repostajes son ahora pestañas encima de la tabla, y al pulsarlas se filtra la lista' },
+      { tipo: 'mejora', texto: 'En Usuarios y permisos, consultar y añadir van por separado en vehículos, conductores, talleres, usuarios y tarjetas' },
+      { tipo: 'mejora', texto: 'Los iconos del menú y de la cabecera se ven en blanco, con más contraste' },
+      { tipo: 'correccion', texto: 'Eliminar un registro del historial del cuadrante borra solo esa fila. Antes se borraban también las de los demás choferes que habían llevado ese vehículo en el mismo turno' },
+      { tipo: 'correccion', texto: 'Al apuntar un repostaje, el kilometraje ya no se rechaza como no válido cuando el camión ha hecho más de 500 km desde el día anterior' }
+    ]
+  },
+  {
     version: '3.16.0',
     fecha: '2026-12-19',
     cambios: [

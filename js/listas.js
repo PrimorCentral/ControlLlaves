@@ -93,7 +93,7 @@ function listaFiltrar(id, valores) {
   listaBuscar(id);
 }
 
-/** Pestañas de encima de la tabla: [{ t, n, tipo }]. El número solo sale si hay alguno. */
+/** Pestañas de encima de la tabla: [{ t, n, tipo }]. El número solo sale si hay alguno; en las listas, además, después de buscar. */
 function lstPestanasHtml(pestanas, activa) {
   return pestanas.map((p, i) => `<button type="button" role="tab" data-pest="${i}" aria-selected="${i === activa}">${esc(p.t)}${p.n ? `<em class="${p.tipo || ''}">${p.n}</em>` : ''}</button>`).join('');
 }
@@ -102,7 +102,7 @@ function listaPestanas(id) {
   const d = LISTAS[id];
   if (!d || !d.tabs) return;
   const puesta = d.pestanas.findIndex((p, i) => i && Object.entries(p.filtro).every(([k, v]) => document.getElementById(k).value === v));
-  const html = lstPestanasHtml(d.pestanas.map(p => ({ ...p, n: p.n ? p.n() : 0 })), !d.buscado ? -1 : Math.max(0, puesta));
+  const html = lstPestanasHtml(d.pestanas.map(p => ({ ...p, n: d.buscado && p.n ? p.n() : 0 })), !d.buscado ? -1 : Math.max(0, puesta));
   if (d.tabsHtml === html) return;
   const foco = d.tabs.contains(document.activeElement) ? document.activeElement.dataset.pest : null;
   d.tabs.innerHTML = d.tabsHtml = html;

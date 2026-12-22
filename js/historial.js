@@ -360,18 +360,20 @@ async function eliminarHistorial(idx) {
     document.body.appendChild(ovBorrando);
 
     try {
-      // eliminarFila → borra la fila incluso si tiene reasignado = SI
+      // Solo esta fila: los demás choferes de ese turno no se tocan
       const resp = await fetch(API_URL, {
         method: 'POST', redirect: 'follow',
         headers: { 'Content-Type': 'text/plain' },
         body: JSON.stringify({
           accion: 'eliminarFila',
-          fila: { fecha: f.fecha, turno: f.turno, matricula: f.matricula }
+          fila: { id: f.id }
         })
       });
       const json = await resp.json();
       if (!json.ok) throw new Error(json.error || 'Error en Sheets');
 
+      // La de un chofer reasignado no es la que está en el cuadrante: ni él ni sus órdenes cambian
+      if (!f.reasignado) {
       // Actualizar memoria local si coincide con el cuadrante abierto
       const key = `${f.matricula}|${f.turno}|${f.fecha}`;
       if (datos[key]) {
@@ -394,10 +396,12 @@ async function eliminarHistorial(idx) {
         });
         await sincronizarOrdenesImpresas();
       } catch(e) { console.warn('No se pudo limpiar el log de órdenes:', e); }
+      }
 
-      historialCache.splice(idx, 1);
+      historialTodos = historialTodos.filter(x => x.id !== f.id);
+      historialCache = historialCache.filter(x => x.id !== f.id);
       renderHistorial();
-      registrarAccion('CUADRANTE', 'Eliminar fila del cuadrante', `${f.matricula} · ${f.fecha} · turno ${f.turno} · conductor: ${f.operario||'—'}`);
+      registrarAccion('CUADRANTE', 'Eliminar fila del cuadrante', `${f.matricula} · ${f.fecha} · turno ${f.turno} · conductor: ${f.operario||'—'} · ${lstHora(f.hora_entrega) || '—'} – ${lstHora(f.hora_devolucion) || '—'}`);
       mostrarToast('✓ Registro eliminado', 'success');
     } catch(e) {
       mostrarToast('Error al eliminar: ' + e.message, 'error');

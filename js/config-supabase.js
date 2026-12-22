@@ -296,10 +296,11 @@ async function manejarPeticionSupabase(urlStr, options) {
 
     case 'eliminarFila': {
       const f = params.fila || {};
-      // Borra TODAS las filas de esa fecha/turno/matrícula, incluidas las congeladas por reasignación
-      const { error } = await sb.from('registros').delete()
-        .eq('fecha', f.fecha).eq('turno', f.turno).eq('matricula', f.matricula);
+      // Borra solo esa fila, por su id: en un mismo turno puede haber varias (los choferes reasignados)
+      if (!f.id) return { ok: false, error: 'Falta el identificador del registro' };
+      const { data, error } = await sb.from('registros').delete().eq('id', f.id).select('id');
       if (error) return { ok: false, error: error.message };
+      if (!data || !data.length) return { ok: false, error: 'Ese registro ya no existe. Vuelve a buscar.' };
       return { ok: true };
     }
 

@@ -47,6 +47,8 @@ const CATALOGO_PERMISOS = [
   { grupo: 'Personal', items: [
     ['panel_conductores',  'Conductores',                 'Consultar y editar los conductores'],
     ['conductores_anadir', 'Añadir conductores',          'Dar de alta conductores nuevos (con «Conductores»)'],
+    ['infracciones_ver',    'Ver infracciones',         'Consultar las infracciones de cada conductor'],
+    ['infracciones_editar', 'Registrar infracciones',   'Registrarlas, corregirlas, eliminarlas y vincularlas al sacar un certificado'],
     ['panel_asignaciones', 'Choferes habituales y turnos', ''] ] },
   { grupo: 'Registros', items: [
     ['panel_historial',    'Historial, órdenes y reasignaciones', 'Historial del cuadrante, órdenes de trabajo impresas y reasignaciones: consultar y exportar'],
@@ -109,7 +111,7 @@ function puedeAbrirPanel() { return Object.values(PERMISOS_PESTANAS).some(p => t
 
 /** Esconde o enseña lo que toca según el usuario conectado. Se llama al entrar, al salir y si cambian sus permisos. */
 function aplicarPermisosUI() {
-  if (!usuarioActual) { listasReiniciar(); if (window.analisisRepostajesOlvidar) analisisRepostajesOlvidar(); if (window.analisisIncidenciasOlvidar) analisisIncidenciasOlvidar(); if (window.analisisFacturaOlvidar) analisisFacturaOlvidar(); }
+  if (!usuarioActual) { cerrarInfracciones(true); listasReiniciar(); if (window.analisisRepostajesOlvidar) analisisRepostajesOlvidar(); if (window.analisisIncidenciasOlvidar) analisisIncidenciasOlvidar(); if (window.analisisFacturaOlvidar) analisisFacturaOlvidar(); }
   PERMISOS_CLAVES.forEach(k => document.body.classList.toggle('sin-' + k, !!usuarioActual && !tienePermiso(k)));
   const btn = document.getElementById('btn-panel-admin');
   if (btn) btn.style.display = puedeAbrirPanel() ? 'block' : 'none';

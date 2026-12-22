@@ -57,6 +57,7 @@ listaDefinir('conductores', {
     { txt: 'Abrir la ficha', hacer: () => abrirFichaConductor(CONDUCTORES.indexOf(c)) },
     ...[1, 2, 0].filter(t => t !== (c.turno || 0)).map(t => ({ txt: t ? `Poner en Turno ${t}` : 'Quitar el turno', hacer: () => cambiarTurnoConductor(CONDUCTORES.indexOf(c), t) })),
     tienePermiso('panel_asignaciones') && { txt: 'Ver de qué vehículos es habitual', hacer: () => asigVerConductor(c) },
+    puedeVerInfracciones() && { txt: 'Infracciones', ico: 'lista', hacer: () => abrirInfracciones(c) },
     { txt: 'Eliminar el conductor', peligro: 1, hacer: () => eliminarConductorAdmin(CONDUCTORES.indexOf(c)) }
   ]
 });
@@ -84,6 +85,7 @@ function abrirFichaConductor(idx) {
   document.getElementById('ficha-cond-in-nave').value      = c.nave || '';
   _condPintarTurno();
   _condPintarHabituales(c);
+  infrEnFicha(c);   // js/infracciones.js
 
   const guardar = document.getElementById('ficha-cond-guardar');
   guardar.disabled = false;
@@ -625,7 +627,7 @@ function eliminarConductorAdmin(idx) {
     <div style="background:white;border-radius:14px;padding:26px 26px 20px;width:360px;box-shadow:0 24px 64px rgba(0,0,0,0.35);font-family:Barlow,sans-serif;">
       <div style="font-size:22px;margin-bottom:10px">🗑️</div>
       <div style="font-size:14px;font-weight:900;color:#1a1a2e;margin-bottom:6px">¿Eliminar conductor?</div>
-      <div style="font-size:12px;color:#556;margin-bottom:18px"><strong>${esc(c.nombre)}</strong> · DNI ${esc(c.dni)}</div>
+      <div style="font-size:12px;color:#556;margin-bottom:18px"><strong>${esc(c.nombre)}</strong> · DNI ${esc(c.dni)}<br>Se borrarán también las infracciones que tenga registradas.</div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
         <button id="del-cond-cancel" style="padding:8px 16px;background:#f4f5f8;color:#556;border:none;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:700;cursor:pointer">Cancelar</button>
         <button id="del-cond-confirm" style="padding:8px 16px;background:#e84545;color:white;border:none;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:800;cursor:pointer">Sí, eliminar</button>

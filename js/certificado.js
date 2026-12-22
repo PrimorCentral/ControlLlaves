@@ -109,7 +109,11 @@ async function abrirCertificado(f) {
     const frame = document.createElement('iframe');   // oculto, como la Orden de Trabajo
     frame.id = 'print-certificado-frame';
     frame.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:none;visibility:hidden;';
-    frame.onload = () => { frame.contentWindow.focus(); frame.contentWindow.print(); };
+    frame.onload = () => {
+      frame.contentWindow.focus(); frame.contentWindow.print();
+      // Al cerrar la ventana de imprimir (js/infracciones.js)
+      setTimeout(() => preguntarVincularInfraccion(_certConductor(u), { fecha, hora, matricula: f.matricula, expediente: exp, lugar }), 300);
+    };
     frame.srcdoc = certificadoHtml({ f, v, fecha, u, empKey, hora, exp, lugar, numeros });
     document.body.appendChild(frame);
   };

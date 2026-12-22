@@ -1,0 +1,11 @@
+/* FLOTA PRIMOR · css/infracciones.css — Infracciones de un conductor (js/infracciones.js). La base es la de las fichas (css/admin-panel.css) y las listas */
+#modal-infracciones { z-index: 4000; }
+#modal-infraccion { z-index: 4100; }
+.infr-ficha.det-ficha { max-width: min(1240px, calc(100vw - 48px)); min-height: min(420px, calc(100vh - 48px)); font-family: 'Barlow', sans-serif; }
+.infr-ficha .det-tabla tbody tr td { height: 40px; }
+.infr-ficha .det-tabla td.lst-texto { min-width: 130px; }
+.infr-anadir { height: 38px; padding: 0 16px; border: none; border-radius: 9px; background: #e84545; color: #fff; font: 800 13.5px 'Barlow', sans-serif; white-space: nowrap; cursor: pointer; }
+.infr-anadir:hover { background: #d33a3a; }
+.infr-anadir:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#modal-infraccion .cond-ficha { font-family: 'Barlow', sans-serif; }
+@media (max-width: 768px) { .infr-ficha.det-ficha { max-width: none; } .infr-anadir { order: 5; width: 100%; height: 44px; } }

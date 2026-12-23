@@ -98,6 +98,7 @@
       ['Incidencia', tipo],
       ['Descripción', f => esc(f.descripcion || '—') + (fotos(f) ? ` <button type="button" class="inc-fotos" data-fotos title="Ver las fotos">📷 ${fotos(f)}</button>` : ''), 'lst-largo inc-desc'],
       !res && ['Taller', f => { const av = _vista.averias[f.id]; return av && av.estado === 'en_taller' ? esc(av.taller || 'Sin indicar') : ''; }, 'lst-nom'],
+      !res && ['En taller desde', f => esc(mantEnTallerDesde(_vista.averias[f.id]))],   // js/mantenimiento.js
       ['Registrada por', f => esc(f.responsable || '—'), 'lst-nom'],
       !res && ['Estado', f => enTaller(f) ? lstPunto('aviso', 'En reparación') : lstPunto('mal', 'Sin gestionar')],
       res && ['Resuelta', f => {

@@ -1062,12 +1062,20 @@ const MANT_TIPOS_INCID = {
   otro:      { emoji: '📝', txt: 'Otro' }
 };
 
-/** Averías enlazadas a esas incidencias: { incidencia_id: { id, estado } } */
+/** «21/12 · 2 días»: desde cuándo está en el taller (la fecha la pone Supabase sola). '' si no está o no consta. */
+function mantEnTallerDesde(a) {
+  const f = a && a.estado === 'en_taller' ? String(a.fecha_taller || '').substring(0, 10) : '';
+  if (!f) return '';
+  const d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(f + 'T00:00:00')) / 864e5);
+  return `${f.slice(8)}/${f.slice(5, 7)} · ${d <= 0 ? 'hoy' : d === 1 ? '1 día' : d + ' días'}`;
+}
+
+/** Averías enlazadas a esas incidencias: { incidencia_id: { id, estado, taller, fecha_taller } } */
 async function mantAveriasPorIncidencia(ids) {
   const res = {};
   ids = (ids || []).filter(Boolean);
   if (!ids.length) return res;
-  const { data, error } = await sb.from('averias').select('id, incidencia_id, estado, taller').in('incidencia_id', ids);
+  const { data, error } = await sb.from('averias').select('id, incidencia_id, estado, taller, fecha_taller').in('incidencia_id', ids);
   if (!error) (data || []).forEach(a => { res[a.incidencia_id] = a; });
   return res;
 }

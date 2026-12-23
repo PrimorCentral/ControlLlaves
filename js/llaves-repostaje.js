@@ -781,7 +781,7 @@ function imprimirIncidenciasActivas() {
           <td>${esc((v && _registroGrupoActual(f.matricula)) || '—')}</td><td>${esc(_incidPropiedad(v) || '—')}</td>
           <td><strong>${fmt(f.fecha)}</strong>${isNaN(dias) ? '' : `<small>${dias <= 0 ? 'Hoy' : `Hace ${dias} día${dias === 1 ? '' : 's'}`}</small>`}</td>
           <td>${esc(tipo)}</td><td>${esc(f.descripcion || '—')}</td>
-          ${taller ? `<td><strong>${esc(incidPendModalAverias[f.id].taller || 'Sin indicar')}</strong></td>` : ''}<td>${esc(f.responsable || '—')}</td></tr>`;
+          ${taller ? `<td><strong>${esc(incidPendModalAverias[f.id].taller || 'Sin indicar')}</strong><small>${mantEnTallerDesde(incidPendModalAverias[f.id]).replace(/^(?=.)/, 'Desde el ')}</small></td>` : ''}<td>${esc(f.responsable || '—')}</td></tr>`;
       }).join('')}</tbody></table>`}</section>`;
   };
   const val = id => ((document.getElementById(id) || {}).value || '').trim();

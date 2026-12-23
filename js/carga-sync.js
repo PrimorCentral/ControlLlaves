@@ -52,6 +52,7 @@ async function cargarCuadrante() {
     // Choferes habituales + rotación de turnos: tampoco bloquean el arranque
     if (typeof cargarHabituales === 'function') cargarHabituales();
     cargarSociedades();   // js/sociedades.js
+    cargarPuntuales();    // js/chofer-puntual.js
     const [flotaOk, conductoresOk, json, jsonIncid, jsonReasig] = await Promise.all([
       cargarFlotaDesdeSheets(false),
       cargarConductoresDesdeSheets(false),

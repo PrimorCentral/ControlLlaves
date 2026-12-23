@@ -12,6 +12,7 @@
 const CATALOGO_PERMISOS = [
   { grupo: 'Cuadrante', items: [
     ['asignar',            'Asignar vehículos',        'Poner chofer a un vehículo y entregar las llaves'],
+    ['chofer_puntual',     'Chofer puntual',           'Asignar a alguien que no está en Conductores, con su DNI (con «Asignar vehículos»)'],
     ['recibir',            'Recibir llaves',           'Registrar la devolución de las llaves'],
     ['reasignar',          'Reasignar',                'Cambiar el chofer de un vehículo ya asignado'],
     ['corregir',           'Corregir una asignación',  'Cambiar el chofer en los 10 minutos siguientes, si fue un error'],
@@ -147,6 +148,7 @@ function avisoSinPermiso() { mostrarToast('No tienes permiso para hacer esto. P�
 (function protegerFunciones() {
   const reglas = {
     asignar:            ['_procesarSeleccionOperario', '_continuarProcesoAsignacion', '_abrirConfirmarAsignacion'],
+    chofer_puntual:     ['abrirChoferPuntual'],
     recibir:            ['pedirConfirmacionRecibirLlave', 'confirmarRecibirLlave', 'abrirModalRecibirLlaves', 'reabrirModalDevolPendientes'],
     imprimir_cuadrante: ['imprimirCuadrante'],
     gasoil_entregar:    ['abrirModalRepostaje', 'abrirModalRepostajeConMat', 'enviarRegistroRepostaje'],

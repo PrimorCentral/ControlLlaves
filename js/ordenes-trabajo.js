@@ -398,7 +398,7 @@ function imprimirOrden(matricula, operario, emp, rutas) {
   // rutas puede ser un array (nueva llamada multi-ruta) o un objeto único (compatibilidad)
   if (!Array.isArray(rutas)) rutas = [rutas];
 
-  const conductor = CONDUCTORES.find(c => c.nombre.trim().toUpperCase() === operario.trim().toUpperCase());
+  const conductor = choferDatos(operario);   // también los puntuales (js/chofer-puntual.js)
   const sello     = SELLOS[_ordenEmpresaKey];
   const fechaFmt  = fechaActual.split('-').reverse().join('/');
 
@@ -435,7 +435,7 @@ function imprimirOrden(matricula, operario, emp, rutas) {
             <div class="cond-campo"><div class="cond-label">DNI / NIE</div><div class="cond-val">${conductor ? conductor.dni : '—'}</div></div>
             <div class="cond-campo"><div class="cond-label">Matrícula vehículo</div><div class="cond-val">${matricula}</div></div>
             <div class="cond-campo"><div class="cond-label">Ruta</div><div class="cond-val">${ruta.origen} → ${ruta.destino}</div></div>
-            <div class="cond-campo"><div class="cond-label">Nº Usuario</div><div class="cond-val">${conductor ? conductor.numUsuario : '—'}</div></div>
+            <div class="cond-campo"><div class="cond-label">Nº Usuario</div><div class="cond-val">${(conductor && conductor.numUsuario) || '—'}</div></div>
             <div class="cond-campo"><div class="cond-label">Turno</div><div class="cond-val">${turnoActual === 'MANANA' ? 'MAÑANA' : turnoActual}</div></div>
           </div>
         </div>

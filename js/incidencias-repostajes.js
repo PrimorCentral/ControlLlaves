@@ -806,7 +806,7 @@ function filtrarChoferManual() {
   const valorOculto = document.getElementById('manual-chofer-valor');
   if (valorOculto && valorOculto.value !== input.value) valorOculto.value = '';
 
-  const visibles = CONDUCTORES.filter(c =>
+  const visibles = CONDUCTORES.concat(PUNTUALES).filter(c =>
     !filtro ||
     (c.nombre||'').toUpperCase().includes(filtro) ||
     (c.dni||'').toUpperCase().includes(filtro) ||

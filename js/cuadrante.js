@@ -112,6 +112,10 @@ function _renderDd(input, query) {
     (c.dni || '').toUpperCase().includes(q) ||
     String(c.numUsuario || '').includes(q)
   );
+  // Los puntuales de otros días (js/chofer-puntual.js), solo en el cuadrante y al escribir
+  const enCuadrante = !input._alElegir;
+  if (enCuadrante) _ddResultados = [...puntualesBuscar(q), ..._ddResultados];
+  document.getElementById('dd-chofer-puntual').hidden = !enCuadrante || !tienePermiso('chofer_puntual');
   if (habituales.size) {
     _ddResultados = [..._ddResultados.filter(esHab), ..._ddResultados.filter(esSup), ..._ddResultados.filter(c => !tipoHab(c))];
   }
@@ -134,10 +138,10 @@ function _renderDd(input, query) {
   } else {
     list.innerHTML = _ddResultados.map((c, idx) => `
       <div class="operario-dropdown-item${esHab(c) ? ' habitual' : ''}${esSup(c) ? ' suplente' : ''}" data-idx="${idx}">
-        <div class="operario-item-nombre">${esHab(c) ? '<span class="estrella-hab">★</span> ' : ''}${esSup(c) ? '<span class="estrella-hab vacia">★</span> ' : ''}${highlight(c.nombre, query)}${esHab(c) ? '<span class="tag-habitual">Habitual</span>' : ''}${esSup(c) ? '<span class="tag-habitual sup">Suplente</span>' : ''}</div>
+        <div class="operario-item-nombre">${esHab(c) ? '<span class="estrella-hab">★</span> ' : ''}${esSup(c) ? '<span class="estrella-hab vacia">★</span> ' : ''}${highlight(c.nombre, query)}${esHab(c) ? '<span class="tag-habitual">Habitual</span>' : ''}${esSup(c) ? '<span class="tag-habitual sup">Suplente</span>' : ''}${c.puntual ? '<span class="tag-puntual">Puntual</span>' : ''}</div>
         <div class="operario-item-meta">
           DNI: ${highlight(c.dni || '—', query)} &nbsp;·&nbsp;
-          Nº ${highlight(String(c.numUsuario || '—'), query)}
+          ${c.puntual ? 'Vino otro día' : 'Nº ' + highlight(String(c.numUsuario || '—'), query)}
           ${c.sociedad ? ' &nbsp;·&nbsp; ' + esc(c.sociedad) : ''}
           ${(() => { const otra = tipoHab(c) ? _matriculaYaAsignada(c.nombre, _ddMat) : null;
                      return otra ? ` &nbsp;·&nbsp; <span class="operario-item-ocupado">ya en ${esc(otra)}</span>` : ''; })()}
@@ -856,13 +860,13 @@ function renderTabla() {
         </div></td>`;
       } else if (cuadranteBloqueado) {
         html += `<td><div class="operario-locked" style="opacity:0.6">
-          <span class="operario-locked-name">${asignado ? esc(d.operario) : '<span style="color:#aaa">—</span>'}</span>
+          <span class="operario-locked-name">${asignado ? esc(d.operario) + puntualEtiqueta(d.operario) : '<span style="color:#aaa">—</span>'}</span>
           <span title="Cuadrante bloqueado" style="font-size:13px;color:#aaa">🔒</span>
         </div></td>`;
       } else if (asignado) {
         // Asignado y editable: botón de reasignar con confirmación
         html += `<td><div class="operario-locked">
-          <span class="operario-locked-name" title="${esc(d.operario)}">${esc(d.operario)}</span>
+          <span class="operario-locked-name" title="${esc(d.operario)}">${esc(d.operario)}${puntualEtiqueta(d.operario)}</span>
           <button class="btn-unlock" title="Re-asignar a otro conductor"
             onclick="pedirReasignacion('${esc(v.matricula)}')">⏏️</button>
         </div></td>`;

@@ -1,0 +1,12 @@
+/* FLOTA PRIMOR · css/chofer-puntual.css — Chofer puntual (js/chofer-puntual.js). La ventana es la de css/talleres.css. */
+#modal-puntual { z-index: 5000; padding: 16px; box-sizing: border-box; }
+#modal-puntual .tras-box { max-width: 480px; }
+#modal-puntual select { width: 100%; height: 44px; box-sizing: border-box; border: 1.5px solid #c3c9d4; border-radius: 10px; padding: 0 12px; font: 700 14px 'Barlow', sans-serif; color: #1a1a2e; background: #fff; outline: none; }
+#modal-puntual select:focus { border-color: #1a1a2e; box-shadow: 0 0 0 3px rgba(26,26,46,.12); }
+.punt-otro { display: flex; align-items: center; gap: 8px; margin-top: 9px; font-size: 13px; font-weight: 600; color: #4a5366; cursor: pointer; }
+.punt-otro input { width: 16px; height: 16px; margin: 0; accent-color: #e84545; }
+#dd-chofer-puntual { flex-shrink: 0; border: none; border-top: 1px solid #dde1e8; background: #f4f5f8; padding: 9px 12px; text-align: left; font: 800 12px 'Barlow', sans-serif; color: #1d3fa8; cursor: pointer; }
+#dd-chofer-puntual:hover { background: #e8ecf5; }
+#dd-chofer-puntual[hidden] { display: none; }
+.tag-puntual { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: #e6ecfb; color: #1d3fa8; font-size: 9px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; vertical-align: 1px; }
+@media (max-width: 768px) { #dd-chofer-puntual { padding: 13px 12px; font-size: 13px; } }

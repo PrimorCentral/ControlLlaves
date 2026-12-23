@@ -17,7 +17,7 @@ function _certCubre(u, hora) {
   const h = _certMin(hora), a = _certMin(u.hora_entrega), b = _certOtroDia(u) ? null : _certMin(u.hora_devolucion);
   return h !== null && a !== null && h >= a && (b === null || h <= b);
 }
-const _certConductor = u => CONDUCTORES.find(c => _lstNorm(c.nombre).trim() === _lstNorm(u.operario).trim()) || {};
+const _certConductor = u => choferDatos(u.operario) || {};   // también los puntuales (js/chofer-puntual.js)
 let _certAbriendo = false;
 
 /** f: la fila del historial. infr: si se saca desde una infracción ya registrada (js/infracciones.js), sus datos van puestos. */
@@ -29,7 +29,7 @@ async function abrirCertificado(f, infr) {
   try {
     const pedir = async q => { const j = await (await fetch(`${API_URL}?${q}`, { redirect: 'follow' })).json(); if (!j.ok) throw new Error(j.error); return j; };
     const [h, r] = await Promise.all([
-      pedir(`accion=historial&desde=${fecha}&hasta=${fecha}&turno=&matricula=${encodeURIComponent(f.matricula)}`), pedir('accion=cargarResponsables')]);
+      pedir(`accion=historial&desde=${fecha}&hasta=${fecha}&turno=&matricula=${encodeURIComponent(f.matricula)}`), pedir('accion=cargarResponsables'), cargarPuntuales()]);
     usos = h.filas.filter(u => String(u.operario || '').trim() && u.hora_entrega).sort((a, b) => _certMin(a.hora_entrega) - _certMin(b.hora_entrega));
     numeros = new Map(r.responsables.map(x => [_lstNorm(x.nombre).trim(), x.numUsuario]));
   } catch (e) {

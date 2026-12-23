@@ -27,7 +27,7 @@
 
   const matricula = { t: 'Matrícula', v: f => f.matricula, link: f => irAVehiculo(f.matricula) };
   const persona = (t, c) => ({ t, v: f => f[c], cls: 'lst-nom', tit: 1 });
-  const chofer = (t, c) => ({ ...persona(t, c), link: f => irAConductor(f[c]) });
+  const chofer = (t, c) => ({ ...persona(t, c), h: f => esc(f[c]) + puntualEtiqueta(f[c]), link: f => irAConductor(f[c]) || irAPuntual(f[c]) });
 
   listaDefinir('historial', {
     cols: [

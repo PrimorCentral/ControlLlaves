@@ -1361,7 +1361,7 @@
       <!-- Sección: Antes de repostar -->
       <div style="background:#fffbeb;border:1px solid #fde8a0;border-left:4px solid #e8a23d;padding:14px 16px;border-radius:0 10px 10px 0;margin-bottom:20px;">
         <div style="font-size:10px;font-weight:800;color:#b07a10;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:14px;">⛽ Depósitos antes de repostar</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;">
 
           <!-- GASOIL: medidor semicircular tipo velocímetro (igual al PDF) -->
           <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
@@ -1459,7 +1459,7 @@
                 <div style="font-size:9px;color:#1d4ed8;font-weight:700;margin-top:2px;">Pulsa para marcar nivel</div>
               </div>
             </div>
-            <div id="wrap-sin-adblue" style="display:none;width:100%;background:#f1f5f9;border:1.5px dashed #94a3b8;border-radius:12px;padding:14px 10px;text-align:center;">
+            <div id="wrap-sin-adblue" style="display:none;width:100%;flex:1;flex-direction:column;justify-content:center;box-sizing:border-box;background:#f1f5f9;border:1.5px dashed #94a3b8;border-radius:12px;padding:14px 10px;text-align:center;">
               <div style="font-size:18px;margin-bottom:4px;">🚫</div>
               <div style="font-size:11px;font-weight:800;color:#64748b;letter-spacing:0.5px;">Sin depósito AdBlue</div>
             </div>
@@ -1825,12 +1825,17 @@
     <div style="padding:16px 26px 22px;">
       <div style="background:#fffbeb;border:1px solid #fde8a0;border-left:4px solid #e8a23d;padding:14px 16px;border-radius:0 10px 10px 0;">
         <div style="font-size:10px;font-weight:800;color:#b07a10;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:14px;">⛽ Depósitos después de repostar</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;">
+        <div id="devdir-modo" role="group" aria-label="Qué se ha echado">
+          <button type="button" data-modo="AMBOS" onclick="devdirElegirModo('AMBOS')">⛽ Gasoil y AdBlue</button>
+          <button type="button" data-modo="GASOIL" onclick="devdirElegirModo('GASOIL')">⛽ Solo gasoil</button>
+          <button type="button" data-modo="ADBLUE" onclick="devdirElegirModo('ADBLUE')">🧪 Solo AdBlue</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;">
 
           <!-- GASOIL después: velocímetro -->
           <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
             <label style="font-size:10px;font-weight:700;color:#92600a;letter-spacing:1px;text-transform:uppercase;align-self:flex-start;">Gasoil</label>
-            <div style="background:white;border:1.5px solid #fde68a;border-radius:12px;padding:10px 10px 6px;width:100%;display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:border-color .2s,box-shadow .2s;"
+            <div id="wrap-dev-gasoil-gauge" style="background:white;border:1.5px solid #fde68a;border-radius:12px;padding:10px 10px 6px;width:100%;display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:border-color .2s,box-shadow .2s;"
                  onclick="abrirSelectorDevGasoil(event)"
                  onmouseover="this.style.borderColor='#e8a23d';this.style.boxShadow='0 0 0 3px rgba(232,162,61,0.12)'"
                  onmouseout="this.style.borderColor='#fde68a';this.style.boxShadow='none'"
@@ -1867,6 +1872,10 @@
                 <text id="pct-dev-gasoil" x="60" y="52" text-anchor="middle" font-size="11" fill="#92600a" font-family="Barlow,sans-serif" font-weight="900">—</text>
               </svg>
               <div style="font-size:9px;color:#b07a10;font-weight:700;margin-top:2px;">Pulsa para marcar nivel</div>
+            </div>
+            <div id="wrap-dev-no-gasoil" style="display:none;width:100%;flex:1;flex-direction:column;justify-content:center;box-sizing:border-box;background:#f1f5f9;border:1.5px dashed #94a3b8;border-radius:12px;padding:14px 10px;text-align:center;">
+              <div style="font-size:13px;font-weight:800;color:#475569;">No se ha echado</div>
+              <div id="dev-no-gasoil-nivel" style="font-size:12px;font-weight:700;color:#64748b;margin-top:4px;"></div>
             </div>
             <div id="dropdown-dev-gasoil" style="display:none;position:fixed;z-index:9999;background:white;border:1.5px solid #fde68a;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.15);padding:6px 0;min-width:145px;">
               <div style="padding:5px 12px 4px;font-size:9px;font-weight:800;color:#b07a10;letter-spacing:1px;border-bottom:1px solid #fde68a;margin-bottom:3px;">NIVEL GASOIL</div>
@@ -1914,9 +1923,13 @@
                 <div style="font-size:9px;color:#1d4ed8;font-weight:700;margin-top:2px;">Pulsa para marcar nivel</div>
               </div>
             </div>
-            <div id="wrap-dev-sin-adblue" style="display:none;width:100%;background:#f1f5f9;border:1.5px dashed #94a3b8;border-radius:12px;padding:14px 10px;text-align:center;">
+            <div id="wrap-dev-sin-adblue" style="display:none;width:100%;flex:1;flex-direction:column;justify-content:center;box-sizing:border-box;background:#f1f5f9;border:1.5px dashed #94a3b8;border-radius:12px;padding:14px 10px;text-align:center;">
               <div style="font-size:18px;margin-bottom:4px;">🚫</div>
               <div style="font-size:11px;font-weight:800;color:#64748b;letter-spacing:0.5px;">Sin depósito AdBlue</div>
+            </div>
+            <div id="wrap-dev-no-adblue" style="display:none;width:100%;flex:1;flex-direction:column;justify-content:center;box-sizing:border-box;background:#f1f5f9;border:1.5px dashed #94a3b8;border-radius:12px;padding:14px 10px;text-align:center;">
+              <div style="font-size:13px;font-weight:800;color:#475569;">No se ha echado</div>
+              <div id="dev-no-adblue-nivel" style="font-size:12px;font-weight:700;color:#64748b;margin-top:4px;"></div>
             </div>
             <div id="dropdown-dev-adblue" style="display:none;position:fixed;z-index:9999;background:white;border:1.5px solid #bfdbfe;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.15);padding:6px 0;min-width:145px;">
               <div style="padding:5px 12px 4px;font-size:9px;font-weight:800;color:#1d4ed8;letter-spacing:1px;border-bottom:1px solid #bfdbfe;margin-bottom:3px;">NIVEL ADBLUE</div>

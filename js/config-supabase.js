@@ -869,7 +869,8 @@ async function manejarPeticionSupabase(urlStr, options) {
         ticket_ref:      r.ticket_ref || '',
         ticket_importe:  (r.ticket_importe !== undefined && r.ticket_importe !== '') ? r.ticket_importe : null,
         resp_recibe:     r.resp_recibe || '',
-        estado:          'COMPLETADO'
+        estado:          'COMPLETADO',
+        ...(r.repostado ? { repostado: r.repostado } : {})   // qué se echó: AMBOS, GASOIL o ADBLUE
       };
       // Devolución sin repostar: se guarda como completada pero marcada, con su motivo
       if (r.sin_repostar) {

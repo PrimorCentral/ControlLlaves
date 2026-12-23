@@ -89,7 +89,7 @@
 
   // «N/A» en AdBlue es que el vehículo no lleva
   const nivel = v => v === 'N/A' ? 'No lleva' : v === '' || v == null ? '' : v + '%';
-  const niveles = c => f => { const a = nivel(f[c + '_antes']), d = resuelta(f) ? nivel(f[c + '_despues']) : ''; return a === 'No lleva' ? a : [a, d].filter(Boolean).join(' → '); };
+  const niveles = c => f => { const a = nivel(f[c + '_antes']), d = resuelta(f) ? nivel(f[c + '_despues']) : ''; if (a !== 'No lleva' && resuelta(f) && f.repostado && f.repostado !== 'AMBOS' && f.repostado !== c.toUpperCase()) return ['No se echó', a].filter(Boolean).join(' · '); return a === 'No lleva' ? a : [a, d].filter(Boolean).join(' → '); };
   const cuantos = f => () => repostajesTodos.filter(f).length;   // de lo buscado, sea cual sea la pestaña
   listaDefinir('repostajes', {
     pestanaSuma: true,

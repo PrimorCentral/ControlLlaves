@@ -1,3 +1,9 @@
 /* FLOTA PRIMOR · css/tarjetas.css — Tarjetas gasoil (js/tarjetas.js). La lista es de css/listas.css. */
 .usu-ops.tarj-ops { grid-template-columns: repeat(5, 1fr); }
 @media (max-width: 600px) { .usu-ops.tarj-ops { grid-template-columns: 1fr 1fr; } }
+/* Devolver la tarjeta: qué se ha echado (js/llaves-repostaje.js) */
+#devdir-modo { display: flex; gap: 7px; margin-bottom: 12px; }
+#devdir-modo button { flex: 1; min-width: 0; padding: 10px 6px; border: 1.5px solid #dde1e8; border-radius: 9px; background: #fff; color: #445; font: 800 12.5px 'Barlow', sans-serif; cursor: pointer; }
+#devdir-modo button:hover { border-color: #8790a3; }
+#devdir-modo button[aria-pressed=true] { background: #1a1a2e; border-color: #1a1a2e; color: #fff; }
+#devdir-modo button:focus-visible { outline: 2px solid #e84545; outline-offset: 2px; }

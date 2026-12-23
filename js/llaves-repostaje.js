@@ -251,7 +251,7 @@ function toggleSinAdblue(sinAdblue) {
   const dd = document.getElementById('dropdown-adblue');
   if (sinAdblue) {
     gauge.style.display = 'none';
-    badge.style.display = 'block';
+    badge.style.display = 'flex';
     dd.style.display = 'none';
     hidden.value = 'N/A';
   } else {
@@ -1070,6 +1070,26 @@ async function confirmarResolverModal(idx, resolucion) {
 
 // ── Devolución directa desde badge del cuadrante ────────────────────────────
 let _devDirRepostaje = null; // repostaje activo para devolución directa
+let _devDirModo = 'GASOIL';  // qué se ha echado: AMBOS, GASOIL o ADBLUE
+
+/** Lo que no se ha echado no se marca: se guarda con el nivel que tenía al entregar la tarjeta. */
+function devdirElegirModo(modo) {
+  const repo = _devDirRepostaje;
+  if (!repo) return;
+  const sinDeposito = repo.adblue_antes === 'N/A';
+  _devDirModo = sinDeposito ? 'GASOIL' : modo;
+  const ver = (id, si) => { document.getElementById(id).style.display = si ? 'flex' : 'none'; };
+  ver('devdir-modo', !sinDeposito);
+  ver('wrap-dev-sin-adblue', sinDeposito);
+  document.querySelectorAll('#devdir-modo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === _devDirModo));
+  [['gasoil', 'ADBLUE'], ['adblue', 'GASOIL']].forEach(([c, noSeEcha]) => {
+    const no = _devDirModo === noSeEcha, antes = parseFloat(repo[c + '_antes']);
+    ver(`wrap-dev-no-${c}`, no && !(c === 'adblue' && sinDeposito));
+    ver(`wrap-dev-${c}-gauge`, !no);
+    document.getElementById(`dropdown-dev-${c}`).style.display = 'none';
+    document.getElementById(`dev-no-${c}-nivel`).textContent = isNaN(antes) ? '' : `Sigue al ${antes}%`;
+  });
+}
 
 // ── Selectores DEVOLUCIÓN: Gasoil ────────────────────────────────────────────
 function abrirSelectorDevGasoil(event) {
@@ -1185,13 +1205,7 @@ function abrirDevolucionDirecta(repo) {
   const dpctA  = document.getElementById('pct-dev-adblue');
   if (dfillA) dfillA.setAttribute('width','0');
   if (dpctA)  dpctA.textContent = '—';
-  // Ocultar gauge AdBlue si el vehículo no tiene depósito
-  const wrapDevAdblue = document.getElementById('wrap-dev-adblue-gauge');
-  const badgeDevAdblue = document.getElementById('wrap-dev-sin-adblue');
-  const sinAdblue = repo.adblue_antes === 'N/A';
-  if (wrapDevAdblue) wrapDevAdblue.style.display = sinAdblue ? 'none' : 'block';
-  if (badgeDevAdblue) badgeDevAdblue.style.display = sinAdblue ? 'block' : 'none';
-  document.getElementById('devdir-adblue').value = sinAdblue ? 'N/A' : '';
+  devdirElegirModo('GASOIL');   // lo más habitual
   const btn = document.getElementById('btn-devdir-confirmar');
   if (btn) { btn.disabled = false; btn.textContent = '✓ Confirmar devolución'; }
   document.getElementById('modal-devolucion-directa').classList.add('open');
@@ -1204,7 +1218,7 @@ function cerrarDevolucionDirecta() {
 }
 
 // Muestra un modal de aviso/confirmación cuando el nivel "después" es menor que el "antes"
-// Gasoil: avisa si no sube. AdBlue: solo si baja (si queda igual es que solo se echó gasoil)
+// (o igual). Lo que no se ha echado llega como NaN y no se mira
 // Devuelve una Promise<boolean> -> true si el usuario quiere continuar igualmente
 function preguntarNivelMenorQueAntes({ gasoilAntes, gasoilDespues, adblueAntes, adblueDespues }) {
   return new Promise((resolve) => {
@@ -1217,7 +1231,7 @@ function preguntarNivelMenorQueAntes({ gasoilAntes, gasoilDespues, adblueAntes, 
         <span>⛽ Gasoil</span><span>${gasoilAntes}% → ${gasoilDespues}%</span>
       </div>`);
     }
-    if (!isNaN(adblueAntes) && !isNaN(adblueDespues) && adblueDespues < adblueAntes) {
+    if (!isNaN(adblueAntes) && !isNaN(adblueDespues) && adblueDespues <= adblueAntes) {
       filas.push(`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;color:#1d4ed8;">
         <span>🧪 AdBlue</span><span>${adblueAntes}% → ${adblueDespues}%</span>
       </div>`);
@@ -1279,13 +1293,15 @@ async function confirmarDevolucionDirecta() {
   if (!usuarioActual || !_devDirRepostaje) return;
   const repo = _devDirRepostaje;
 
-  const gasoilDespues = document.getElementById('devdir-gasoil').value;
-  const adblueDespues = document.getElementById('devdir-adblue').value;
+  const modo = _devDirModo, conGasoil = modo !== 'ADBLUE', conAdblue = modo !== 'GASOIL';
+  const nivelAntes = v => v === undefined || v === null ? '' : String(v);
+  const gasoilDespues = conGasoil ? document.getElementById('devdir-gasoil').value : nivelAntes(repo.gasoil_antes);
+  const adblueDespues = conAdblue ? document.getElementById('devdir-adblue').value : nivelAntes(repo.adblue_antes);
   const ticketRef     = document.getElementById('devdir-ticket-ref').value.trim();
   const ticketImporte = document.getElementById('devdir-ticket-importe').value;
 
-  if (gasoilDespues === '' || adblueDespues === '') {
-    mostrarToast('Indica los depósitos después de repostar', 'error');
+  if ((conGasoil && gasoilDespues === '') || (conAdblue && adblueDespues === '')) {
+    mostrarToast(modo === 'AMBOS' ? 'Indica los depósitos después de repostar' : `Marca el nivel de ${conGasoil ? 'gasoil' : 'AdBlue'} después de repostar`, 'error');
     return;
   }
 
@@ -1300,14 +1316,14 @@ async function confirmarDevolucionDirecta() {
     return;
   }
 
-  // Aviso si el nivel indicado es menor al registrado al entregar la tarjeta
-  const gAntesNum = parseFloat(repo.gasoil_antes);
-  const aAntesNum = parseFloat(repo.adblue_antes);
+  // Aviso si lo que se ha echado no sube respecto a cuando se entregó la tarjeta
+  const gAntesNum = conGasoil ? parseFloat(repo.gasoil_antes) : NaN;
+  const aAntesNum = conAdblue ? parseFloat(repo.adblue_antes) : NaN;
   const gDespuesNum = parseFloat(gasoilDespues);
   const aDespuesNum = parseFloat(adblueDespues);
   const hayNivelMenor =
     (!isNaN(gAntesNum) && !isNaN(gDespuesNum) && gDespuesNum <= gAntesNum) ||
-    (!isNaN(aAntesNum) && !isNaN(aDespuesNum) && aDespuesNum < aAntesNum);
+    (!isNaN(aAntesNum) && !isNaN(aDespuesNum) && aDespuesNum <= aAntesNum);
   if (hayNivelMenor) {
     const continuar = await preguntarNivelMenorQueAntes({
       gasoilAntes: gAntesNum, gasoilDespues: gDespuesNum,
@@ -1380,6 +1396,7 @@ async function confirmarDevolucionDirecta() {
         ticket_ref:      ticketRef,
         ticket_importe:  ticketImporte,
         resp_recibe:     usuarioActual.nombre || usuarioActual.numUsuario,
+        repostado:       modo,
       }}),
       redirect: 'follow'
     });
@@ -1682,7 +1699,7 @@ async function confirmarDevolucionRepostaje(id, matricula) {
   if (hayNivelMenor) {
     const continuar = await preguntarNivelMenorQueAntes({
       gasoilAntes: gAntesNum, gasoilDespues: gDespuesNum,
-      adblueAntes: aAntesNum, adblueDespues: aDespuesNum
+      adblueAntes: aDespuesNum < aAntesNum ? aAntesNum : NaN, adblueDespues: aDespuesNum
     });
     if (!continuar) return;
   }

@@ -329,17 +329,17 @@ function _vehSociedades() {
   return [...set].sort((a, b) => a.localeCompare(b, 'es'));
 }
 
-/** Select + caja de texto para "otra" (se muestra solo al elegir esa opción). */
+/** Select + caja de texto para "otra" (se muestra solo al elegir esa opción). Sin textoOtra, solo se puede elegir de la lista. */
 function _vehSelectConOtra(id, opciones, actual, textoOtra, placeholder, estilo, vacio) {
   const act = String(actual || '').trim().toUpperCase();
   const lista = opciones.slice();
   if (act && !lista.includes(act)) lista.unshift(act); // valor antiguo que no está en la lista
-  return `<select id="${id}" style="${estilo}" onchange="document.getElementById('${id}-otra').style.display=this.value==='${_VEH_NUEVA}'?'block':'none';if(this.value==='${_VEH_NUEVA}')document.getElementById('${id}-otra').focus()">
+  return `<select id="${id}" style="${estilo}"${textoOtra ? ` onchange="document.getElementById('${id}-otra').style.display=this.value==='${_VEH_NUEVA}'?'block':'none';if(this.value==='${_VEH_NUEVA}')document.getElementById('${id}-otra').focus()"` : ''}>
       ${vacio ? `<option value="">${vacio}</option>` : ''}
       ${lista.map(o => `<option value="${esc(o)}"${o === act ? ' selected' : ''}>${esc(o)}</option>`).join('')}
-      <option value="${_VEH_NUEVA}">${textoOtra}</option>
-    </select>
-    <input id="${id}-otra" placeholder="${placeholder}" oninput="this.value=this.value.toUpperCase()" style="${estilo}display:none;margin-top:6px;">`;
+      ${textoOtra ? `<option value="${_VEH_NUEVA}">${textoOtra}</option>` : ''}
+    </select>${!textoOtra ? '' : `
+    <input id="${id}-otra" placeholder="${placeholder}" oninput="this.value=this.value.toUpperCase()" style="${estilo}display:none;margin-top:6px;">`}`;
 }
 function _vehLeerSelect(id) {
   const sel = document.getElementById(id);
@@ -352,8 +352,9 @@ function _vehCampoNave(id, actual, estilo) {
 function _vehCampoPropiedad(id, actual, estilo) {
   return _vehSelectConOtra(id, VEH_PROPIEDADES, actual, '✏️ Escribir otra…', 'Propiedad o proveedor', estilo, '');
 }
+/** Solo las registradas en Personal → Sociedades. */
 function _vehCampoSociedad(id, actual, estilo) {
-  return _vehSelectConOtra(id, _vehSociedades(), actual, '✏️ Otra sociedad…', 'Nombre de la sociedad', estilo, '(Sin sociedad)');
+  return _vehSelectConOtra(id, _vehSociedades(), actual, '', '', estilo, '(Sin sociedad)');
 }
 
 function editarVehiculo(gi, vi) {

@@ -320,8 +320,9 @@ function _vehiculoTieneMovimientoActivo(mat) {
 const VEH_PROPIEDADES = ['PROPIEDAD', 'DFM', 'PINVECO', 'ENTERPRISE', 'COVEY', 'OTRO ALQUILER'];
 const _VEH_NUEVA = '__nueva__';
 
-/** Sociedades conocidas: las de los conductores y las de otros vehículos (sin repetir). */
+/** Sociedades activas (js/sociedades.js). Si no se han podido leer, las que ya tengan conductores y vehículos. */
 function _vehSociedades() {
+  if (_socOk) return SOCIEDADES.filter(s => s.activa).map(s => _socNorm(s.nombre));
   const set = new Set();
   (typeof CONDUCTORES !== 'undefined' ? CONDUCTORES : []).forEach(c => { const x = String(c.sociedad || '').trim().toUpperCase(); if (x) set.add(x); });
   GRUPOS.forEach(g => g.vehiculos.forEach(v => { const x = String(v.sociedad || '').trim().toUpperCase(); if (x) set.add(x); }));

@@ -183,7 +183,7 @@ function cambiarTab(tab) {
   }
   const homeWatermark = document.getElementById('admin-home-watermark');
   if (homeWatermark) homeWatermark.style.display = tab ? 'none' : 'flex';
-  ['vehiculos','conductores','asignaciones','talleres','historial','log','reasignaciones','incidencias','repostajes','responsables','config','activos','tarjetas','anrepostajes','anincidencias','anfactura','anacciones'].forEach(t => {
+  ['vehiculos','conductores','asignaciones','sociedades','talleres','historial','log','reasignaciones','incidencias','repostajes','responsables','config','activos','tarjetas','anrepostajes','anincidencias','anfactura','anacciones'].forEach(t => {
     document.getElementById('tab-btn-'+t).classList.toggle('active', t===tab);
     document.getElementById('tab-panel-'+t).classList.toggle('active', t===tab);
   });

@@ -35,7 +35,7 @@
     { id: 'cuadrante', txt: 'Cuadrante' },
     { id: 'activas', txt: 'Incidencias' },
     { id: 'flota', txt: 'Flota', sub: [['vehiculos', 'Vehículos'], ['talleres', 'Talleres']] },
-    { id: 'personal', txt: 'Personal', sub: [['conductores', 'Conductores'], ['asignaciones', 'Choferes habituales y turnos']] },
+    { id: 'personal', txt: 'Personal', sub: [['conductores', 'Conductores'], ['sociedades', 'Sociedades'], ['asignaciones', 'Choferes habituales y turnos']] },
     { id: 'registros', txt: 'Registros', sub: [['historial', 'Historial del cuadrante'], ['log', 'Órdenes de trabajo impresas'],
       ['reasignaciones', 'Reasignaciones'], ['incidencias', 'Todas las incidencias'], ['repostajes', 'Repostajes']] },
     { id: 'analisis', txt: 'Análisis', sub: [['anrepostajes', 'Repostajes'], ['anincidencias', 'Incidencias'], ['anfactura', 'Factura del gasoil'], ['anacciones', 'Historial de acciones']] },

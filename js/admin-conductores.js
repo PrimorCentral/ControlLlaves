@@ -81,7 +81,7 @@ function abrirFichaConductor(idx) {
   document.getElementById('ficha-cond-in-nombre').value    = c.nombre || '';
   document.getElementById('ficha-cond-in-dni').value       = c.dni || '';
   document.getElementById('ficha-cond-in-num').textContent = String(c.numUsuario);
-  document.getElementById('ficha-cond-in-sociedad').value  = c.sociedad || '';
+  socRellenarSelect('ficha-cond-in-sociedad', c.sociedad);   // js/sociedades.js
   document.getElementById('ficha-cond-in-nave').value      = c.nave || '';
   _condPintarTurno();
   _condPintarHabituales(c);
@@ -645,12 +645,11 @@ function exportarFlotaPDF() {
 }
 
 function abrirModalNuevoConductor() {
-  // Naves de la flota y sociedades que ya tienen otros conductores
+  // Naves de la flota y sociedades registradas (js/sociedades.js)
   const naves = (typeof GRUPOS !== 'undefined' ? GRUPOS : []).map(g => String(g.nombre).toUpperCase());
   document.getElementById('modal-cond-nave').innerHTML = '<option value="">Sin nave</option>' + naves.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-  const socs = [...new Set(CONDUCTORES.map(x => String(x.sociedad || '').trim().toUpperCase()).filter(Boolean))].sort();
-  document.getElementById('modal-cond-sociedades').innerHTML = socs.map(x => `<option value="${esc(x)}">`).join('');
-  ['modal-cond-nombre','modal-cond-dni','modal-cond-num','modal-cond-sociedad','modal-cond-nave'].forEach(id => document.getElementById(id).value = '');
+  socRellenarSelect('modal-cond-sociedad', '');
+  ['modal-cond-nombre','modal-cond-dni','modal-cond-num','modal-cond-nave'].forEach(id => document.getElementById(id).value = '');
   // Con una nave elegida arriba, sale esa
   if (typeof naveElegida === 'function' && naveElegida() && naves.includes(naveElegida().toUpperCase())) document.getElementById('modal-cond-nave').value = naveElegida().toUpperCase();
   document.getElementById('modal-nuevo-conductor').style.display = 'flex';
@@ -669,10 +668,11 @@ function confirmarNuevoConductor() {
   if (!dni)    { mostrarToast('El DNI es obligatorio', 'error'); return; }
   if (!num)    { mostrarToast('El Nº de usuario es obligatorio', 'error'); return; }
   if (CONDUCTORES.some(c => String(c.numUsuario) === String(num))) { mostrarToast('Ese Nº de usuario ya existe', 'error'); return; }
-  CONDUCTORES.push({ nombre, dni, numUsuario: num, sociedad, nave });
+  const nuevo = { nombre, dni, numUsuario: num, sociedad, nave };
+  CONDUCTORES.push(nuevo);
   cerrarModalNuevoConductor();
   renderAdminConductores();
-  sincronizarConductoresConSheets().then(ok => {
+  sincronizarConductoresConSheets([nuevo]).then(ok => {
     if (ok) {
       registrarAccion('ADMIN', 'Añadir conductor', `${nombre} · DNI ${dni} · Nº${num}`);
       mostrarToast(`✓ ${nombre} añadido`, 'success');

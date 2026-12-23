@@ -51,6 +51,7 @@ async function cargarCuadrante() {
     rutasCargarDesdeSheets();
     // Choferes habituales + rotación de turnos: tampoco bloquean el arranque
     if (typeof cargarHabituales === 'function') cargarHabituales();
+    cargarSociedades();   // js/sociedades.js
     const [flotaOk, conductoresOk, json, jsonIncid, jsonReasig] = await Promise.all([
       cargarFlotaDesdeSheets(false),
       cargarConductoresDesdeSheets(false),
@@ -578,11 +579,12 @@ async function cargarConductoresDesdeSheets(mostrarError = true) {
   }
 }
 
-async function sincronizarConductoresConSheets() {
+/** Guarda solo los que se le pasan, para no pisar a los demás con datos antiguos de esta pantalla. */
+async function sincronizarConductoresConSheets(lista) {
   try {
     const resp = await fetch(API_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ accion: 'guardarConductores', conductores: CONDUCTORES }), redirect: 'follow'
+      body: JSON.stringify({ accion: 'guardarConductores', conductores: lista }), redirect: 'follow'
     });
     const json = await resp.json();
     if (!json.ok) {

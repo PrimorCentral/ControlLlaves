@@ -1,0 +1,4 @@
+/* FLOTA PRIMOR · css/sociedades.css — Sociedades (js/sociedades.js). La lista es de css/listas.css y la ficha, la de Conductores. */
+.sin-sociedades_anadir [onclick="abrirFichaSociedad()"] { display: none !important; }
+/* Ficha del conductor en «solo ver»: el desplegable se lee como los demás datos */
+#modal-ficha-conductor .viendo .cond-campo select { height: auto; min-height: 0; padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; appearance: none; -webkit-appearance: none; font: 700 15px 'Barlow', sans-serif; color: #1a1a2e; -webkit-text-fill-color: #1a1a2e; opacity: 1; text-overflow: ellipsis; }

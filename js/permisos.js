@@ -47,6 +47,8 @@ const CATALOGO_PERMISOS = [
   { grupo: 'Personal', items: [
     ['panel_conductores',  'Conductores',                 'Consultar y editar los conductores'],
     ['conductores_anadir', 'Añadir conductores',          'Dar de alta conductores nuevos (con «Conductores»)'],
+    ['panel_sociedades',   'Sociedades',                  'Consultar y editar las sociedades de conductores y vehículos'],
+    ['sociedades_anadir',  'Añadir sociedades',           'Dar de alta sociedades nuevas (con «Sociedades»)'],
     ['infracciones_ver',    'Ver infracciones',         'Consultar las infracciones de cada conductor'],
     ['infracciones_editar', 'Registrar infracciones',   'Registrarlas, corregirlas, eliminarlas y vincularlas al sacar un certificado'],
     ['panel_asignaciones', 'Choferes habituales y turnos', ''] ] },
@@ -101,7 +103,7 @@ function puedeVerVehiculo(matricula) { const n = _registroGrupoActual(matricula)
 
 // Pestañas del panel y el permiso que abre cada una
 const PERMISOS_PESTANAS = {
-  vehiculos: ['panel_vehiculos'], conductores: ['panel_conductores'], asignaciones: ['panel_asignaciones'], talleres: ['panel_talleres'],
+  vehiculos: ['panel_vehiculos'], conductores: ['panel_conductores'], asignaciones: ['panel_asignaciones'], sociedades: ['panel_sociedades'], talleres: ['panel_talleres'],
   historial: ['panel_historial'], log: ['panel_historial'], reasignaciones: ['panel_historial'],
   incidencias: ['panel_incidencias'], repostajes: ['panel_incidencias', 'gasoil_manual'],
   responsables: ['panel_usuarios'], activos: ['panel_usuarios'], tarjetas: ['panel_tarjetas'], config: ['panel_config'],
@@ -164,6 +166,7 @@ function avisoSinPermiso() { mostrarToast('No tienes permiso para hacer esto. P�
     vehiculos_anadir:   ['abrirModalNuevoVehiculo', 'confirmarNuevoVehiculo'],
     conductores_anadir: ['abrirModalNuevoConductor', 'confirmarNuevoConductor'],
     panel_talleres:     ['abrirFichaTaller'],
+    panel_sociedades:   ['abrirFichaSociedad'],
     panel_usuarios:     ['abrirFichaUsuario'],
     panel_tarjetas:     ['abrirFichaTarjeta'],
     panel_config:       ['abrirLoginConfig'],
@@ -171,7 +174,7 @@ function avisoSinPermiso() { mostrarToast('No tienes permiso para hacer esto. P�
     registros_eliminar: ['eliminarHistorial', 'eliminarLog', 'eliminarReasignacion', 'eliminarIncidencia', 'eliminarRepostajeAdmin']
   };
   // Abrir una ficha vacía es dar de alta: hace falta el permiso de añadir
-  [['abrirFichaTaller', 'talleres_anadir'], ['abrirFichaTarjeta', 'tarjetas_anadir'], ['abrirFichaUsuario', 'usuarios_anadir']].forEach(([fn, permiso]) => {
+  [['abrirFichaTaller', 'talleres_anadir'], ['abrirFichaSociedad', 'sociedades_anadir'], ['abrirFichaTarjeta', 'tarjetas_anadir'], ['abrirFichaUsuario', 'usuarios_anadir']].forEach(([fn, permiso]) => {
     const orig = window[fn];
     if (typeof orig !== 'function') return;
     window[fn] = function (id, ...resto) {

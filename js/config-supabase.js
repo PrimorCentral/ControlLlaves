@@ -189,6 +189,7 @@ async function manejarPeticionSupabase(urlStr, options) {
         seguro_vencimiento: v.seguro_vencimiento || '',
         seguro_tel: v.seguro_tel || '',
         tacografo: !!v.tacografo,
+        adblue: v.adblue ?? null,   // true, false o null (sin indicar)
         sociedad: v.sociedad || ''
       }));
       // Historial de cambios de nave (para montar bien los días pasados)

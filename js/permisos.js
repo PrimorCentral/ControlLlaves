@@ -34,7 +34,7 @@ const CATALOGO_PERMISOS = [
     ['orden_recogida',   'Orden de recogida',    'Sacar la hoja para ir a buscarlo'],
     ['orden_reimprimir', 'Reimprimir órdenes',   'Volver a imprimir una orden ya sacada'] ] },
   { grupo: 'Ficha del vehículo', items: [
-    ['ficha_datos',       'Editar datos',            'Matrícula, tipo, nave, propiedad y sociedad'],
+    ['ficha_datos',       'Editar datos',            'Matrícula, tipo, nave, propiedad, sociedad y AdBlue'],
     ['ficha_seguro',      'Seguro, ITV y tacógrafo', ''],
     ['ficha_docs_subir',  'Subir documentos y fotos', ''],
     ['ficha_docs_borrar', 'Eliminar documentos y fotos', ''],

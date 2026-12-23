@@ -357,6 +357,22 @@ function _vehCampoSociedad(id, actual, estilo) {
   return _vehSelectConOtra(id, _vehSociedades(), actual, '', '', estilo, '(Sin sociedad)');
 }
 
+// ── AdBlue: lleva, no lleva o sin indicar (null) ─────────────────────────────
+const _vehAdblueTxt = a => a === true ? 'Lleva' : a === false ? 'No lleva' : 'Sin indicar';
+function _vehCampoAdblue(id, actual, estilo) {
+  return `<select id="${id}" style="${estilo}">${[[null, ''], [true, 'si'], [false, 'no']].map(([a, val]) =>
+    `<option value="${val}"${a === (actual ?? null) ? ' selected' : ''}>${_vehAdblueTxt(a)}</option>`).join('')}</select>`;
+}
+const _vehLeerAdblue = id => ({ si: true, no: false })[document.getElementById(id).value] ?? null;
+/** Se guarda solo en ese vehículo, sin mandar toda la flota. */
+async function _vehGuardarAdblue(v, adblue) {
+  if ((v.adblue ?? null) === adblue) return;
+  const { data, error } = await sb.from('vehiculos').update({ adblue }).eq('matricula', v.matricula).select('matricula').then(r => r, e => ({ error: e }));
+  if (error || !data || !data.length) { mostrarToast('⚠️ No se pudo guardar si lleva AdBlue: ' + ((error && error.message) || 'no tienes permiso'), 'error'); return; }
+  v.adblue = adblue;
+  registrarAccion('VEHICULO', 'Cambiar AdBlue', `${v.matricula} · ${_vehAdblueTxt(adblue)}`);
+}
+
 function editarVehiculo(gi, vi) {
   const v = GRUPOS[gi].vehiculos[vi];
   const tiposBase = ['FURGONETA', 'CAMION 8P', 'CAMION 15P', 'CAMION 24P'];
@@ -394,6 +410,10 @@ function editarVehiculo(gi, vi) {
           <label style="${lbl}">Sociedad</label>
           ${_vehCampoSociedad('edv-soc', v.sociedad, inp)}
         </div>
+        <div>
+          <label style="${lbl}">AdBlue</label>
+          ${_vehCampoAdblue('edv-adblue', v.adblue, inp)}
+        </div>
       </div>
       <div id="edv-aviso" style="display:none;margin-top:12px;font-size:11px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;line-height:1.5;">
         ⚠️ El nombre solo se puede cambiar si el vehículo todavía no tiene registros (cuadrante, incidencias, repostajes o reasignaciones). Los documentos subidos seguirán guardados con el nombre antiguo.
@@ -419,6 +439,7 @@ function editarVehiculo(gi, vi) {
     const nuevaNave = _vehLeerSelect('edv-nave');
     const nuevaNota = _vehLeerSelect('edv-nota');
     const nuevaSoc  = _vehLeerSelect('edv-soc');
+    const nuevoAdblue = _vehLeerAdblue('edv-adblue');
 
     if (!nuevaMat)  { mostrarToast('El nombre/matrícula es obligatorio', 'error'); return; }
     if (!nuevaNave) { mostrarToast('La nave es obligatoria', 'error'); return; }
@@ -487,6 +508,7 @@ function editarVehiculo(gi, vi) {
 
     const ok = await sincronizarVehiculosConSheets();
     if (!ok) { restaurarBtn(); renderAdminVehiculos(); renderAdminStats(); renderTabla(); return; }
+    await _vehGuardarAdblue(v, nuevoAdblue);
     overlay.remove();
     // Si cambió la matrícula, el historial de naves la sigue
     if (cambiaMat && typeof sb !== 'undefined' && sb) {
@@ -597,6 +619,7 @@ function abrirModalNuevoVehiculo() {
   document.getElementById('modal-add-grupo-wrap').innerHTML = _vehCampoNave('modal-add-grupo', '', est);
   document.getElementById('modal-add-nota-wrap').innerHTML = _vehCampoPropiedad('modal-add-nota', 'PROPIEDAD', est);
   document.getElementById('modal-add-soc-wrap').innerHTML = _vehCampoSociedad('modal-add-soc', '', est);
+  document.getElementById('modal-add-adblue-wrap').innerHTML = _vehCampoAdblue('modal-add-adblue', null, est);
   document.getElementById('modal-nuevo-vehiculo').style.display = 'flex';
   setTimeout(() => document.getElementById('modal-add-matricula').focus(), 100);
 }
@@ -639,6 +662,7 @@ async function confirmarNuevoVehiculo() {
     if (grupoNuevo && !g.vehiculos.length) GRUPOS.splice(GRUPOS.indexOf(g), 1);
     return; // el modal sigue abierto con los datos para reintentar
   }
+  await _vehGuardarAdblue(nuevo, _vehLeerAdblue('modal-add-adblue'));
   cerrarModalNuevoVehiculo();
   renderAdminVehiculos(); renderAdminStats(); renderTabla();
   registrarAccion('VEHICULO', 'Añadir vehículo', `${mat} · ${tipo} · ${grupo}`);

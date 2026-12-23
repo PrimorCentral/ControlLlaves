@@ -244,6 +244,19 @@ function setGasoil(pct) {
   if (pctLabel) pctLabel.textContent = pct + '%';
 }
 
+/**
+ * Pone la casilla «Sin AdBlue» según la ficha del vehículo. No lleva: marcada y fija. Lleva: no
+ * sale. Sin indicar en la ficha: se marca a mano, como siempre.
+ */
+function adblueSegunFicha(matricula, idCasilla, alCambiar) {
+  const v = _getVehiculo(matricula), a = v ? v.adblue : null, chk = document.getElementById(idCasilla);
+  chk.checked = a === false;
+  chk.disabled = a === false;
+  chk.closest('label').style.display = a === true ? 'none' : 'flex';
+  chk.closest('label').title = a === false ? 'Según su ficha, este vehículo no lleva AdBlue' : 'Marcar si el vehículo no tiene depósito de AdBlue';
+  alCambiar(chk.checked);
+}
+
 function toggleSinAdblue(sinAdblue) {
   const gauge = document.getElementById('wrap-adblue-gauge');
   const badge = document.getElementById('wrap-sin-adblue');
@@ -379,6 +392,7 @@ function cerrarModalRepostaje() {
 function onCambioMatriculaRepostaje() {
   const matricula = document.getElementById('repo-matricula').value;
   const choferInput = document.getElementById('repo-chofer');
+  adblueSegunFicha(matricula, 'chk-sin-adblue', toggleSinAdblue);
   if (!matricula) return;
   const d = getDato(matricula);
   if (d && d.operario && d.operario.trim() && !choferInput.value.trim()) {

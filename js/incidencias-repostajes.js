@@ -769,7 +769,8 @@ async function abrirModalRegistroManual() {
   ['manual-gasoil-antes','manual-adblue-antes'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   const gasoilDesp = document.getElementById('manual-gasoil-despues'); if (gasoilDesp) gasoilDesp.value = '100';
   const adblueDesp = document.getElementById('manual-adblue-despues'); if (adblueDesp) adblueDesp.value = '';
-  const sinAdblue  = document.getElementById('manual-sin-adblue'); if (sinAdblue) { sinAdblue.checked = false; toggleSinAdblueManual(false); }
+  const sinAdblue  = document.getElementById('manual-sin-adblue'); if (sinAdblue) adblueSegunFicha('', 'manual-sin-adblue', toggleSinAdblueManual);
+  if (sel) sel.onchange = () => adblueSegunFicha(sel.value, 'manual-sin-adblue', toggleSinAdblueManual);
   const fechaInput = document.getElementById('manual-repo-fecha');
   if (fechaInput) fechaInput.value = fechaActual || '';
 

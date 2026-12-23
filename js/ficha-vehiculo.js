@@ -261,7 +261,7 @@ function _fichaPintarCabecera(v) {
         ${col('SOCIEDAD', v.sociedad ? v.sociedad.toUpperCase() : 'Sin sociedad', !v.sociedad)}
       </div>
       <div class="fv-cab-der">
-        ${tienePermiso('ficha_datos') ? `<button type="button" class="fv-lapiz fv-lapiz-osc" onclick="fichaEditar('datos')" title="Editar matrícula, tipo, nave, propiedad y sociedad">${_FV_LAPIZ}<span>Editar</span></button>` : ''}
+        ${tienePermiso('ficha_datos') ? `<button type="button" class="fv-lapiz fv-lapiz-osc" onclick="fichaEditar('datos')" title="Editar matrícula, tipo, nave, propiedad, sociedad y AdBlue">${_FV_LAPIZ}<span>Editar</span></button>` : ''}
         <div class="fv-chips">${chips.join('')}</div>
         <button type="button" class="fv-cerrar" onclick="cerrarFichaVehiculo()" aria-label="Cerrar la ficha">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -801,7 +801,7 @@ function _fichaHtmlGestion(v) {
       <div class="fv-card-cab"><span class="fv-card-lbl">DATOS DEL VEHÍCULO</span>
         <button type="button" class="fv-lapiz" onclick="fichaEditar('datos')">${_FV_LAPIZ}<span>Editar datos</span></button></div>
       <div class="fv-campos fv-campos-gest">
-        ${dato('Matrícula', _fichaMat)}${dato('Tipo', _fvTipo(v.tipo))}${dato('Nave', _fvCap(grupo))}${dato('Propiedad', prop)}${dato('Sociedad', v.sociedad ? v.sociedad : 'Sin sociedad')}
+        ${dato('Matrícula', _fichaMat)}${dato('Tipo', _fvTipo(v.tipo))}${dato('Nave', _fvCap(grupo))}${dato('Propiedad', prop)}${dato('Sociedad', v.sociedad ? v.sociedad : 'Sin sociedad')}${dato('AdBlue', _vehAdblueTxt(v.adblue))}
       </div>
     </div>`;
   if (v.archivado) {

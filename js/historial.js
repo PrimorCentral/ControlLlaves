@@ -4,6 +4,14 @@
 let historialCache = [];   // lo que se ve en la tabla (ya filtrado): lo usan también el CSV y el PDF
 let historialTodos = [];   // todo lo que devolvió la búsqueda, sin los filtros de personas
 
+// Al reasignar un vehículo su fila del cuadrante queda vacía hasta que se asigna otro
+// chofer. Si no se asigna ninguno se queda así en la base de datos (guarda la nave de
+// ese día), pero en el historial no es un registro: ni se lista, ni se cuenta, ni se exporta.
+function _histConDatos(f) {
+  return ['operario', 'resp_entrega', 'resp_recibe', 'hora_entrega', 'hora_devolucion', 'num_tarjeta', 'itv', 'incidencias']
+    .some(c => String(f[c] || '').trim());
+}
+
 async function cargarHistorial() {
   const desde  = document.getElementById('hist-fecha-desde').value;
   const hasta  = document.getElementById('hist-fecha-hasta').value;
@@ -15,7 +23,7 @@ async function cargarHistorial() {
     const resp = await fetch(url, { redirect:'follow' });
     const json = await resp.json();
     // Por la nave que tenía el vehículo ese día, que se guarda en cada registro
-    historialTodos = (json.filas || []).filter(f => f.grupo ? puedeVerNave(f.grupo) : puedeVerVehiculo(f.matricula));
+    historialTodos = (json.filas || []).filter(_histConDatos).filter(f => f.grupo ? puedeVerNave(f.grupo) : puedeVerVehiculo(f.matricula));
     _histRellenarListas();
     aplicarFiltrosHistorial();
   } catch(e) {

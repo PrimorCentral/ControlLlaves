@@ -1204,6 +1204,7 @@ function cerrarDevolucionDirecta() {
 }
 
 // Muestra un modal de aviso/confirmación cuando el nivel "después" es menor que el "antes"
+// Gasoil: avisa si no sube. AdBlue: solo si baja (si queda igual es que solo se echó gasoil)
 // Devuelve una Promise<boolean> -> true si el usuario quiere continuar igualmente
 function preguntarNivelMenorQueAntes({ gasoilAntes, gasoilDespues, adblueAntes, adblueDespues }) {
   return new Promise((resolve) => {
@@ -1216,7 +1217,7 @@ function preguntarNivelMenorQueAntes({ gasoilAntes, gasoilDespues, adblueAntes, 
         <span>⛽ Gasoil</span><span>${gasoilAntes}% → ${gasoilDespues}%</span>
       </div>`);
     }
-    if (!isNaN(adblueAntes) && !isNaN(adblueDespues) && adblueDespues <= adblueAntes) {
+    if (!isNaN(adblueAntes) && !isNaN(adblueDespues) && adblueDespues < adblueAntes) {
       filas.push(`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;color:#1d4ed8;">
         <span>🧪 AdBlue</span><span>${adblueAntes}% → ${adblueDespues}%</span>
       </div>`);
@@ -1306,7 +1307,7 @@ async function confirmarDevolucionDirecta() {
   const aDespuesNum = parseFloat(adblueDespues);
   const hayNivelMenor =
     (!isNaN(gAntesNum) && !isNaN(gDespuesNum) && gDespuesNum <= gAntesNum) ||
-    (!isNaN(aAntesNum) && !isNaN(aDespuesNum) && aDespuesNum <= aAntesNum);
+    (!isNaN(aAntesNum) && !isNaN(aDespuesNum) && aDespuesNum < aAntesNum);
   if (hayNivelMenor) {
     const continuar = await preguntarNivelMenorQueAntes({
       gasoilAntes: gAntesNum, gasoilDespues: gDespuesNum,
@@ -1677,7 +1678,7 @@ async function confirmarDevolucionRepostaje(id, matricula) {
   const aDespuesNum = parseFloat(adblueDespues);
   const hayNivelMenor =
     (!isNaN(gAntesNum) && !isNaN(gDespuesNum) && gDespuesNum <= gAntesNum) ||
-    (!isNaN(aAntesNum) && !isNaN(aDespuesNum) && aDespuesNum <= aAntesNum);
+    (!isNaN(aAntesNum) && !isNaN(aDespuesNum) && aDespuesNum < aAntesNum);
   if (hayNivelMenor) {
     const continuar = await preguntarNivelMenorQueAntes({
       gasoilAntes: gAntesNum, gasoilDespues: gDespuesNum,

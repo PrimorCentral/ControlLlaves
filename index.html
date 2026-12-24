@@ -1292,7 +1292,7 @@
       <div style="width:44px;height:44px;background:#e8a23d;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">⛽</div>
       <div style="flex:1;min-width:0;">
         <div style="font-size:17px;font-weight:900;color:#ffffff;letter-spacing:0.3px;">Registrar repostaje</div>
-        <div style="font-size:11px;color:#6b7a94;margin-top:2px;">Entrega de tarjeta GASOIL — rellena los datos antes de repostar</div>
+        <div style="font-size:11px;color:#6b7a94;margin-top:2px;" id="repo-sub">Entrega de tarjeta GASOIL — rellena los datos antes de repostar</div>
       </div>
       <button onclick="cerrarModalRepostaje()"
         style="width:30px;height:30px;border-radius:8px;border:1.5px solid #2a2a4a;background:transparent;color:#6b7a94;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;line-height:1;"
@@ -1323,7 +1323,7 @@
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;">
           <label style="font-size:10px;font-weight:800;color:#8899aa;letter-spacing:1.5px;text-transform:uppercase;">Número de tarjeta</label>
-          <select id="repo-tarjeta" onchange="this.style.color=this.value===''?'#b0bac8':'#1a1a2e'"
+          <select id="repo-tarjeta" onchange="this.style.color=this.value===''?'#b0bac8':'#1a1a2e';textosRepostaje()"
             style="padding:11px 12px;border:1.5px solid #dde1ea;border-radius:10px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;color:#b0bac8;outline:none;transition:border-color .2s,box-shadow .2s;background:white;cursor:pointer;appearance:auto;"
             onfocus="this.style.borderColor='#e8a23d';this.style.boxShadow='0 0 0 3px rgba(232,162,61,0.1)'" onblur="this.style.borderColor='#dde1ea';this.style.boxShadow='none'">
             <option value="" disabled selected style="color:#b0bac8;">— Seleccionar tarjeta —</option>
@@ -1333,6 +1333,7 @@
             <option value="4">4</option>
             <option value="5">5</option>
             <option value="6">6</option>
+            <optgroup label="SIN TARJETA"><option value="EFECTIVO" style="color:#1a1a2e">EFECTIVO</option></optgroup>
           </select>
         </div>
       </div>
@@ -1567,7 +1568,7 @@
         </div>
         <div>
           <label style="font-size:10px;font-weight:700;color:#8899aa;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:5px;">Nº tarjeta / ref.</label>
-          <input type="text" id="manual-repo-tarjeta" placeholder="Opcional"
+          <input type="text" id="manual-repo-tarjeta" placeholder="Opcional (o EFECTIVO)"
             style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:13px;font-weight:700;color:#1a1a2e;outline:none;">
         </div>
       </div>
@@ -1792,7 +1793,7 @@
     <div style="background:#1a1a2e;padding:20px 24px 18px;display:flex;align-items:center;gap:14px;">
       <div style="width:44px;height:44px;background:#f59e0b;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">⛽</div>
       <div style="flex:1;min-width:0;">
-        <div style="font-size:17px;font-weight:900;color:#ffffff;letter-spacing:0.3px;">Devolver tarjeta GASOIL</div>
+        <div style="font-size:17px;font-weight:900;color:#ffffff;letter-spacing:0.3px;" id="devdir-titulo">Devolver tarjeta GASOIL</div>
         <div style="font-size:12.5px;color:#cfd6e4;margin-top:4px;line-height:1.45;" id="devdir-sub">Confirma los depósitos tras repostar</div>
       </div>
       <div class="fv-placa" id="devdir-placa" style="border-radius:8px;">
@@ -1811,7 +1812,7 @@
           <div style="font-size:15px;font-weight:900;color:#1a1a2e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="devdir-matricula">—</div>
         </div>
         <div style="background:#f7f8fa;border:1.5px solid #dde1e8;border-radius:9px;padding:9px 14px;">
-          <div style="font-size:11px;font-weight:800;color:#5b6576;letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;">Nº tarjeta</div>
+          <div style="font-size:11px;font-weight:800;color:#5b6576;letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;" id="devdir-tarjeta-lbl">Nº tarjeta</div>
           <div style="font-size:15px;font-weight:900;color:#1a1a2e;" id="devdir-tarjeta">—</div>
         </div>
       </div>

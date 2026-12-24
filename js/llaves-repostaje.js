@@ -349,6 +349,7 @@ function abrirModalRepostaje() {
 
   // Valores por defecto
   document.getElementById('repo-tarjeta').value = ''; document.getElementById('repo-tarjeta').style.color = '#b0bac8';
+  textosRepostaje();
   document.getElementById('repo-km').value            = '';
   document.getElementById('repo-gasoil-antes').value   = '';
   document.getElementById('repo-adblue-antes').value   = '';
@@ -436,6 +437,13 @@ function mostrarModalErrorKm(mensaje) {
   // Un clic fuera NO cierra la ventana: solo la ✕ o su botón de cerrar.
 }
 
+/** Con EFECTIVO no se entrega ninguna tarjeta: cambian los textos de la ventana. */
+function textosRepostaje() {
+  const ef = esEfectivo(document.getElementById('repo-tarjeta').value);
+  document.getElementById('repo-sub').textContent = (ef ? 'Repostaje en EFECTIVO, sin tarjeta' : 'Entrega de tarjeta GASOIL') + ' — rellena los datos antes de repostar';
+  document.getElementById('btn-enviar-repostaje').textContent = ef ? '⛽ Registrar en efectivo' : '⛽ Entregar tarjeta y registrar';
+}
+
 async function enviarRegistroRepostaje() {
   if (!usuarioActual) return;
 
@@ -447,7 +455,7 @@ async function enviarRegistroRepostaje() {
   const adblueAntes   = document.getElementById('repo-adblue-antes').value;
 
   if (!matricula)   { mostrarToast('Selecciona la matrícula', 'error'); return; }
-  if (!tarjeta)     { const sel = document.getElementById('repo-tarjeta'); sel.style.borderColor='#e84545'; sel.style.boxShadow='0 0 0 3px rgba(232,69,69,0.15)'; mostrarToast('Selecciona el número de tarjeta', 'error'); sel.focus(); setTimeout(()=>{sel.style.borderColor='#dde1ea';sel.style.boxShadow='none';},2500); return; }
+  if (!tarjeta)     { const sel = document.getElementById('repo-tarjeta'); sel.style.borderColor='#e84545'; sel.style.boxShadow='0 0 0 3px rgba(232,69,69,0.15)'; mostrarToast('Selecciona el número de tarjeta o EFECTIVO', 'error'); sel.focus(); setTimeout(()=>{sel.style.borderColor='#dde1ea';sel.style.boxShadow='none';},2500); return; }
   if (!chofer)      { mostrarToast('Indica el usuario/chofer', 'error'); return; }
   if (km === '')    { mostrarToast('Indica el kilometraje', 'error'); return; }
   if (gasoilAntes === '' || adblueAntes === '') {
@@ -511,8 +519,8 @@ async function enviarRegistroRepostaje() {
       if (msgEl) msgEl.innerHTML = 'Actualizando cuadrante…';
       renderTabla();
       document.body.removeChild(modalProgreso);
-      registrarAccion('REPOSTAJE', 'Registrar repostaje (entrega tarjeta)', `${matricula} · tarjeta ${tarjeta} · km ${km}`);
-      mostrarToast(`⛽ Tarjeta GASOIL entregada para ${matricula} — ${hora}`, 'success');
+      registrarAccion('REPOSTAJE', esEfectivo(tarjeta) ? 'Registrar repostaje en efectivo' : 'Registrar repostaje (entrega tarjeta)', `${matricula} · ${tarjetaTxt(tarjeta)} · km ${km}`);
+      mostrarToast(`⛽ ${esEfectivo(tarjeta) ? 'Repostaje en efectivo registrado' : 'Tarjeta GASOIL entregada'} para ${matricula} — ${hora}`, 'success');
     } else {
       document.body.removeChild(modalProgreso);
       if ((json.error||'').toLowerCase().includes('kilometraje')) {
@@ -578,7 +586,7 @@ function renderListaRepostajesPendientes(filas) {
         </div>
         <div style="font-size:12px;color:#334;font-weight:700">👤 ${esc(f.usuario_chofer)}</div>
         <div style="font-size:10px;color:#8899aa;margin-top:2px">
-          Entregada por <strong>${esc(f.resp_entrega||'—')}</strong> a las <strong>${esc(f.hora_entrega||'—')}</strong>
+          ${esEfectivo(f.num_tarjeta) ? 'Registrado' : 'Entregada'} por <strong>${esc(f.resp_entrega||'—')}</strong> a las <strong>${esc(f.hora_entrega||'—')}</strong>
           &nbsp;·&nbsp; Antes: ⛽ ${esc(f.gasoil_antes)}% &nbsp; 🧪 AdBlue ${esc(f.adblue_antes)}%
         </div>
       </div>
@@ -599,9 +607,9 @@ function renderListaRepostajesPendientes(filas) {
           <label>Importe € <span style="color:#e84545">*</span></label>
           <input type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" id="rp-ticket-importe-${esc(f.id)}">
         </div>
-        <button type="button" onclick="devolverSinRepostarFila('${esc(f.id)}')" title="La tarjeta se devuelve sin haber repostado"
+        <button type="button" onclick="devolverSinRepostarFila('${esc(f.id)}')" title="Vuelve sin haber repostado"
           style="padding:8px 12px;background:white;color:#b45309;border:1.5px solid #f59e0b;border-radius:8px;font-family:Barlow,sans-serif;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">🚫 Sin repostar</button>
-        <button class="btn-confirmar-repo" onclick="confirmarDevolucionRepostaje('${esc(f.id)}','${esc(f.matricula)}')">✓ Confirmar devolución</button>
+        <button class="btn-confirmar-repo" onclick="confirmarDevolucionRepostaje('${esc(f.id)}','${esc(f.matricula)}')">✓ ${esEfectivo(f.num_tarjeta) ? 'Confirmar repostaje' : 'Confirmar devolución'}</button>
       </div>
     </div>`).join('');
 }
@@ -1172,13 +1180,18 @@ function abrirDevolucionDirecta(repo) {
   document.getElementById('devdir-placa-txt').textContent = placa || '—';
   document.getElementById('devdir-matricula').innerHTML =
     esc(marca || matTxt || '—') + (detalle ? ` <span style="font-size:12px;font-weight:700;color:#5b6576;">· ${esc(detalle)}</span>` : '');
+  const ef = esEfectivo(repo.num_tarjeta);
+  document.getElementById('devdir-titulo').textContent      = ef ? 'Completar repostaje en efectivo' : 'Devolver tarjeta GASOIL';
+  document.getElementById('devdir-tarjeta-lbl').textContent = ef ? 'Pago' : 'Nº tarjeta';
+  document.getElementById('btn-devdir-sin-repostar').textContent = ef ? '🚫 Sin repostar' : '🚫 Devolver sin repostar';
+  document.getElementById('btn-devdir-sin-repostar').title  = ef ? 'Vuelve sin haber repostado' : 'La tarjeta se devuelve sin haber repostado';
   document.getElementById('devdir-tarjeta').textContent   = repo.num_tarjeta || 'GASOIL';
   document.getElementById('devdir-chofer').textContent    = repo.usuario_chofer || '—';
   // «Entregada por X el DD-MM-AAAA a las HH:MMh»
   const fEnt = String(repo.fecha || fechaActual || '').substring(0, 10).split('-').reverse().join('-');
   const hEnt = String(repo.hora_entrega || '').substring(0, 5);
   document.getElementById('devdir-sub').innerHTML =
-    (repo.resp_entrega ? `Entregada por <b style="color:#fff">${esc(repo.resp_entrega)}</b><br>` : 'Entregada ') +
+    (repo.resp_entrega ? `${ef ? 'Registrado' : 'Entregada'} por <b style="color:#fff">${esc(repo.resp_entrega)}</b><br>` : ef ? 'Registrado ' : 'Entregada ') +
     `el <b style="color:#fff">${esc(fEnt || '—')}</b>` + (hEnt ? ` a las <b style="color:#fff">${esc(hEnt)}h</b>` : '');
   // Badges "antes" con colorcito
   const gAntes = parseFloat(repo.gasoil_antes);
@@ -1221,7 +1234,7 @@ function abrirDevolucionDirecta(repo) {
   if (dpctA)  dpctA.textContent = '—';
   devdirElegirModo('GASOIL');   // lo más habitual
   const btn = document.getElementById('btn-devdir-confirmar');
-  if (btn) { btn.disabled = false; btn.textContent = '✓ Confirmar devolución'; }
+  if (btn) { btn.disabled = false; btn.textContent = ef ? '✓ Confirmar repostaje' : '✓ Confirmar devolución'; }
   document.getElementById('modal-devolucion-directa').classList.add('open');
   setTimeout(() => document.getElementById('devdir-gasoil').focus(), 120);
 }
@@ -1360,7 +1373,7 @@ async function confirmarDevolucionDirecta() {
   modalProgreso.innerHTML = `
     <div style="background:white;border-radius:16px;padding:36px 32px;width:360px;max-width:94vw;text-align:center;box-shadow:0 32px 80px rgba(0,0,0,0.45);font-family:Barlow,sans-serif;animation:nv-in 0.25s cubic-bezier(.34,1.56,.64,1)">
       <div style="font-size:44px;margin-bottom:14px;">⛽</div>
-      <div style="font-size:16px;font-weight:900;color:#1a1a2e;margin-bottom:8px;">Registrando devolución</div>
+      <div style="font-size:16px;font-weight:900;color:#1a1a2e;margin-bottom:8px;">${esEfectivo(repo.num_tarjeta) ? 'Registrando repostaje' : 'Registrando devolución'}</div>
       <div id="devdir-progreso-msg" style="font-size:12px;color:#8899aa;line-height:1.6;margin-bottom:22px;">Guardando en el sistema…<br>Por favor, espere un momento.</div>
       <div style="display:flex;justify-content:center;gap:7px;align-items:center;">
         <div style="width:9px;height:9px;border-radius:50%;background:#e8a23d;animation:dot-bounce 1.2s ease-in-out infinite;animation-delay:0s"></div>
@@ -1442,8 +1455,8 @@ async function confirmarDevolucionDirecta() {
       if (msgEl) msgEl.innerHTML = 'Actualizando cuadrante…';
       renderTabla();
       document.body.removeChild(modalProgreso);
-      registrarAccion('REPOSTAJE', 'Completar repostaje (devolución tarjeta)', `${repo.matricula} · tarjeta ${repo.num_tarjeta||'—'}`);
-      mostrarToast(`✓ Tarjeta GASOIL de ${repo.matricula} devuelta — ${hora}`, 'success');
+      registrarAccion('REPOSTAJE', esEfectivo(repo.num_tarjeta) ? 'Completar repostaje en efectivo' : 'Completar repostaje (devolución tarjeta)', `${repo.matricula} · ${tarjetaTxt(repo.num_tarjeta)}`);
+      mostrarToast(esEfectivo(repo.num_tarjeta) ? `✓ Repostaje en efectivo de ${repo.matricula} completado — ${hora}` : `✓ Tarjeta GASOIL de ${repo.matricula} devuelta — ${hora}`, 'success');
 
       // Preguntar si se quiere imprimir el informe de repostaje
       const repoCompleto = repoCompletoInmediato;
@@ -1472,7 +1485,7 @@ function preguntarMotivoSinRepostar(repo) {
     if (overlay) overlay.remove();
 
     const chipCss = 'padding:8px 12px;background:white;color:#334;border:1.5px solid #dde1e8;border-radius:8px;font-family:Barlow,sans-serif;font-size:12px;font-weight:800;cursor:pointer;transition:all .15s;';
-    const chips = [...MOTIVOS_SIN_REPOSTAR, 'OTRO']
+    const chips = [...MOTIVOS_SIN_REPOSTAR.filter(m => !esEfectivo(repo.num_tarjeta) || m !== 'TARJETA NO FUNCIONA'), 'OTRO']
       .map(m => `<button type="button" class="msr-chip" data-motivo="${esc(m)}" style="${chipCss}">${esc(m === 'OTRO' ? 'Otro…' : m)}</button>`)
       .join('');
 
@@ -1483,11 +1496,11 @@ function preguntarMotivoSinRepostar(repo) {
       <div style="background:white;border-radius:16px;padding:28px 30px;width:420px;max-width:94vw;box-shadow:0 32px 80px rgba(0,0,0,0.45);font-family:Barlow,sans-serif;animation:nv-in 0.25s cubic-bezier(.34,1.56,.64,1)">
         <div style="text-align:center;">
           <div style="font-size:40px;margin-bottom:10px;">🚫</div>
-          <div style="font-size:16px;font-weight:900;color:#1a1a2e;margin-bottom:8px;">¿Devolver la tarjeta sin repostar?</div>
+          <div style="font-size:16px;font-weight:900;color:#1a1a2e;margin-bottom:8px;">${esEfectivo(repo.num_tarjeta) ? '¿Ha vuelto sin repostar?' : '¿Devolver la tarjeta sin repostar?'}</div>
           <div style="font-size:12px;color:#8899aa;line-height:1.6;margin-bottom:16px;">
-            Tarjeta <strong style="color:#1a1a2e">${esc(repo.num_tarjeta || 'GASOIL')}</strong> de
+            ${esEfectivo(repo.num_tarjeta) ? 'Repostaje en <strong style="color:#1a1a2e">EFECTIVO</strong>' : `Tarjeta <strong style="color:#1a1a2e">${esc(repo.num_tarjeta || 'GASOIL')}</strong>`} de
             <strong style="color:#1a1a2e">${esc(repo.matricula || '')}</strong>. No se pedirá ticket ni importe
-            y los depósitos se quedan como al entregarla.
+            y los depósitos se quedan como estaban.
           </div>
         </div>
         <div style="background:#fffbeb;border-left:4px solid #f59e0b;border-radius:0;padding:12px 14px;margin-bottom:6px;">
@@ -1502,7 +1515,7 @@ function preguntarMotivoSinRepostar(repo) {
             style="padding:10px 22px;background:#f4f5f8;color:#556;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:12px;font-weight:800;cursor:pointer;">Cancelar</button>
           <button id="msr-confirmar"
             style="padding:10px 24px;background:#f59e0b;color:white;border:none;border-radius:9px;font-family:Barlow,sans-serif;font-size:12px;font-weight:900;cursor:pointer;letter-spacing:0.5px;box-shadow:0 4px 14px rgba(245,158,11,0.35);transition:background .15s;"
-            onmouseover="this.style.background='#d97706'" onmouseout="this.style.background='#f59e0b'">Sí, devolver sin repostar</button>
+            onmouseover="this.style.background='#d97706'" onmouseout="this.style.background='#f59e0b'">${esEfectivo(repo.num_tarjeta) ? 'Sí, sin repostar' : 'Sí, devolver sin repostar'}</button>
         </div>
       </div>`;
     document.body.appendChild(overlay);
@@ -1668,8 +1681,8 @@ async function devolverSinRepostar(repo, alConfirmar) {
     if (msgEl()) msgEl().innerHTML = 'Actualizando cuadrante…';
     renderTabla();
     quitarProgreso();
-    registrarAccion('REPOSTAJE', 'Devolución de tarjeta sin repostar', `${repo.matricula} · tarjeta ${repo.num_tarjeta || '—'} · ${motivo}`);
-    mostrarToast(`✓ Tarjeta GASOIL de ${repo.matricula} devuelta sin repostar — ${hora}`, 'success');
+    registrarAccion('REPOSTAJE', esEfectivo(repo.num_tarjeta) ? 'Repostaje en efectivo: sin repostar' : 'Devolución de tarjeta sin repostar', `${repo.matricula} · ${tarjetaTxt(repo.num_tarjeta)} · ${motivo}`);
+    mostrarToast(esEfectivo(repo.num_tarjeta) ? `✓ ${repo.matricula}: sin repostar — ${hora}` : `✓ Tarjeta GASOIL de ${repo.matricula} devuelta sin repostar — ${hora}`, 'success');
   } catch (e) {
     quitarProgreso();
     mostrarToast('⚠️ Error de conexión al registrar la devolución', 'error');
@@ -1786,7 +1799,7 @@ async function confirmarDevolucionRepostaje(id, matricula) {
       renderTabla();
       document.body.removeChild(modalProgreso);
       registrarAccion('REPOSTAJE', 'Completar repostaje (devolución tarjeta)', `${matricula}`);
-      mostrarToast(`✓ Tarjeta GASOIL de ${matricula} devuelta — ${hora}`, 'success');
+      mostrarToast(rowEl && esEfectivo(rowEl.dataset.tarjeta) ? `✓ Repostaje en efectivo de ${matricula} completado — ${hora}` : `✓ Tarjeta GASOIL de ${matricula} devuelta — ${hora}`, 'success');
     } else {
       document.body.removeChild(modalProgreso);
       mostrarToast('⚠️ No se pudo confirmar la devolución: ' + (json.error||'error'), 'error');

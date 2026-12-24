@@ -140,7 +140,9 @@
       o.concepto = [...new Set(o.lineas.map(c => c.concepto))].sort((a, b) => /BLUE/i.test(a) - /BLUE/i.test(b)).join(' + ');
     });
 
-    const reps = app.rep.filter(r => r.estado === 'COMPLETADO' && !r.sin_repostar);
+    // Lo pagado en efectivo no sale en la factura de las tarjetas: no se cruza
+    const hechos = app.rep.filter(r => r.estado === 'COMPLETADO' && !r.sin_repostar);
+    const reps = hechos.filter(r => !esEfectivo(r.num_tarjeta));
     const imp = r => parseFloat(r.ticket_importe);
     const tarjetaDe = {};
     app.tar.forEach(t => { if (t.numero) tarjetaDe[t.numero] = t.codigo; });
@@ -213,6 +215,8 @@
         const otro = ops.find(x => x !== o && x.pan === o.pan && x.fecha === o.fecha && Math.abs(minutos(x.hora) - minutos(o.hora)) <= 30);
         if (otro) o.notas.push(`Otro cobro con la misma tarjeta a las ${otro.hora} (${eur(otro.importe)})`);
         if (o.adblue && o.adblue === o.importe) o.notas.push('Solo AdBlue');
+        const ef = hechos.find(r => esEfectivo(r.num_tarjeta) && r.fecha === o.fecha && Math.abs(imp(r) - o.importe) <= TOLERANCIA);
+        if (ef) o.notas.push(`Ese día hay un repostaje de ${ef.matricula} con el mismo importe apuntado como EFECTIVO: mira si se pagó con tarjeta`);
       }
     });
     // Lo apuntado que no se ha cobrado (de las tarjetas de la factura, en sus fechas)
@@ -478,7 +482,7 @@
         .select('id, fecha, matricula, usuario_chofer, num_tarjeta, hora_entrega, hora_devolucion, ticket_ref, ticket_importe, sin_repostar, estado')
         .eq('fecha', f.fecha);
       if (error) throw new Error(error.message);
-      reps = (data || []).filter(r => r.estado === 'COMPLETADO' && !r.sin_repostar);
+      reps = (data || []).filter(r => r.estado === 'COMPLETADO' && !r.sin_repostar && !esEfectivo(r.num_tarjeta));
     } catch (e) { mostrarToast('No se pudieron cargar los tickets de ese día: ' + e.message, 'error'); return; }
     if (!reps.length) { mostrarToast(`No hay ningún repostaje apuntado el ${lstFecha(f.fecha)}. Usa «Registrar el repostaje».`, 'info'); return; }
     const dist = r => Math.abs((minutos(r.hora_entrega) ?? 0) - minutos(f.hora));

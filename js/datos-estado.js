@@ -56,6 +56,12 @@ let _ordenEmpresaKey = 'JD';
 const _ordenesImpresas = new Set(); // matricula|turno|fecha
 let cuadranteDesbloqueadoPorAdmin = false; // true cuando admin desbloquea un día diferente a hoy
 // Mapa matrícula → repostaje pendiente (para mostrar badge en columna Nº Tarjeta)
+// Repostaje pagado en efectivo, sin tarjeta: va en num_tarjeta como «EFECTIVO»
+const esEfectivo = n => String(n || '').trim().toUpperCase() === 'EFECTIVO';
+/** «tarjeta 3» o «en efectivo», para los textos. */
+const tarjetaTxt = n => esEfectivo(n) ? 'en efectivo' : `tarjeta ${n || '—'}`;
+/** En el cuadrante; «EFECTIVO» va más pequeño para no ensanchar la columna. */
+const tarjetaInsignia = n => esEfectivo(n) ? '<span style="font-size:10.5px;margin:0 -8px">⛽ EFECTIVO</span>' : `⛽ ${esc(n)}`;
 let _repostajesPendientesMat = {}; // { matricula: { num_tarjeta, id, ... } }
 // Mapa matrícula → repostaje del día cargado (para días históricos)
 let _repostajesFechaMat = {}; // { matricula: { num_tarjeta, hora_devolucion, id, ... } }

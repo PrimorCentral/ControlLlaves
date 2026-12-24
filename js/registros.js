@@ -116,8 +116,8 @@
     vaciar: () => { repostajesCache = repostajesTodos = []; },
     vacio: 'No hay repostajes con estos filtros.',
     menu: (f, i) => [
-      !resuelta(f) && tienePermiso('gasoil_devolver') && { txt: 'Devolver la tarjeta', hacer: () => abrirDevolucionDirecta(f) },
-      !resuelta(f) && tienePermiso('gasoil_devolver') && { txt: 'Devolver sin haber repostado', hacer: () => devolverSinRepostarDesdeTab(i) },
+      !resuelta(f) && tienePermiso('gasoil_devolver') && { txt: esEfectivo(f.num_tarjeta) ? 'Completar el repostaje' : 'Devolver la tarjeta', hacer: () => abrirDevolucionDirecta(f) },
+      !resuelta(f) && tienePermiso('gasoil_devolver') && { txt: esEfectivo(f.num_tarjeta) ? 'Marcar como sin repostar' : 'Devolver sin haber repostado', hacer: () => devolverSinRepostarDesdeTab(i) },
       { txt: 'Ver el justificante (PDF)', hacer: () => generarPDFRepostaje(i) },
       ficha(f), ultimos('repostajes', 'repo-tab', 'repo-tab-filtro-matricula', f, 'Este vehículo, los últimos 30 días'),
       tienePermiso('registros_eliminar') && { txt: 'Eliminar el repostaje', peligro: 1, hacer: () => eliminarRepostajeAdmin(i) }]

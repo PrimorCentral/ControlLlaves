@@ -903,7 +903,7 @@ function renderTabla() {
             // Tarjeta entregada HOY y pendiente de devolución → badge amarillo, abre modal devolución directa
             html += `<td style="text-align:center;padding:4px 6px;"><span style="display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:12px;font-weight:900;color:#92600a;background:#fffbeb;border:2px solid #f59e0b;border-radius:8px;padding:3px 12px;line-height:1.3;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 3px rgba(245,158,11,0.15);animation:badge-pulse 2s ease-in-out infinite;width:100%;box-sizing:border-box;"
               onclick="abrirDevolucionDirecta(${JSON.stringify(repoInfo).replace(/"/g,'&quot;')})" title="Tarjeta pendiente — click para registrar devolución">
-              ⛽ ${esc(repoInfo.num_tarjeta||'GASOIL')}
+              ${tarjetaInsignia(repoInfo.num_tarjeta||'GASOIL')}
             </span></td>`;
 
           } else if (repoFecha && repoFecha.sin_repostar) {
@@ -928,7 +928,7 @@ function renderTabla() {
                 title="Repostaje completado — click para generar PDF"
                 style="display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:12px;font-weight:900;color:#1a6635;background:#eafaf1;border:2px solid #a9dfbf;border-radius:8px;padding:3px 12px;line-height:1.3;white-space:nowrap;cursor:pointer;width:100%;box-sizing:border-box;transition:background 0.15s,border-color 0.15s"
                 onmouseover="this.style.background='#d6f5e3';this.style.borderColor='#7ccba6'" onmouseout="this.style.background='#eafaf1';this.style.borderColor='#a9dfbf'">
-                ⛽ ${esc(repoFecha.num_tarjeta)}
+                ${tarjetaInsignia(repoFecha.num_tarjeta)}
               </span></td>`;
             } else {
               // Entregada pero sin devolución (pendiente histórico) → fondo amarillo, abre devolución directa
@@ -936,7 +936,7 @@ function renderTabla() {
                 onclick="abrirDevolucionDirecta(${JSON.stringify(repoFecha).replace(/"/g,'&quot;')})"
                 title="Tarjeta pendiente de devolución — click para registrar devolución"
                 style="display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:12px;font-weight:900;color:#92600a;background:#fffbeb;border:2px solid #f59e0b;border-radius:8px;padding:3px 12px;line-height:1.3;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 3px rgba(245,158,11,0.15);animation:badge-pulse 2s ease-in-out infinite;width:100%;box-sizing:border-box;">
-                ⛽ ${esc(repoFecha.num_tarjeta)}
+                ${tarjetaInsignia(repoFecha.num_tarjeta)}
               </span></td>`;
             }
 
@@ -967,7 +967,7 @@ function renderTabla() {
                 title="Repostaje completado — click para generar PDF"
                 style="display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:12px;font-weight:900;color:#1a6635;background:#eafaf1;border:2px solid #a9dfbf;border-radius:8px;padding:3px 12px;line-height:1.3;white-space:nowrap;cursor:pointer;width:100%;box-sizing:border-box;transition:background 0.15s,border-color 0.15s"
                 onmouseover="this.style.background='#d6f5e3';this.style.borderColor='#7ccba6'" onmouseout="this.style.background='#eafaf1';this.style.borderColor='#a9dfbf'">
-                ⛽ ${esc(numTarjetaLocal)}
+                ${tarjetaInsignia(numTarjetaLocal)}
               </span></td>`;
             } else {
               // Sin hora devolución → pendiente, abre modal devolución directa si es hoy
@@ -988,11 +988,11 @@ function renderTabla() {
                   style="display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:12px;font-weight:900;color:#92600a;background:#fffbeb;border:2px solid #f59e0b;border-radius:8px;padding:3px 12px;line-height:1.3;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 3px rgba(245,158,11,0.15);animation:badge-pulse 2s ease-in-out infinite;width:100%;box-sizing:border-box;"
                   onclick="abrirDevolucionDirecta(${JSON.stringify(repoLocal).replace(/"/g,'&quot;')})"
                   title="Tarjeta pendiente — click para registrar devolución">
-                  ⛽ ${esc(numTarjetaLocal)}
+                  ${tarjetaInsignia(numTarjetaLocal)}
                 </span></td>`;
               } else {
                 // Histórico sin devolución → solo texto
-                html += `<td><span style="font-size:11px;font-weight:800;color:#1a1a2e;padding:2px 4px;">⛽ ${esc(numTarjetaLocal)}</span></td>`;
+                html += `<td><span style="font-size:11px;font-weight:800;color:#1a1a2e;padding:2px 4px;">${tarjetaInsignia(numTarjetaLocal)}</span></td>`;
               }
             }
 

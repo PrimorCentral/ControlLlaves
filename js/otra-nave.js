@@ -33,6 +33,7 @@ function otraNavePendientes() {
   return _otraNaveVehiculos().filter(({ v }) => {
     const r = _otraNaveTarjeta(v.matricula);
     if (!r) return false;
+    if (esEfectivo(r.num_tarjeta)) return r.resp_entrega === usuarioActual.nombre;   // sin tarjeta que recoger
     const nave = TARJETAS_NAVE[String(r.num_tarjeta || '').trim()];
     return !nave || nave === suya || puedeVerNave(nave) || r.resp_entrega === usuarioActual.nombre;
   });
@@ -69,14 +70,14 @@ function otraNavePendientes() {
     if (pend) {
       const hora = String(pend.hora_entrega || '').slice(0, 5);
       const dia = pend.fecha && String(pend.fecha).slice(0, 10) !== _registroHoyISO() ? ' del ' + String(pend.fecha).slice(0, 10).split('-').reverse().slice(0, 2).join('/') : '';
-      txt = `${pend.usuario_chofer || chofer || 'Sin chofer'} · tarjeta ${pend.num_tarjeta || ''}${hora ? ` desde las ${hora}${dia}` : dia}`;
-      if (tienePermiso('gasoil_devolver')) boton = '<button type="button" class="dev" data-on="devolver">↩ Devolver tarjeta</button>';
+      txt = `${pend.usuario_chofer || chofer || 'Sin chofer'} · ${tarjetaTxt(pend.num_tarjeta)}${hora ? ` desde las ${hora}${dia}` : dia}`;
+      if (tienePermiso('gasoil_devolver')) boton = '<button type="button" class="dev" data-on="devolver">↩ ' + (esEfectivo(pend.num_tarjeta) ? 'Completar repostaje' : 'Devolver tarjeta') + '</button>';
     } else if (!esFechaHoy()) {
       txt = 'Estás viendo otro día: pon la fecha de hoy para repostar'; gris = true;
     } else if (!chofer) {
       txt = v.bloqueado ? 'No disponible: está bloqueado' : `Sin chofer en el ${turno}: lo tiene que asignar ${nave}`; gris = true;
     } else {
-      txt = `${chofer} · ${turno}` + (yaReposto ? ` · ya repostó con la tarjeta ${yaReposto}` : '');
+      txt = `${chofer} · ${turno}` + (yaReposto ? ` · ya repostó ${esEfectivo(yaReposto) ? 'en efectivo' : 'con la tarjeta ' + yaReposto}` : '');
       if (!yaReposto && tienePermiso('gasoil_entregar')) boton = '<button type="button" class="repo" data-on="repostar">⛽ Repostaje</button>';
     }
     return `<div class="on-fila${pend ? ' pend' : ''}" data-mat="${esc(mat)}">

@@ -216,8 +216,8 @@ function _fhMontarEventos(mat, r) {
   // Repostajes
   r.rep.forEach(p => {
     const ts = p.fecha && p.hora_entrega ? new Date(`${p.fecha}T${String(p.hora_entrega).substring(0, 5)}:00`).toISOString() : (p.timestamp || _fhMediodia(p.fecha));
-    const det = [p.kilometraje ? `<span class="fh-mono">${_fhKm(p.kilometraje)}</span>` : '', p.num_tarjeta ? `tarjeta ${esc(p.num_tarjeta)}` : '', esc(_fhNombre(p.usuario_chofer))].filter(Boolean).join(' · ');
-    add('rep', ts, 'rep', 'rep', p.sin_repostar ? `Tarjeta devuelta sin repostar${p.motivo_sin_repostar ? ' · ' + esc(p.motivo_sin_repostar) : ''}` : p.ticket_importe ? `Repostaje · <span class="fh-mono">${_fhEuros(p.ticket_importe)}</span>` : 'Repostaje', det, _fhNombre(p.resp_entrega), { titHtml: true });
+    const det = [p.kilometraje ? `<span class="fh-mono">${_fhKm(p.kilometraje)}</span>` : '', p.num_tarjeta ? esc(tarjetaTxt(p.num_tarjeta)) : '', esc(_fhNombre(p.usuario_chofer))].filter(Boolean).join(' · ');
+    add('rep', ts, 'rep', 'rep', p.sin_repostar ? `${esEfectivo(p.num_tarjeta) ? 'Sin repostar' : 'Tarjeta devuelta sin repostar'}${p.motivo_sin_repostar ? ' · ' + esc(p.motivo_sin_repostar) : ''}` : p.ticket_importe ? `Repostaje · <span class="fh-mono">${_fhEuros(p.ticket_importe)}</span>` : 'Repostaje', det, _fhNombre(p.resp_entrega), { titHtml: true });
   });
 
   // Lo mismo guardado dos veces seguidas (doble clic, reintento) sale una sola vez

@@ -277,7 +277,7 @@ function irAConductor(nombre) {
   return i < 0 ? null : () => abrirFichaConductor(i);
 }
 function irATarjeta(codigo) {
-  return codigo && tienePermiso('panel_tarjetas') ? () => verTarjetaPorCodigo(String(codigo).trim()) : null;
+  return codigo && !esEfectivo(codigo) && tienePermiso('panel_tarjetas') ? () => verTarjetaPorCodigo(String(codigo).trim()) : null;
 }
 
 // ── Trozos que se repiten ────────────────────────────────────────────────────

@@ -186,6 +186,7 @@ async function _tarjGuardar(form) {
   const id = _tarjFicha.id, antes = id ? TARJETAS.find(t => t.id === id) : null;
   const d = { codigo: el.codigo.value.trim().toUpperCase(), ubicacion: el.ubic.value, numero: el.num.value.replace(/\D/g, '') || null, caducidad: null };
   if (!/^[0-9A-Z]{1,10}$/.test(d.codigo)) return fallo(d.codigo ? 'El nº de la tarjeta solo puede llevar cifras y letras.' : 'Pon el nº con el que se conoce la tarjeta (1, 2, 3…).', el.codigo);
+  if (esEfectivo(d.codigo)) return fallo('«EFECTIVO» está reservado para los repostajes sin tarjeta.', el.codigo);
   if (TARJETAS.some(t => t.id !== id && t.codigo === d.codigo)) return fallo(`Ya hay una tarjeta ${d.codigo}.`, el.codigo);
   if (el.cad.value && !(d.caducidad = _tarjFinDeMes(el.cad.value))) return fallo('La caducidad va como en la tarjeta: mes y año, por ejemplo 03/28.', el.cad);
   if (d.numero && d.numero.length !== 18) return fallo(`El número de tarjeta tiene que tener 18 cifras (XXXXXX-XXXXXXXXXXXX). Has puesto ${d.numero.length}.`, el.num);
@@ -237,12 +238,14 @@ async function cargarTarjetasRepostaje() {
   const suya = String(usuarioActual.rol || '').toUpperCase(), elegida = sel.value;
   const naves = [...new Set(data.map(t => t.ubicacion))].sort((a, b) => (b === suya) - (a === suya) || TARJ_NAVES.indexOf(a) - TARJ_NAVES.indexOf(b));
   const html = sel.options[0].outerHTML + naves.map(n => `<optgroup label="${esc(n)}">` + data.filter(t => t.ubicacion === n).sort(_tarjOrden).map(t =>
-    `<option value="${esc(t.codigo)}" style="color:#1a1a2e">${esc(t.codigo)}${t.caducidad && _tarjDias(t.caducidad) < 0 ? ' (caducada)' : ''}</option>`).join('') + '</optgroup>').join('');
+    `<option value="${esc(t.codigo)}" style="color:#1a1a2e">${esc(t.codigo)}${t.caducidad && _tarjDias(t.caducidad) < 0 ? ' (caducada)' : ''}</option>`).join('') + '</optgroup>').join('') +
+    '<optgroup label="SIN TARJETA"><option value="EFECTIVO" style="color:#1a1a2e">EFECTIVO</option></optgroup>';
   if (sel._html === html) return;
   sel._html = html;
   sel.innerHTML = html;
   sel.value = elegida;
-  if (sel.selectedIndex < 0) sel.value = '';
+  if (sel.selectedIndex < 0) { sel.value = ''; sel.style.color = '#b0bac8'; }
+  textosRepostaje();
 }
 (function () {
   const abrir = window.abrirModalRepostaje;

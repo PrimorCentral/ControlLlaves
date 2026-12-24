@@ -258,7 +258,7 @@
     const proximo = v => v.baja ? lstPunto('gris', v.baja) : v.falta == null ? '—' : v.falta < -2 ? `<span class="lst-mal">Hace ${-v.falta} días que tocaba</span>`
       : v.falta <= 0 ? '<span class="lst-falta">Toca ya</span>' : `En ${v.falta} día${v.falta === 1 ? '' : 's'}`;
     // 5.º: lo que se ve al pulsar el número
-    const nombre = x => _pestana === 'tarjetas' ? 'Tarjeta ' + x.k : x.k;
+    const nombre = x => _pestana === 'tarjetas' ? tarjNom(x.k) : x.k;
     const llenos = x => verReps(nombre(x), 'Repostajes', x.l.filter(e => !e.sinRep));
     const comunes = [
       ['Repostajes', x => x.n, x => ent(x.n), 'lst-num', llenos],
@@ -289,7 +289,7 @@
       ['Avisos', x => x.avisos, x => avisosCelda(x.avisos), 'lst-num', avisosDe]
     ];
     if (_pestana === 'tarjetas') return [
-      ['Tarjeta', x => +x.k || x.k, x => link(irATarjeta(x.k), 'Tarjeta ' + x.k)],
+      ['Tarjeta', x => +x.k || x.k, x => link(irATarjeta(x.k), tarjNom(x.k))],
       ...comunes,
       ['Vehículos', x => new Set(x.l.map(e => e.matricula)).size, x => new Set(x.l.map(e => e.matricula)).size, 'lst-num', x => verReps(nombre(x), 'Repostajes', x.l)],
       ['Tarjeta fuera (media)', x => x.fuera, x => mins(x.fuera), 'lst-num', x => verReps(nombre(x), 'Repostajes', x.l)],
@@ -389,6 +389,7 @@
       }
     });
   }
+  const tarjNom = k => esEfectivo(k) ? 'Efectivo' : 'Tarjeta ' + k;
   const blanco = () => '<div class="an-aviso">Elige el periodo y pulsa «Buscar».</div>';
 
   // ── Ventana «Detalle» (abrirDetalle, js/listas.js) ─────────────────────────

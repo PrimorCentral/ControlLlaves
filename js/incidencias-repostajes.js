@@ -881,7 +881,7 @@ async function guardarRegistroManual() {
   const fecha      = document.getElementById('manual-repo-fecha').value;
   const matricula  = document.getElementById('manual-repo-matricula').value;
   const km         = document.getElementById('manual-repo-km').value.trim();
-  const tarjeta    = document.getElementById('manual-repo-tarjeta').value.trim();
+  const tarjeta    = document.getElementById('manual-repo-tarjeta').value.trim().toUpperCase();
   const ticketRef  = document.getElementById('manual-repo-ticket-ref').value.trim();
   const importe    = document.getElementById('manual-repo-importe').value.trim();
 
@@ -1062,9 +1062,9 @@ function _generarPDFDesdeObjeto(f) {
 
   // Columna izquierda: Nº Tarjeta + Hora entrega + Hora devolución
   const subRowH = gaugeRowH / 3;
-  drawCell(margin, y, col1W, subRowH, 'NÚMERO DE TARJETA', f.num_tarjeta || '—', true);
-  drawCell(margin, y + subRowH, col1W, subRowH, 'HORA ENTREGA TARJETA', f.hora_entrega || '—', true);
-  drawCell(margin, y + subRowH * 2, col1W, subRowH, 'HORA DEVOLUCIÓN TARJETA', f.hora_devolucion || '—', true);
+  drawCell(margin, y, col1W, subRowH, esEfectivo(f.num_tarjeta) ? 'FORMA DE PAGO' : 'NÚMERO DE TARJETA', f.num_tarjeta || '—', true);
+  drawCell(margin, y + subRowH, col1W, subRowH, esEfectivo(f.num_tarjeta) ? 'HORA DE SALIDA' : 'HORA ENTREGA TARJETA', f.hora_entrega || '—', true);
+  drawCell(margin, y + subRowH * 2, col1W, subRowH, esEfectivo(f.num_tarjeta) ? 'HORA DE VUELTA' : 'HORA DEVOLUCIÓN TARJETA', f.hora_devolucion || '—', true);
 
   // Columna ANTES
   const antesX = margin + col1W;

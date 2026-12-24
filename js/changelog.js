@@ -10,6 +10,21 @@
 // ---------------------------------------------------------------
 const CHANGELOG_FLOTA = [
   {
+    version: '3.18.0',
+    fecha: '2026-12-24',
+    cambios: [
+      { tipo: 'nuevo', texto: 'Repostaje en efectivo: en "Número de tarjeta" se puede elegir EFECTIVO cuando se reposta sin tarjeta. A la vuelta se apuntan los niveles, el nº de ticket y el importe, como siempre. No se compara con la factura del gasoil, y en Análisis › Repostajes sale como "Efectivo"' },
+      { tipo: 'nuevo', texto: 'Al devolver la tarjeta se indica qué se ha echado: gasoil y AdBlue, solo gasoil o solo AdBlue. Lo que no se ha echado conserva el nivel que tenía y ya no hace saltar el aviso de nivel igual' },
+      { tipo: 'nuevo', texto: 'AdBlue en la ficha del vehículo: se indica una sola vez si lo lleva o no, y al repostar ya no hay que marcar "Sin AdBlue" cada vez' },
+      { tipo: 'nuevo', texto: 'Chofer puntual: en el cuadrante se puede asignar un vehículo a alguien que no está en Conductores, con su nombre, DNI y sociedad. Sale con la etiqueta "Puntual", y su DNI aparece en la Orden de Trabajo y en el certificado. Si vuelve otro día, se encuentra al buscarlo' },
+      { tipo: 'nuevo', texto: 'Sociedades (Personal): página para registrar, modificar y dar de baja las sociedades. Al cambiar el nombre de una, cambia también en los conductores y vehículos que la tienen' },
+      { tipo: 'nuevo', texto: 'Tres permisos nuevos en Usuarios y permisos: "Chofer puntual", "Sociedades" y "Añadir sociedades"' },
+      { tipo: 'mejora', texto: 'En conductores y vehículos la sociedad se elige de la lista de las registradas, sin escribirla a mano' },
+      { tipo: 'mejora', texto: 'Incidencias: en los vehículos que están en el taller se ve desde qué día y cuántos días llevan, también al imprimir' },
+      { tipo: 'correccion', texto: 'En el historial del cuadrante ya no salen filas vacías de vehículos que se reasignaron y se quedaron sin chofer' }
+    ]
+  },
+  {
     version: '3.17.0',
     fecha: '2026-12-22',
     cambios: [
